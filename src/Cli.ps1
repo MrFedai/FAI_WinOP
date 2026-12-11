@@ -1,7 +1,7 @@
 ﻿# Komut satırı (docs/ROADMAP.md 2.4). Giriş: src/Entry.ps1 → Invoke-FaiCli -Bound $PSBoundParameters.
 #
 # Çıkış kodları: 0 tamam · 1 raporda HATA ya da çalıştırma hatası · 2 kullanım hatası · 3 yükseltme reddedildi / yok.
-# Yönetici gerektirmeyenler: -List, -ExportProfile, -ExportLayout, -Version (indirilen sürüm kendi yükseltir).
+# Yönetici gerektirmeyenler: -List, -Status (okunamayan 'unknown'), -ExportProfile, -ExportLayout, -Version (indirilen sürüm kendi yükseltir).
 # Diğer her şey yönetici ister: dosyadan çalıştıysa UAC ile kendini aynı parametrelerle yeniden başlatır; irm | iex
 # ile (dosyasız) çalıştıysa yükseltemez, get.ps1 tek satırını önerir.
 # Yükseltme farklı bir yönetici hesabıyla yapılırsa HKCU o hesabınkidir: yönetici işi durur (3), -AllowOtherUser ile
@@ -21,13 +21,14 @@ function Get-FaiUserDataDir {
 }
 
 function Test-FaiNeedsAdmin {
-    <# .SYNOPSIS  Çalıştırma yönetici ister mi. -ExportProfile / -ExportLayout istemez; bu işler ProgramData'ya da dokunmaz. #>
+    <# .SYNOPSIS  Çalıştırma yönetici ister mi. -Status / -ExportProfile / -ExportLayout istemez; bu işler ProgramData'ya da dokunmaz. #>
     [CmdletBinding()]
     [OutputType([bool])]
     param([System.Collections.IDictionary] $Options = @{})
     $exportProfile = $Options.Contains('ExportProfile') -and [bool][string]$Options['ExportProfile']
     $exportLayout = $Options.Contains('ExportLayout') -and [bool]$Options['ExportLayout']
-    return (-not ($exportProfile -or $exportLayout))
+    $status = $Options.Contains('Status') -and [bool]$Options['Status']
+    return (-not ($exportProfile -or $exportLayout -or $status))
 }
 
 function Initialize-FaiRunStorage {
@@ -441,6 +442,66 @@ function Show-FaiList {
     Write-Host ('Embedded profiles: {0}' -f ((Get-FaiEmbeddedProfileName) -join ', ')) -ForegroundColor White
 }
 
+function Show-FaiStatus {
+    <#
+    .SYNOPSIS
+        -Status çıktısı: kategori sırasıyla tweak başına bir satır ('*' = profilde), durum sayıları, profilde olmayıp
+        uygulanmış tweak'ler ve onları geri alan -Undo -Only satırı.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)] [hashtable[]] $Rows,
+        [Parameter(Mandatory = $true)] [hashtable] $Catalog,
+        [Parameter(Mandatory = $true)] [string] $ProfileName
+    )
+
+    $states = [ordered]@{
+        Applied       = @{ Label = 'applied'; Color = 'Green' }
+        Partial       = @{ Label = 'partial'; Color = 'Yellow' }
+        NotApplied    = @{ Label = 'not applied'; Color = 'Gray' }
+        NotApplicable = @{ Label = 'not applicable'; Color = 'DarkGray' }
+        Unknown       = @{ Label = 'unknown'; Color = 'Magenta' }
+    }
+    $byId = @{}
+    $count = @{}
+    foreach ($r in $Rows) {
+        $byId[$r['Id']] = $r
+        $count[$r['State']] = 1 + [int]$count[$r['State']]
+    }
+
+    Write-Host ''
+    Write-Host ("Status of this machine (* = in profile '{0}'; nothing changed)" -f $ProfileName) -ForegroundColor White
+    $extra = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($cat in (Get-FaiMenuCategory -Catalog $Catalog)) {
+        Write-Host ''
+        Write-Host $cat.Label -ForegroundColor White
+        foreach ($t in $cat.Tweaks) {
+            $r = $byId[$t.Id]
+            $state = $states[$r['State']]
+            $mark = ' '
+            if ($r['InProfile']) { $mark = '*' }
+            $color = $state['Color']
+            $note = ''
+            if ($r['State'] -eq 'Applied' -and -not $r['InProfile']) {
+                $extra.Add($t.Id)
+                $color = 'Cyan'
+                $note = '  <- not in profile'
+            }
+            Write-Host ('  {0} {1,-14}  {2,-28} {3}{4}' -f $mark, $state['Label'], $t.Id, $t.Title, $note) -ForegroundColor $color
+        }
+    }
+    $summary = @($states.Keys | ForEach-Object { '{0}: {1}' -f $states[$_]['Label'], [int]$count[$_] }) -join ', '
+    Write-Host ''
+    Write-Host ('Summary: {0}' -f $summary) -ForegroundColor White
+    if ([int]$count['Unknown'] -gt 0) {
+        Write-Host 'Unknown = could not be read (some checks need an administrator PowerShell; -Verbose shows why).'
+    }
+    if ($extra.Count -gt 0) {
+        Write-Host ("Applied but not in profile '{0}': {1}" -f $ProfileName, $extra.Count) -ForegroundColor Cyan
+        Write-Host ('To revert what FAI_WinOP changed: -Undo -Only {0}' -f ($extra -join ',')) -ForegroundColor Cyan
+    }
+}
+
 function Export-FaiProfile {
     <#
     .SYNOPSIS
@@ -596,7 +657,7 @@ function Invoke-FaiCli {
         install.ps1 parametrelerini işler; çıkış kodu döndürür.
     .PARAMETER Bound
         Giriş betiğinin $PSBoundParameters'ı (Profile, DryRun, Unattended, Undo, Session, SkipFailed, Only, Skip, UpdatesOn,
-        UpdatesOff, ExportProfile, ExportLayout, Version, List, AllowOtherUser, Verbose).
+        UpdatesOff, ExportProfile, ExportLayout, Version, List, Status, AllowOtherUser, Verbose).
     .PARAMETER ScriptPath
         Betik dosyası (irm | iex ile çalıştıysa boş): yükseltme ve yeniden başlatma sonrası devam için.
     .PARAMETER Context
@@ -636,6 +697,7 @@ function Invoke-FaiCli {
     # Kullanım denetimi: tek bir ana iş.
     $modes = @()
     if (& $flag 'List') { $modes += '-List' }
+    if (& $flag 'Status') { $modes += '-Status' }
     if (& $flag 'Undo') { $modes += '-Undo' }
     if ((& $flag 'UpdatesOn') -or (& $flag 'UpdatesOff')) { $modes += '-UpdatesOn/-UpdatesOff' }
     if (& $text 'ExportProfile') { $modes += '-ExportProfile' }
@@ -652,7 +714,10 @@ function Invoke-FaiCli {
     elseif ($modes.Count -eq 1 -and $modes[0] -eq '-Undo' -and ($profileSpec -or $skip.Count -gt 0)) {
         $problem = '-Undo cannot be used with -Profile / -Skip (to undo only some tweaks: -Undo -Only <id,...>)'
     }
-    elseif ($modes.Count -eq 1 -and $modes[0] -ne '-ExportLayout' -and $modes[0] -ne '-Undo' -and ($profileSpec -or $only.Count -gt 0 -or $skip.Count -gt 0)) {
+    elseif ((& $flag 'Status') -and ($only.Count -gt 0 -or $skip.Count -gt 0 -or (& $text 'Session'))) {
+        $problem = '-Status cannot be used with -Only / -Skip / -Session'
+    }
+    elseif ($modes.Count -eq 1 -and @('-ExportLayout', '-Undo', '-Status') -notcontains $modes[0] -and ($profileSpec -or $only.Count -gt 0 -or $skip.Count -gt 0)) {
         $problem = "$($modes[0]) cannot be used with -Profile / -Only / -Skip"
     }
     elseif ((& $text 'Session') -and -not (& $flag 'Undo') -and -not $profileSpec -and $only.Count -eq 0) {
@@ -725,7 +790,7 @@ function Invoke-FaiCli {
 
         if (-not $injected) {
             # Yönetici işi: veri klasörü önce korunur (izin + güvenilmeyen öğeler kenara), günlük ve yedek oraya.
-            # -ExportProfile / -ExportLayout (yönetici olarak çalışsa da) ProgramData'ya dokunmaz: kullanıcının klasörü.
+            # -Status / -ExportProfile / -ExportLayout (yönetici olarak çalışsa da) ProgramData'ya dokunmaz: kullanıcının klasörü.
             $storage = Initialize-FaiRunStorage -NeedsAdmin $needsAdmin -Security ([WindowsFileSecurityProvider]::new())
             $logDir = $storage['LogDir']
             if (-not (Test-Path -LiteralPath $logDir)) { [void](New-Item -ItemType Directory -Path $logDir -Force) }
@@ -746,6 +811,16 @@ function Invoke-FaiCli {
         if ($sessionWarning) { $Context.Logger.Warn('session: ' + $sessionWarning) }
         # Buraya kadarki uyarılar Write-Host ile basıldı; bundan sonra WARN / ERROR ekrana Logger'dan gider.
         if (-not $injected) { $Context.Logger.Quiet = $false }
+
+        if (& $flag 'Status') {
+            $Context.DryRun = $true
+            $spec = $profileSpec
+            if (-not $spec) { $spec = 'fedai' }
+            $fp = Resolve-FaiProfile -Spec $spec
+            $rows = Get-FaiTweakStatus -FaiProfile $fp -Context $Context -Catalog $Catalog -AppCatalog $AppCatalog
+            Show-FaiStatus -Rows $rows -Catalog $Catalog -ProfileName $fp.Name
+            return 0
+        }
 
         $exportName = & $text 'ExportProfile'
         if ($exportName) {

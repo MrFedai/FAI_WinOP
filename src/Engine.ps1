@@ -3,6 +3,7 @@
 #   -DryRun  hiçbir sağlayıcı yazma modunda çağrılmaz, BackupStore oturumu açılmaz, soru sorulmaz; rapor "ÖNİZLEME" olur.
 #   -Undo    geri alınmamış son oturumun (ya da verilen oturumun) kayıtlarını TERS sırada Revert eder.
 #            -Only ile yalnız seçili tweak'lerin kayıtları (bütün açık oturumlarda); oturumun kalanı açık kalır.
+#   -Status  katalogdaki her tweak'in makinedeki durumu (Engine.Status): yalnız koşul + eylem Test'i, yazma yok.
 # Profilin 'apps' listesi tweak'lerden ÖNCE (bildirim istisnaları, görev çubuğu sabitlemesi kurulu uygulama ister),
 # uygulama kataloğundan (apps/catalog.json) üretilen 'app.<id>' tweak'leri
 # olarak aynı yoldan işlenir. Oturum dosyası eylem başına bir kez, snapshot ile uygulamadan ÖNCE yazılır; eylem Apply
@@ -195,15 +196,7 @@ class Engine {
         }
 
         # 3) hedef durum zaten sağlanıyorsa soru sormadan geç
-        $pending = New-Object 'System.Collections.Generic.List[int]'
-        for ($i = 0; $i -lt $tweak.Actions.Count; $i++) {
-            # Eylem düzeyi koşul (When) sağlanmıyorsa eylem bu makinede yok sayılır.
-            if (-not $tweak.Actions[$i].Applies($cx.SystemInfo)) { continue }
-            # Hata iletisinde hangi eylemin denetiminde patladığı görünsün (gerçek makinede teşhis için).
-            try { $ok = $tweak.Actions[$i].Test($cx) }
-            catch { throw ('action {0} ({1}) could not be checked: {2}' -f ($i + 1), $tweak.Actions[$i].Type, $_.Exception.Message) }
-            if (-not $ok) { $pending.Add($i) }
-        }
+        $pending = $this.CheckActions($tweak)['Pending']
         if ($pending.Count -eq 0) {
             [void]$Report.Add($Id, $tweak.Title, 'UpToDate', '', [string[]]@())
             return
@@ -261,6 +254,62 @@ class Engine {
         }
         [void]$Report.Add($Id, $tweak.Title, 'Applied', '', $lines.ToArray())
         $cx.Logger.Info("${Id}: applied ($($lines.Count) actions)")
+    }
+
+    # Eylemleri denetler (salt okunur: yalnız Test). @{ Applicable = <bu makinede geçerli eylem sayısı>;
+    # Pending = <hedef durumu sağlanmayan eylemlerin sıra numaraları> }. Denetlenemeyen eylem hata fırlatır.
+    hidden [hashtable] CheckActions([Tweak] $tweak) {
+        $applicable = 0
+        $pending = New-Object 'System.Collections.Generic.List[int]'
+        for ($i = 0; $i -lt $tweak.Actions.Count; $i++) {
+            # Eylem düzeyi koşul (When) sağlanmıyorsa eylem bu makinede yok sayılır.
+            if (-not $tweak.Actions[$i].Applies($this.Ctx.SystemInfo)) { continue }
+            $applicable++
+            # Hata iletisinde hangi eylemin denetiminde patladığı görünsün (gerçek makinede teşhis için).
+            try { $ok = $tweak.Actions[$i].Test($this.Ctx) }
+            catch { throw ('action {0} ({1}) could not be checked: {2}' -f ($i + 1), $tweak.Actions[$i].Type, $_.Exception.Message) }
+            if (-not $ok) { $pending.Add($i) }
+        }
+        return @{ Applicable = $applicable; Pending = $pending }
+    }
+
+    # Katalogdaki her tweak'in durumu (Id sıralı): @{ Id; State; InProfile; Reason }. State: Applied | Partial |
+    # NotApplied | NotApplicable (koşul dışı) | Unknown (okunamadı; Reason hata iletisi). Profildeki tweak profilin
+    # parametreleriyle denetlenir. Salt okunur: soru, yedek oturumu, yazma yok.
+    [hashtable[]] Status([Profile] $FaiProfile) {
+        $inProfile = @{}
+        foreach ($entry in $FaiProfile.Tweaks) { $inProfile[[string]$entry['Id']] = $entry['Params'] }
+        $this.Ctx.ProtectedAppx = $this.ProtectedAppxFor($FaiProfile)
+
+        $rows = New-Object 'System.Collections.Generic.List[hashtable]'
+        foreach ($id in @($this.Catalog.Keys | Sort-Object)) {
+            $row = @{ Id = [string]$id; State = 'Unknown'; InProfile = $inProfile.ContainsKey($id); Reason = '' }
+            try {
+                $tweak = $this.Catalog[$id]
+                if ($row['InProfile']) { $tweak = $tweak.WithParams($inProfile[$id]) }
+                $failedCondition = $tweak.FirstFailedCondition($this.Ctx.SystemInfo)
+                if ($failedCondition) {
+                    $row['State'] = 'NotApplicable'
+                    $row['Reason'] = "Condition not met: $failedCondition"
+                }
+                else {
+                    $check = $this.CheckActions($tweak)
+                    if ($check['Applicable'] -eq 0) {
+                        $row['State'] = 'NotApplicable'
+                        $row['Reason'] = 'No action applies on this machine'
+                    }
+                    elseif ($check['Pending'].Count -eq 0) { $row['State'] = 'Applied' }
+                    elseif ($check['Pending'].Count -lt $check['Applicable']) { $row['State'] = 'Partial' }
+                    else { $row['State'] = 'NotApplied' }
+                }
+            }
+            catch {
+                $row['Reason'] = $_.Exception.Message
+                $this.Ctx.Logger.Info("${id}: state unknown: $($_.Exception.Message)")
+            }
+            $rows.Add($row)
+        }
+        return $rows.ToArray()
     }
 
     # Uygulama oturumu: devam kimliği güvenilir ve geri alınmamış oturumu gösteriyorsa o, yoksa yeni oturum.
@@ -500,6 +549,26 @@ function Invoke-FaiEngine {
     $engine.ResumeSessionId = $Session
     if ($null -eq $FaiProfile) { throw 'No profile given.' }
     return $engine.Run($FaiProfile)
+}
+
+function Get-FaiTweakStatus {
+    <#
+    .SYNOPSIS
+        Katalogdaki her tweak'in makinedeki durumu (Engine.Status; salt okunur).
+    .PARAMETER FaiProfile
+        Profil işareti (InProfile) ve parametreleri için.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)] [Profile] $FaiProfile,
+        [Parameter(Mandatory = $true)] [ExecutionContext] $Context,
+        [Parameter(Mandatory = $true)] [hashtable] $Catalog,
+        [hashtable] $AppCatalog = @{}
+    )
+
+    $engine = [Engine]::new($Context, $Catalog)
+    $engine.AppCatalog = $AppCatalog
+    return , $engine.Status($FaiProfile)
 }
 
 function Invoke-FaiUpdatesSwitch {

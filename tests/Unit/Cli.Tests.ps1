@@ -220,6 +220,14 @@ Describe 'Invoke-FaiCli' {
         @{ B = @{ Undo = $true; Skip = @('ui.alpha') } }
         @{ B = @{ Undo = $true; Only = @('ui.alpha'); Skip = @('ui.beta') } }
         @{ B = @{ Undo = $true; Only = @('ui.alpha'); Profile = 'x' } }
+        @{ B = @{ Status = $true; List = $true } }
+        @{ B = @{ Status = $true; Undo = $true } }
+        @{ B = @{ Status = $true; UpdatesOff = $true } }
+        @{ B = @{ Status = $true; ExportProfile = 'x' } }
+        @{ B = @{ Status = $true; ExportLayout = $true } }
+        @{ B = @{ Status = $true; Only = @('ui.alpha') } }
+        @{ B = @{ Status = $true; Profile = 'x'; Skip = @('ui.alpha') } }
+        @{ B = @{ Status = $true; Profile = 'x'; Session = 'abc' } }
     ) {
         $code = Invoke-Quiet { Invoke-FaiCli -Bound $B -Context (New-Env) -Catalog (New-TestCatalog) }
         $code | Should -Be 2
@@ -317,6 +325,10 @@ Describe 'Invoke-FaiCli' {
         $ctx = New-Env
         Invoke-Quiet { Invoke-FaiCli -Bound @{ UpdatesOff = $true; DryRun = $true } -Context $ctx -Catalog (New-TestCatalog) } | Should -Be 0
         $ctx.Registry.WriteCount | Should -Be 0
+    }
+
+    It '-Status yönetici istemez' {
+        Test-FaiNeedsAdmin -Options @{ Status = $true } | Should -BeFalse
     }
 
     It '-List 0 döndürür' {

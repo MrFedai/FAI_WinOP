@@ -39,6 +39,10 @@
     Downloads this version (vX.Y.Z) from GitHub releases, verifies its SHA-256 and runs it.
 .PARAMETER List
     Lists tweaks, apps and embedded profiles.
+.PARAMETER Status
+    Read-only: shows which catalog tweaks are applied, partial, not applied, not applicable or unknown on this machine,
+    marks those in the profile (-Profile, default fedai) and suggests -Undo -Only for applied ones outside it. No
+    administrator rights needed; what cannot be read is shown as unknown.
 .PARAMETER Verbose
     Shows every log line and per-action detail on screen. Without it: one line per tweak, warnings, errors, a
     summary and the log file path (the log file always has the details).
@@ -49,6 +53,8 @@
 
 .EXAMPLE
     .\install.ps1 -Profile fedai -DryRun
+.EXAMPLE
+    .\install.ps1 -Status
 .EXAMPLE
     .\install.ps1 -Undo
 .EXAMPLE
@@ -71,6 +77,7 @@ param(
     [switch] $ExportLayout,
     [string] $Version = '',
     [switch] $List,
+    [switch] $Status,
     [switch] $AllowOtherUser
 )
 

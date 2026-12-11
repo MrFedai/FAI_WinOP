@@ -60,7 +60,8 @@ Details: [docs/TWEAKS.md](docs/TWEAKS.md) (every tweak) · [docs/APPS.md](docs/A
 ## Options
 
 `-DryRun` · `-Undo [-Only <id,...>] [-Session <id>] [-SkipFailed]` · `-Unattended` · `-Only` / `-Skip` · `-UpdatesOn` / `-UpdatesOff` ·
-`-ExportProfile <name>` · `-ExportLayout` · `-Version vX.Y.Z` · `-List` · `-AllowOtherUser`.
+`-ExportProfile <name>` · `-ExportLayout` · `-Version vX.Y.Z` · `-List` · `-Status [-Profile <name>]` · `-AllowOtherUser`.
+`-Status` is read-only (no admin needed): what is applied on this machine, including tweaks outside the profile.
 Profiles are plain JSON (`profiles/`), loaded from a path or URL, with no personal data.
 
 ## Development
