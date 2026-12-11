@@ -27,7 +27,11 @@ Undo the last run:
 & ([scriptblock]::Create((irm https://github.com/MrFedai/FAI_WinOP/releases/latest/download/get.ps1))) -Undo
 ```
 
-Without `-Profile` an interactive menu opens.
+Without `-Profile` an interactive menu opens: **Programs**, then one line per tweak category (`Interface 7/9 ›`
+shows selected / available), then **Done**. Arrow keys move, Enter opens a list, Space marks, Esc goes back.
+Tweaks that do not fit this PC (for example NVIDIA settings without an NVIDIA card) are grey and cannot be selected.
+The marks start from the `fedai` profile; your last selection is saved to `%LOCALAPPDATA%\FAI_WinOP\menu-selection.json`
+and used as the starting point next time. Without a key-capable console (redirected input) the numbered menu opens.
 
 ## What the `fedai` profile does
 

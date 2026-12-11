@@ -20,6 +20,12 @@ function Get-FaiUserDataDir {
     return (Join-Path $env:LOCALAPPDATA 'FAI_WinOP')
 }
 
+function Get-FaiMenuStatePath {
+    <# .SYNOPSIS  Menüde son yapılan seçimin dosyası (profil biçimi): %LOCALAPPDATA%\FAI_WinOP\menu-selection.json; tanımsızsa boş. #>
+    if (-not $env:LOCALAPPDATA) { return '' }
+    return (Join-Path (Get-FaiUserDataDir) 'menu-selection.json')
+}
+
 function Test-FaiNeedsAdmin {
     <# .SYNOPSIS  Çalıştırma yönetici ister mi. -Status / -ExportProfile / -ExportLayout istemez; bu işler ProgramData'ya da dokunmaz. #>
     [CmdletBinding()]
@@ -565,19 +571,36 @@ function Export-FaiProfile {
         games       = @()
         layout      = $layout
     }
-    $check = @{}
-    foreach ($k in $data.Keys) { $check[$k] = $data[$k] }
-    $errors = @(Get-FaiProfileError -Data $check)
-    if ($errors.Count -gt 0) { throw ("Exported profile is invalid:`n  " + ($errors -join "`n  ")) }
+    $json = ConvertTo-FaiProfileJson -Data $data -Label 'Exported profile'
 
     if ($Path) {
         $full = [System.IO.Path]::GetFullPath($Path)
         $dir = [System.IO.Path]::GetDirectoryName($full)
         if ($dir -and -not [System.IO.Directory]::Exists($dir)) { [void][System.IO.Directory]::CreateDirectory($dir) }
-        $json = ($data | ConvertTo-Json -Depth 20) -replace "`r`n", "`n"
-        [System.IO.File]::WriteAllText($full, $json + "`n", (New-Object System.Text.UTF8Encoding($false)))
+        [System.IO.File]::WriteAllText($full, $json, (New-Object System.Text.UTF8Encoding($false)))
     }
+    $check = @{}
+    foreach ($k in $data.Keys) { $check[$k] = $data[$k] }
     return $check
+}
+
+function ConvertTo-FaiProfileJson {
+    <#
+    .SYNOPSIS
+        Profil verisini (sıralı hashtable) şemaya göre doğrular ve dosyaya yazılacak JSON metnini döndürür (LF, sonda
+        satır sonu). Geçersizse hata: '<Label> is invalid: ...'. Export-FaiProfile ve menü seçimi kaydı (7.9) kullanır.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)] [System.Collections.IDictionary] $Data,
+        [string] $Label = 'Profile'
+    )
+
+    $check = @{}
+    foreach ($k in $Data.Keys) { $check[$k] = $Data[$k] }
+    $errors = @(Get-FaiProfileError -Data $check)
+    if ($errors.Count -gt 0) { throw ("{0} is invalid:`n  {1}" -f $Label, ($errors -join "`n  ")) }
+    return ((($Data | ConvertTo-Json -Depth 20) -replace "`r`n", "`n") + "`n")
 }
 
 function Resolve-FaiExportTarget {
@@ -869,7 +892,7 @@ function Invoke-FaiCli {
             $report = Invoke-FaiEngine -FaiProfile $fp -Session (& $text 'Session') -Context $Context -Catalog $Catalog -AppCatalog $AppCatalog -AllowTools:($only.Count -gt 0)
         }
         else {
-            return (Invoke-FaiMenu -Context $Context -Catalog $Catalog -AppCatalog $AppCatalog)
+            return (Invoke-FaiMenu -Context $Context -Catalog $Catalog -AppCatalog $AppCatalog -StatePath (Get-FaiMenuStatePath))
         }
 
         Write-FaiReport -Report $report -Logger $Context.Logger
