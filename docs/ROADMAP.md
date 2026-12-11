@@ -343,7 +343,7 @@ Her faz kendi başına bir ajan promptu olarak verilebilir. Bir faz **kabul krit
 - 8 tweak `tweaks/ui/`: `theme-black` (koyu + saydamlık kapalı + vurgu #191919, paletin açık tonları gri: Ayarlar
   düğmeleri okunur; düz siyah masaüstü: `WallPaper=''`, `Colors\Background='0 0 0'`, `BackgroundType=1`), `taskbar`,
   `desktop-icons`, `lockscreen-black` (üretilen `C:\ProgramData\FAI_WinOP\Black.png` + PersonalizationCSP; yol C: varsayılır,
-  ilke değeri ortam değişkeni açmaz), `account-pictures-black` (varsayılan resimler boyutu korunarak siyah), `widgets-off`
+  ilke değeri ortam değişkeni açmaz; v0.3.0 7.14: `%ProgramData%\FAI_WinOP\shared\Black.png`, değer `ExpandValue` ile açılır), `account-pictures-black` (varsayılan resimler boyutu korunarak siyah), `widgets-off`
   (yalnız ilke: `TaskbarDa` UCPD korumalı), `copilot-off`, `notepad-settings` (settings.dat; değer adları Ultimate'ten,
   anlamları VM'de doğrulanacak). Sohbet düğmesi `TaskbarMn` yerine ilke `ChatIcon=3`.
 - Yeni eylemler: `RegistryByte` (ikili değerin tek baytı + maske: StuckRects3 8. bayt 0. bit = otomatik gizle),
