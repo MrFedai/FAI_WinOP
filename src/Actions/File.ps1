@@ -17,21 +17,9 @@ class FileAction : ActionBase {
     static [string[]] Encodings() { return [string[]]@('UTF8', 'UTF8BOM', 'Unicode', 'ASCII') }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type', 'Path', 'Content', 'Base64', 'Encoding', 'Ensure'))) { $e.Add($m) }
-        if (-not $Def.Contains('Path')) { $e.Add('Path: required field missing') }
-        elseif (-not (Test-FaiWindowsPath $Def['Path'])) { $e.Add('Path: must be an absolute path (C:\..., %VARIABLE%\...)') }
-        $ensure = 'Present'
-        if ($Def.Contains('Ensure')) {
-            if ($Def['Ensure'] -isnot [string] -or @('Present', 'Absent') -cnotcontains $Def['Ensure']) { $e.Add('Ensure: must be Present or Absent') }
-            else { $ensure = $Def['Ensure'] }
-        }
-        if ($ensure -eq 'Absent') {
-            if ($Def.Contains('Content')) { $e.Add('Content: not allowed when Ensure=Absent') }
-            if ($Def.Contains('Base64')) { $e.Add('Base64: not allowed when Ensure=Absent') }
-            if ($Def.Contains('Encoding')) { $e.Add('Encoding: not allowed when Ensure=Absent') }
-            return $e.ToArray()
-        }
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Path', 'Content', 'Base64', 'Encoding', 'Ensure'))
+        if ([ActionBase]::Required($Def, 'Path', $e) -and -not (Test-FaiWindowsPath $Def['Path'])) { $e.Add('Path: must be an absolute path (C:\..., %VARIABLE%\...)') }
+        if ([ActionBase]::ValidateEnsure($Def, $e, @('Content', 'Base64', 'Encoding'))) { return $e.ToArray() }
         if ($Def.Contains('Base64')) {
             if ($Def.Contains('Content')) { $e.Add('Content: not allowed with Base64') }
             if ($Def.Contains('Encoding')) { $e.Add('Encoding: not allowed with Base64 (content is binary)') }
@@ -95,8 +83,6 @@ class FileAction : ActionBase {
 
     [string] FullPath() { return (Expand-FaiPath ([string]$this.Definition['Path'])) }
 
-    [bool] IsAbsent() { return ([string]$this.Definition['Ensure'] -eq 'Absent') }
-
     [byte[]] WantBytes() {
         if ($this.Definition.ContainsKey('Base64')) { return [Convert]::FromBase64String([string]$this.Definition['Base64']) }
         return [FileAction]::Encode([string]$this.Definition['Content'], [string]$this.Definition['Encoding'])
@@ -126,22 +112,20 @@ class FileAction : ActionBase {
     [string] Describe() {
         if ($this.IsAbsent()) { return ('File: {0} is deleted' -f $this.Definition['Path']) }
         if ($this.Definition.ContainsKey('Base64')) { return ('File: {0} is written ({1} bytes, binary)' -f $this.Definition['Path'], $this.WantBytes().Length) }
-        $enc = 'UTF8'
-        if ($this.Definition.ContainsKey('Encoding')) { $enc = [string]$this.Definition['Encoding'] }
-        return ('File: {0} is written ({1} characters, {2})' -f $this.Definition['Path'], ([string]$this.Definition['Content']).Length, $enc)
+        return ('File: {0} is written ({1} characters, {2})' -f $this.Definition['Path'], ([string]$this.Definition['Content']).Length, $this.TextOr('Encoding', 'UTF8'))
     }
 
-    [string] Preview([ExecutionContext] $Ctx) {
+    # Şu anki boyut metni (yoksa 'none'; salt okunur).
+    [string] CurrentText([ExecutionContext] $Ctx) {
         $size = $Ctx.Files.GetSize($this.FullPath())
-        $now = 'none'
-        if ($size -ge 0) { $now = '{0} bytes' -f $size }
-        return ('{0} [current: {1}]' -f $this.Describe(), $now)
+        if ($size -lt 0) { return 'none' }
+        return ('{0} bytes' -f $size)
     }
+
+    [string] Preview([ExecutionContext] $Ctx) { return ('{0} [current: {1}]' -f $this.Describe(), $this.CurrentText($Ctx)) }
 
     [string] PreviewRevert([ExecutionContext] $Ctx, [hashtable] $Snapshot) {
-        $size = $Ctx.Files.GetSize($this.FullPath())
-        $now = 'none'
-        if ($size -ge 0) { $now = '{0} bytes' -f $size }
+        $now = $this.CurrentText($Ctx)
         $will = 'file deleted (it did not exist before)'
         if ($Snapshot['Exists']) {
             $len = 0

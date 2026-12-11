@@ -35,10 +35,8 @@ class AppAction : ActionBase {
     static [string[]] ListFields() { return [string[]]@('DisableStartup', 'DisableTasks', 'RemoveShortcuts', 'FlattenFolders') }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def (@('Type', 'Id', 'Source', 'CleanNewShortcuts', 'UninstallPath', 'UninstallArgs') + [AppAction]::ListFields()))) { $e.Add($m) }
-        if (-not $Def.Contains('Id')) { $e.Add('Id: required field missing') }
-        elseif ($Def['Id'] -isnot [string] -or $Def['Id'] -notmatch '^[A-Za-z0-9][A-Za-z0-9.\-_+]*$') {
+        $e = [ActionBase]::NewErrors($Def, (@('Type', 'Id', 'Source', 'CleanNewShortcuts', 'UninstallPath', 'UninstallArgs') + [AppAction]::ListFields()))
+        if ([ActionBase]::Required($Def, 'Id', $e) -and ($Def['Id'] -isnot [string] -or $Def['Id'] -notmatch '^[A-Za-z0-9][A-Za-z0-9.\-_+]*$')) {
             $e.Add('Id: must be a package id (letters, digits, . - _ +; no spaces)')
         }
         if ($Def.Contains('Source') -and ($Def['Source'] -isnot [string] -or @('winget', 'msstore') -cnotcontains $Def['Source'])) {
@@ -75,10 +73,7 @@ class AppAction : ActionBase {
     # --- tanımdan okunanlar ----------------------------------------------------------------------------------------
     [string] PackageId() { return [string]$this.Definition['Id'] }
 
-    [string] SourceName() {
-        if ($this.Definition.ContainsKey('Source')) { return [string]$this.Definition['Source'] }
-        return 'winget'
-    }
+    [string] SourceName() { return $this.TextOr('Source', 'winget') }
 
     [string[]] List([string] $Key) {
         if (-not $this.Definition.ContainsKey($Key)) { return [string[]]@() }
@@ -343,9 +338,7 @@ class AppAction : ActionBase {
         }
         if (-not $was -and $this.IsInstalled($Ctx)) {
             if ($this.Definition.ContainsKey('UninstallPath')) {
-                $args2 = ''
-                if ($this.Definition.ContainsKey('UninstallArgs')) { $args2 = [string]$this.Definition['UninstallArgs'] }
-                $Ctx.Packages.RunUninstaller($this.PackageId(), $this.SourceName(), (Expand-FaiPath ([string]$this.Definition['UninstallPath'])), $args2)
+                $Ctx.Packages.RunUninstaller($this.PackageId(), $this.SourceName(), (Expand-FaiPath ([string]$this.Definition['UninstallPath'])), $this.TextOr('UninstallArgs', ''))
             }
             else { $Ctx.Packages.Uninstall($this.PackageId(), $this.SourceName()) }
         }

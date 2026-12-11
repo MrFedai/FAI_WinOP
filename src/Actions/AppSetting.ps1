@@ -15,22 +15,19 @@ class AppSettingAction : ActionBase {
     static [hashtable] Kinds() { return @{ Bool = 100000011; Int32 = 100000004 } }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type', 'Package', 'Key', 'Name', 'Kind', 'Value'))) { $e.Add($m) }
-        if (-not $Def.Contains('Package')) { $e.Add('Package: required field missing') }
-        elseif ($Def['Package'] -isnot [string] -or $Def['Package'] -notmatch '^[A-Za-z0-9][A-Za-z0-9.\-]*_[a-z0-9]{13}$') { $e.Add('Package: must be a package family name (e.g. Microsoft.WindowsNotepad_8wekyb3d8bbwe)') }
-        if (-not $Def.Contains('Name')) { $e.Add('Name: required field missing') }
-        elseif ($Def['Name'] -isnot [string] -or [string]::IsNullOrWhiteSpace($Def['Name']) -or $Def['Name'].Contains('\')) { $e.Add('Name: must be non-empty text without backslashes') }
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Package', 'Key', 'Name', 'Kind', 'Value'))
+        if ([ActionBase]::Required($Def, 'Package', $e) -and ($Def['Package'] -isnot [string] -or $Def['Package'] -notmatch '^[A-Za-z0-9][A-Za-z0-9.\-]*_[a-z0-9]{13}$')) { $e.Add('Package: must be a package family name (e.g. Microsoft.WindowsNotepad_8wekyb3d8bbwe)') }
+        if ([ActionBase]::Required($Def, 'Name', $e) -and ($Def['Name'] -isnot [string] -or [string]::IsNullOrWhiteSpace($Def['Name']) -or $Def['Name'].Contains('\'))) { $e.Add('Name: must be non-empty text without backslashes') }
         if ($Def.Contains('Key')) {
             $k = $Def['Key']
             if ($k -isnot [string] -or [string]::IsNullOrWhiteSpace($k) -or $k.StartsWith('\') -or $k.EndsWith('\')) { $e.Add('Key: must be a key path relative to LocalState (e.g. PersistentSettings)') }
         }
         $kind = $null
-        if (-not $Def.Contains('Kind')) { $e.Add('Kind: required field missing') }
-        elseif ($Def['Kind'] -isnot [string] -or -not [AppSettingAction]::Kinds().ContainsKey($Def['Kind'])) { $e.Add('Kind: must be Bool or Int32') }
-        else { $kind = $Def['Kind'] }
-        if (-not $Def.Contains('Value')) { $e.Add('Value: required field missing') }
-        elseif ($null -ne $kind -and -not (Test-FaiHasPlaceholder $Def['Value'])) {
+        if ([ActionBase]::Required($Def, 'Kind', $e)) {
+            if ($Def['Kind'] -isnot [string] -or -not [AppSettingAction]::Kinds().ContainsKey($Def['Kind'])) { $e.Add('Kind: must be Bool or Int32') }
+            else { $kind = $Def['Kind'] }
+        }
+        if ([ActionBase]::Required($Def, 'Value', $e) -and $null -ne $kind -and -not (Test-FaiHasPlaceholder $Def['Value'])) {
             $v = $Def['Value']
             if ($kind -eq 'Bool' -and $v -isnot [bool]) { $e.Add('Value: must be $true / $false for Bool') }
             if ($kind -eq 'Int32' -and (-not (Test-FaiIsInteger $v) -or $v -lt [int]::MinValue -or $v -gt [int]::MaxValue)) { $e.Add('Value: must be a 32-bit integer for Int32') }

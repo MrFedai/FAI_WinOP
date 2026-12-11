@@ -15,8 +15,7 @@ class VolumeAction : ActionBase {
     VolumeAction([hashtable] $Definition) : base($Definition) { }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type', 'Level', 'Mute'))) { $e.Add($m) }
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Level', 'Mute'))
         if (-not $Def.Contains('Level') -and -not $Def.Contains('Mute')) { $e.Add('Level / Mute: at least one is required') }
         if ($Def.Contains('Level') -and -not (Test-FaiHasPlaceholder $Def['Level'])) {
             $v = $Def['Level']
@@ -72,26 +71,14 @@ class TimerResolutionAction : ActionBase {
     TimerResolutionAction([hashtable] $Definition) : base($Definition) { }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type', 'Resolution', 'Ensure'))) { $e.Add($m) }
-        $ensure = 'Present'
-        if ($Def.Contains('Ensure')) {
-            if ($Def['Ensure'] -isnot [string] -or @('Present', 'Absent') -cnotcontains $Def['Ensure']) { $e.Add('Ensure: must be Present or Absent') }
-            else { $ensure = $Def['Ensure'] }
-        }
-        if ($ensure -eq 'Absent') {
-            if ($Def.Contains('Resolution')) { $e.Add('Resolution: not allowed when Ensure=Absent') }
-            return $e.ToArray()
-        }
-        if (-not $Def.Contains('Resolution')) { $e.Add('Resolution: required field missing') }
-        elseif (-not (Test-FaiHasPlaceholder $Def['Resolution'])) {
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Resolution', 'Ensure'))
+        if ([ActionBase]::ValidateEnsure($Def, $e, @('Resolution'))) { return $e.ToArray() }
+        if ([ActionBase]::Required($Def, 'Resolution', $e) -and -not (Test-FaiHasPlaceholder $Def['Resolution'])) {
             $v = $Def['Resolution']
             if (-not (Test-FaiIsInteger $v) -or $v -lt 5000 -or $v -gt 156250) { $e.Add('Resolution: must be an integer from 5000 (0.5 ms) to 156250 (15.6 ms) (100 ns units)') }
         }
         return $e.ToArray()
     }
-
-    [bool] IsAbsent() { return ([string]$this.Definition['Ensure'] -eq 'Absent') }
 
     [bool] Test([ExecutionContext] $Ctx) {
         $installed = $Ctx.TimerResolution.IsInstalled()

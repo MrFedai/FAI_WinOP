@@ -14,10 +14,8 @@ class AppxAction : ActionBase {
     static [string[]] Scopes() { return [string[]]@('User', 'Provisioned', 'All') }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type', 'Name', 'Scope'))) { $e.Add($m) }
-        if (-not $Def.Contains('Name')) { $e.Add('Name: required field missing') }
-        elseif ($Def['Name'] -isnot [string] -or $Def['Name'] -notmatch '^[A-Za-z0-9][A-Za-z0-9.\-]*$') {
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Name', 'Scope'))
+        if ([ActionBase]::Required($Def, 'Name', $e) -and ($Def['Name'] -isnot [string] -or $Def['Name'] -notmatch '^[A-Za-z0-9][A-Za-z0-9.\-]*$')) {
             $e.Add('Name: must be an exact package name (letters, digits, dot, hyphen; no wildcards)')
         }
         if ($Def.Contains('Scope') -and ($Def['Scope'] -isnot [string] -or [AppxAction]::Scopes() -cnotcontains $Def['Scope'])) {
@@ -28,10 +26,7 @@ class AppxAction : ActionBase {
 
     [string] PackageName() { return [string]$this.Definition['Name'] }
 
-    [string] ScopeName() {
-        if ($this.Definition.ContainsKey('Scope')) { return [string]$this.Definition['Scope'] }
-        return 'All'
-    }
+    [string] ScopeName() { return $this.TextOr('Scope', 'All') }
 
     [bool] CoversUser() { return ($this.ScopeName() -ne 'Provisioned') }
     [bool] CoversProvisioned() { return ($this.ScopeName() -ne 'User') }

@@ -33,9 +33,8 @@ class TaskbarPinsAction : ActionBase {
     static [string] AumidPattern() { return '[A-Za-z0-9][A-Za-z0-9.\-]*_[a-z0-9]{13}![A-Za-z0-9][A-Za-z0-9.\-]*' }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type', 'Pins'))) { $e.Add($m) }
-        if (-not $Def.Contains('Pins')) { $e.Add('Pins: required field missing'); return $e.ToArray() }
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Pins'))
+        if (-not [ActionBase]::Required($Def, 'Pins', $e)) { return $e.ToArray() }
         if (Test-FaiHasPlaceholder $Def['Pins']) { return $e.ToArray() }
         if (-not (Test-FaiIsList $Def['Pins'])) { $e.Add('Pins: must be a list (empty list = no pins)'); return $e.ToArray() }
         $i = 0

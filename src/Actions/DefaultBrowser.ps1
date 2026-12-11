@@ -17,13 +17,10 @@ class DefaultBrowserAction : ActionBase {
     DefaultBrowserAction([hashtable] $Definition) : base($Definition) { }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type', 'ProgId', 'AppName', 'Scope'))) { $e.Add($m) }
-        if (-not $Def.Contains('ProgId')) { $e.Add('ProgId: required field missing') }
-        elseif (Test-FaiHasPlaceholder $Def['ProgId']) { }
-        elseif ($Def['ProgId'] -isnot [string] -or $Def['ProgId'] -notmatch '^[A-Za-z0-9][A-Za-z0-9._\-]*$') { $e.Add('ProgId: must be a ProgID (e.g. ChromeHTML)') }
-        if (-not $Def.Contains('AppName')) { $e.Add('AppName: required field missing') }
-        elseif ($Def['AppName'] -isnot [string] -or [string]::IsNullOrWhiteSpace($Def['AppName'])) { $e.Add('AppName: must be non-empty text') }
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'ProgId', 'AppName', 'Scope'))
+        if ([ActionBase]::Required($Def, 'ProgId', $e) -and -not (Test-FaiHasPlaceholder $Def['ProgId']) -and
+            ($Def['ProgId'] -isnot [string] -or $Def['ProgId'] -notmatch '^[A-Za-z0-9][A-Za-z0-9._\-]*$')) { $e.Add('ProgId: must be a ProgID (e.g. ChromeHTML)') }
+        if ([ActionBase]::Required($Def, 'AppName', $e) -and ($Def['AppName'] -isnot [string] -or [string]::IsNullOrWhiteSpace($Def['AppName']))) { $e.Add('AppName: must be non-empty text') }
         if ($Def.Contains('Scope') -and -not (Test-FaiHasPlaceholder $Def['Scope']) -and ($Def['Scope'] -isnot [string] -or @('Machine', 'User') -cnotcontains $Def['Scope'])) {
             $e.Add('Scope: must be Machine or User')
         }
@@ -35,9 +32,7 @@ class DefaultBrowserAction : ActionBase {
     [string] AppName() { return [string]$this.Definition['AppName'] }
 
     [string] SettingsUri() {
-        $scope = 'Machine'
-        if ($this.Definition.ContainsKey('Scope')) { $scope = [string]$this.Definition['Scope'] }
-        return ('ms-settings:defaultapps?registeredApp{0}={1}' -f $scope, [Uri]::EscapeDataString($this.AppName()))
+        return ('ms-settings:defaultapps?registeredApp{0}={1}' -f $this.TextOr('Scope', 'Machine'), [Uri]::EscapeDataString($this.AppName()))
     }
 
     # Şu anki https işleyicisinin ProgID'si; okunamazsa boş metin.

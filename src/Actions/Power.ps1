@@ -17,18 +17,16 @@ class PowerAction : ActionBase {
     static [string] IdPattern() { return '^[A-Za-z0-9_\-]+$' }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
         $pattern = [PowerAction]::IdPattern()
         if ($Def.Contains('ActiveScheme')) {
-            foreach ($m in (Get-FaiUnknownKeyError $Def @('Type', 'ActiveScheme'))) { $e.Add($m) }
+            $e = [ActionBase]::NewErrors($Def, @('Type', 'ActiveScheme'))
             if ($Def['ActiveScheme'] -isnot [string] -or $Def['ActiveScheme'] -notmatch $pattern) { $e.Add('ActiveScheme: must be a plan GUID or alias') }
             return $e.ToArray()
         }
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type', 'Scheme', 'Subgroup', 'Setting', 'AC', 'DC'))) { $e.Add($m) }
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Scheme', 'Subgroup', 'Setting', 'AC', 'DC'))
         if ($Def.Contains('Scheme') -and ($Def['Scheme'] -isnot [string] -or $Def['Scheme'] -notmatch $pattern)) { $e.Add('Scheme: must be a plan GUID or alias') }
         foreach ($f in @('Subgroup', 'Setting')) {
-            if (-not $Def.Contains($f)) { $e.Add("${f}: required field missing") }
-            elseif ($Def[$f] -isnot [string] -or $Def[$f] -notmatch $pattern) { $e.Add("${f}: must be a GUID or powercfg alias") }
+            if ([ActionBase]::Required($Def, $f, $e) -and ($Def[$f] -isnot [string] -or $Def[$f] -notmatch $pattern)) { $e.Add("${f}: must be a GUID or powercfg alias") }
         }
         if (-not $Def.Contains('AC') -and -not $Def.Contains('DC')) { $e.Add('AC / DC: at least one is required (or ActiveScheme)') }
         foreach ($f in @('AC', 'DC')) {
@@ -41,10 +39,7 @@ class PowerAction : ActionBase {
 
     [bool] IsSchemeSwitch() { return $this.Definition.ContainsKey('ActiveScheme') }
 
-    [string] SchemeName() {
-        if ($this.Definition.ContainsKey('Scheme')) { return [string]$this.Definition['Scheme'] }
-        return 'SCHEME_CURRENT'
-    }
+    [string] SchemeName() { return $this.TextOr('Scheme', 'SCHEME_CURRENT') }
 
     # Ayar kipinde hedef planın GUID'i; plan yoksa hata.
     [string] TargetScheme([ExecutionContext] $Ctx) {
@@ -171,14 +166,10 @@ class PowerSchemeAction : ActionBase {
     static [string] GuidPattern() { return '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type', 'Guid', 'Name', 'Base'))) { $e.Add($m) }
-        if (-not $Def.Contains('Guid')) { $e.Add('Guid: required field missing') }
-        elseif ($Def['Guid'] -isnot [string] -or $Def['Guid'] -notmatch [PowerSchemeAction]::GuidPattern()) { $e.Add('Guid: must be a plan GUID (not an alias)') }
-        if (-not $Def.Contains('Name')) { $e.Add('Name: required field missing') }
-        elseif ($Def['Name'] -isnot [string] -or [string]::IsNullOrWhiteSpace($Def['Name']) -or $Def['Name'].Length -gt 64) { $e.Add('Name: must be non-empty text of at most 64 characters') }
-        if (-not $Def.Contains('Base')) { $e.Add('Base: required field missing') }
-        elseif ($Def['Base'] -isnot [string] -or $Def['Base'] -notmatch [PowerAction]::IdPattern()) { $e.Add('Base: must be a plan GUID or alias') }
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Guid', 'Name', 'Base'))
+        if ([ActionBase]::Required($Def, 'Guid', $e) -and ($Def['Guid'] -isnot [string] -or $Def['Guid'] -notmatch [PowerSchemeAction]::GuidPattern())) { $e.Add('Guid: must be a plan GUID (not an alias)') }
+        if ([ActionBase]::Required($Def, 'Name', $e) -and ($Def['Name'] -isnot [string] -or [string]::IsNullOrWhiteSpace($Def['Name']) -or $Def['Name'].Length -gt 64)) { $e.Add('Name: must be non-empty text of at most 64 characters') }
+        if ([ActionBase]::Required($Def, 'Base', $e) -and ($Def['Base'] -isnot [string] -or $Def['Base'] -notmatch [PowerAction]::IdPattern())) { $e.Add('Base: must be a plan GUID or alias') }
         return $e.ToArray()
     }
 
@@ -244,10 +235,8 @@ class HibernateAction : ActionBase {
     HibernateAction([hashtable] $Definition) : base($Definition) { }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type', 'Enabled'))) { $e.Add($m) }
-        if (-not $Def.Contains('Enabled')) { $e.Add('Enabled: required field missing') }
-        elseif ($Def['Enabled'] -isnot [bool] -and -not (Test-FaiHasPlaceholder $Def['Enabled'])) { $e.Add('Enabled: must be $true / $false') }
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Enabled'))
+        [ActionBase]::ValidateBool($Def, 'Enabled', $e)
         return $e.ToArray()
     }
 

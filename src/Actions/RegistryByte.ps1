@@ -10,21 +10,15 @@ class RegistryByteAction : ActionBase {
     RegistryByteAction([hashtable] $Definition) : base($Definition) { }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type', 'Path', 'Name', 'Offset', 'Mask', 'Value'))) { $e.Add($m) }
-        if (-not $Def.Contains('Path')) { $e.Add('Path: required field missing') }
-        elseif ($Def['Path'] -isnot [string] -or $Def['Path'] -notmatch '^(HKLM|HKCU|HKCR|HKU|HKCC):\\.+') {
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Path', 'Name', 'Offset', 'Mask', 'Value'))
+        if ([ActionBase]::Required($Def, 'Path', $e) -and ($Def['Path'] -isnot [string] -or $Def['Path'] -notmatch '^(HKLM|HKCU|HKCR|HKU|HKCC):\\.+')) {
             $e.Add('Path: must be in the form ''HKLM:\...'' (HKLM, HKCU, HKCR, HKU, HKCC)')
         }
-        if (-not $Def.Contains('Name')) { $e.Add('Name: required field missing') }
-        elseif ($Def['Name'] -isnot [string]) { $e.Add('Name: must be text') }
-        if (-not $Def.Contains('Offset')) { $e.Add('Offset: required field missing') }
-        elseif (-not (Test-FaiIsInteger $Def['Offset']) -or $Def['Offset'] -lt 0) { $e.Add('Offset: must be an integer, 0 or greater') }
+        if ([ActionBase]::Required($Def, 'Name', $e) -and $Def['Name'] -isnot [string]) { $e.Add('Name: must be text') }
+        if ([ActionBase]::Required($Def, 'Offset', $e) -and (-not (Test-FaiIsInteger $Def['Offset']) -or $Def['Offset'] -lt 0)) { $e.Add('Offset: must be an integer, 0 or greater') }
         foreach ($f in @('Mask', 'Value')) {
-            if (-not $Def.Contains($f)) {
-                if ($f -eq 'Value') { $e.Add('Value: required field missing') }
-                continue
-            }
+            # Mask isteğe bağlı, Value zorunlu.
+            if (($f -eq 'Mask' -and -not $Def.Contains($f)) -or -not [ActionBase]::Required($Def, $f, $e)) { continue }
             if (Test-FaiHasPlaceholder $Def[$f]) { continue }
             $v = $Def[$f]
             if ($v -is [bool]) { continue }

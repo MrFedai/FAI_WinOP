@@ -9,14 +9,11 @@ class ScheduledTaskAction : ActionBase {
     static [string[]] States() { return [string[]]@('Enabled', 'Disabled') }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type', 'Path', 'State'))) { $e.Add($m) }
-        if (-not $Def.Contains('Path')) { $e.Add('Path: required field missing') }
-        elseif ($Def['Path'] -isnot [string] -or $Def['Path'] -notmatch '^\\(.+\\)?[^\\]+$') {
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Path', 'State'))
+        if ([ActionBase]::Required($Def, 'Path', $e) -and ($Def['Path'] -isnot [string] -or $Def['Path'] -notmatch '^\\(.+\\)?[^\\]+$')) {
             $e.Add('Path: must be in the form ''\Folder\Task'' (starts with \, does not end with \)')
         }
-        if (-not $Def.Contains('State')) { $e.Add('State: required field missing') }
-        elseif ($Def['State'] -isnot [string] -or [ScheduledTaskAction]::States() -cnotcontains $Def['State']) {
+        if ([ActionBase]::Required($Def, 'State', $e) -and ($Def['State'] -isnot [string] -or [ScheduledTaskAction]::States() -cnotcontains $Def['State'])) {
             $e.Add('State: must be one of ' + ([ScheduledTaskAction]::States() -join ', '))
         }
         return $e.ToArray()

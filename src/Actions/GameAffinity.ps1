@@ -11,9 +11,8 @@ class GameAffinityAction : ActionBase {
     GameAffinityAction([hashtable] $Definition) : base($Definition) { }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type', 'Games', 'TaskPath', 'ScriptPath'))) { $e.Add($m) }
-        if (-not $Def.Contains('Games')) { $e.Add('Games: required field missing') }
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Games', 'TaskPath', 'ScriptPath'))
+        if (-not [ActionBase]::Required($Def, 'Games', $e)) { }
         elseif (-not (Test-FaiIsList $Def['Games']) -or @($Def['Games']).Count -eq 0) { $e.Add('Games: must be a non-empty list of @{ Exe; Mask }') }
         else {
             $i = 0
@@ -26,10 +25,7 @@ class GameAffinityAction : ActionBase {
                 $i++
             }
         }
-        if (-not $Def.Contains('TaskPath')) { $e.Add('TaskPath: required field missing') }
-        elseif ($Def['TaskPath'] -isnot [string] -or $Def['TaskPath'] -notmatch '^\\(.+\\)?[^\\]+$') { $e.Add('TaskPath: must be in the form ''\Folder\Task''') }
-        if (-not $Def.Contains('ScriptPath')) { $e.Add('ScriptPath: required field missing') }
-        elseif (-not (Test-FaiWindowsPath $Def['ScriptPath']) -or [string]$Def['ScriptPath'] -notmatch '\.ps1$') { $e.Add('ScriptPath: must be an absolute .ps1 path (C:\..., %VARIABLE%\...)') }
+        [ActionBase]::ValidateTaskScript($Def, $e)
         return $e.ToArray()
     }
 

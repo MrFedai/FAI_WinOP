@@ -15,9 +15,8 @@ class AppxCleanupAction : ActionBase {
     static [string] PowerShellPath() { return '%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe' }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type', 'Names', 'TaskPath', 'ScriptPath'))) { $e.Add($m) }
-        if (-not $Def.Contains('Names')) { $e.Add('Names: required field missing') }
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Names', 'TaskPath', 'ScriptPath'))
+        if (-not [ActionBase]::Required($Def, 'Names', $e)) { }
         elseif ($Def['Names'] -is [string] -or $Def['Names'] -isnot [System.Collections.IEnumerable] -or @($Def['Names']).Count -eq 0) {
             $e.Add('Names: must be a non-empty list of package names')
         }
@@ -28,14 +27,7 @@ class AppxCleanupAction : ActionBase {
                 }
             }
         }
-        if (-not $Def.Contains('TaskPath')) { $e.Add('TaskPath: required field missing') }
-        elseif ($Def['TaskPath'] -isnot [string] -or $Def['TaskPath'] -notmatch '^\\(.+\\)?[^\\]+$') {
-            $e.Add('TaskPath: must be in the form ''\Folder\Task''')
-        }
-        if (-not $Def.Contains('ScriptPath')) { $e.Add('ScriptPath: required field missing') }
-        elseif (-not (Test-FaiWindowsPath $Def['ScriptPath']) -or [string]$Def['ScriptPath'] -notmatch '\.ps1$') {
-            $e.Add('ScriptPath: must be an absolute .ps1 path (C:\..., %VARIABLE%\...)')
-        }
+        [ActionBase]::ValidateTaskScript($Def, $e)
         return $e.ToArray()
     }
 

@@ -32,6 +32,68 @@ class ActionBase {
 
     [bool] VerifyAfterApply() { return $true }
 
+    # Ensure=Absent mı (Ensure alanı olan türler; alan yoksa Present).
+    [bool] IsAbsent() { return ([string]$this.Definition['Ensure'] -eq 'Absent') }
+
+    # Tanımdaki isteğe bağlı metin alanı; yoksa verilen varsayılan.
+    [string] TextOr([string] $Key, [string] $Default) {
+        if ($this.Definition.ContainsKey($Key)) { return [string]$this.Definition[$Key] }
+        return $Default
+    }
+
+    # --- Validate yardımcıları (türlerin static Validate'i kullanır; ileti biçimi '<alan>: <neden>') -------------
+
+    # Hata listesi; izin verilmeyen alanların iletileriyle başlar.
+    static [System.Collections.Generic.List[string]] NewErrors([object] $Def, [string[]] $Allowed) {
+        $e = New-Object 'System.Collections.Generic.List[string]'
+        foreach ($m in (Get-FaiUnknownKeyError $Def $Allowed)) { $e.Add($m) }
+        return $e
+    }
+
+    # Alan var mı; yoksa '<alan>: required field missing' eklenir. Kullanım: if (Required(...) -and <geçersiz>) { ... }
+    static [bool] Required([object] $Def, [string] $Field, [System.Collections.Generic.List[string]] $Errors) {
+        if ($Def.Contains($Field)) { return $true }
+        $Errors.Add(('{0}: required field missing' -f $Field))
+        return $false
+    }
+
+    # Ensure (Present | Absent) denetimi. Absent ise yalnız Present'te geçerli alanlar 'not allowed' olur ve $true döner
+    # (çağıran kalan denetimleri atlar); yoksa / geçersizse Present sayılır.
+    static [bool] ValidateEnsure([object] $Def, [System.Collections.Generic.List[string]] $Errors, [string[]] $PresentOnly) {
+        if (-not $Def.Contains('Ensure')) { return $false }
+        $v = $Def['Ensure']
+        if ($v -isnot [string] -or @('Present', 'Absent') -cnotcontains $v) {
+            $Errors.Add('Ensure: must be Present or Absent')
+            return $false
+        }
+        if ($v -cne 'Absent') { return $false }
+        foreach ($f in $PresentOnly) { if ($Def.Contains($f)) { $Errors.Add(('{0}: not allowed when Ensure=Absent' -f $f)) } }
+        return $true
+    }
+
+    # Liste ve her öğesi boş olmayan metin mi (boş liste geçerli).
+    static [bool] IsTextList([object] $Value) {
+        if (-not (Test-FaiIsList $Value)) { return $false }
+        return (@(@($Value) | Where-Object { $_ -isnot [string] -or [string]::IsNullOrWhiteSpace($_) }).Count -eq 0)
+    }
+
+    # Açılış görevi + betik dosyası alanları (AppxCleanup, GameAffinity): TaskPath '\Klasör\Görev', ScriptPath mutlak .ps1.
+    static [void] ValidateTaskScript([object] $Def, [System.Collections.Generic.List[string]] $Errors) {
+        if ([ActionBase]::Required($Def, 'TaskPath', $Errors) -and ($Def['TaskPath'] -isnot [string] -or $Def['TaskPath'] -notmatch '^\\(.+\\)?[^\\]+$')) {
+            $Errors.Add('TaskPath: must be in the form ''\Folder\Task''')
+        }
+        if ([ActionBase]::Required($Def, 'ScriptPath', $Errors) -and (-not (Test-FaiWindowsPath $Def['ScriptPath']) -or [string]$Def['ScriptPath'] -notmatch '\.ps1$')) {
+            $Errors.Add('ScriptPath: must be an absolute .ps1 path (C:\..., %VARIABLE%\...)')
+        }
+    }
+
+    # Bool alan ($true / $false ya da yer tutucu): MMAgent, Hibernate 'Enabled'.
+    static [void] ValidateBool([object] $Def, [string] $Field, [System.Collections.Generic.List[string]] $Errors) {
+        if ([ActionBase]::Required($Def, $Field, $Errors) -and $Def[$Field] -isnot [bool] -and -not (Test-FaiHasPlaceholder $Def[$Field])) {
+            $Errors.Add(('{0}: must be $true / $false' -f $Field))
+        }
+    }
+
     # Geri alma önizlemesi (salt okunur): snapshot'taki önceki duruma dönülünce ne olacağı. Varsayılan genel;
     # türler şu an → geri alınca biçiminde ezer.
     [string] PreviewRevert([ExecutionContext] $Ctx, [hashtable] $Snapshot) {

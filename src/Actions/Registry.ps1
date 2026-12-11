@@ -14,44 +14,25 @@ class RegistryAction : ActionBase {
 
     # Şema hataları; her ileti '<alan>: <neden>' biçiminde (boşsa geçerli).
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        $allowed = @('Type', 'Path', 'Name', 'Value', 'Kind', 'Ensure', 'ExpandValue')
-        foreach ($k in @($Def.Keys)) {
-            if ($allowed -cnotcontains [string]$k) { $e.Add("${k}: unknown field (allowed: " + ($allowed -join ', ') + ')') }
-        }
-        if (-not $Def.Contains('Path')) { $e.Add('Path: required field missing') }
-        elseif ($Def['Path'] -isnot [string] -or $Def['Path'] -notmatch '^(HKLM|HKCU|HKCR|HKU|HKCC):\\.+') {
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Path', 'Name', 'Value', 'Kind', 'Ensure', 'ExpandValue'))
+        if ([ActionBase]::Required($Def, 'Path', $e) -and ($Def['Path'] -isnot [string] -or $Def['Path'] -notmatch '^(HKLM|HKCU|HKCR|HKU|HKCC):\\.+')) {
             $e.Add('Path: must be in the form ''HKLM:\...'' (HKLM, HKCU, HKCR, HKU, HKCC)')
         }
-        if (-not $Def.Contains('Name')) { $e.Add('Name: required field missing') }
-        elseif ($Def['Name'] -isnot [string]) { $e.Add('Name: must be text (empty text = default value)') }
-
-        $ensure = 'Present'
-        if ($Def.Contains('Ensure')) {
-            if ($Def['Ensure'] -isnot [string] -or @('Present', 'Absent') -cnotcontains $Def['Ensure']) { $e.Add('Ensure: must be Present or Absent') }
-            else { $ensure = $Def['Ensure'] }
-        }
-        if ($ensure -eq 'Absent') {
-            if ($Def.Contains('Value')) { $e.Add('Value: not allowed when Ensure=Absent') }
-            if ($Def.Contains('Kind')) { $e.Add('Kind: not allowed when Ensure=Absent') }
-            if ($Def.Contains('ExpandValue')) { $e.Add('ExpandValue: not allowed when Ensure=Absent') }
-            return $e.ToArray()
-        }
+        if ([ActionBase]::Required($Def, 'Name', $e) -and $Def['Name'] -isnot [string]) { $e.Add('Name: must be text (empty text = default value)') }
+        if ([ActionBase]::ValidateEnsure($Def, $e, @('Value', 'Kind', 'ExpandValue'))) { return $e.ToArray() }
 
         $kind = $null
-        if (-not $Def.Contains('Kind')) { $e.Add('Kind: required field missing') }
-        elseif ($Def['Kind'] -isnot [string] -or [RegistryAction]::Kinds() -cnotcontains $Def['Kind']) {
-            $e.Add('Kind: must be one of ' + ([RegistryAction]::Kinds() -join ', '))
+        if ([ActionBase]::Required($Def, 'Kind', $e)) {
+            if ($Def['Kind'] -isnot [string] -or [RegistryAction]::Kinds() -cnotcontains $Def['Kind']) { $e.Add('Kind: must be one of ' + ([RegistryAction]::Kinds() -join ', ')) }
+            else { $kind = $Def['Kind'] }
         }
-        else { $kind = $Def['Kind'] }
 
         if ($Def.Contains('ExpandValue')) {
             if ($Def['ExpandValue'] -isnot [bool]) { $e.Add('ExpandValue: must be $true or $false') }
             elseif ($null -ne $kind -and $kind -cne 'String') { $e.Add('ExpandValue: only allowed with Kind String') }
         }
 
-        if (-not $Def.Contains('Value')) { $e.Add('Value: required field missing') }
-        elseif ($null -ne $kind -and @(Get-FaiPlaceholder -Value $Def['Value']).Count -eq 0) {
+        if ([ActionBase]::Required($Def, 'Value', $e) -and $null -ne $kind -and @(Get-FaiPlaceholder -Value $Def['Value']).Count -eq 0) {
             $v = $Def['Value']
             switch ($kind) {
                 'DWord' {
@@ -72,8 +53,6 @@ class RegistryAction : ActionBase {
         }
         return $e.ToArray()
     }
-
-    [bool] IsAbsent() { return ([string]$this.Definition['Ensure'] -eq 'Absent') }
 
     [string] Target() { return ('{0}\{1}' -f $this.Definition['Path'], $this.Definition['Name']) }
 
@@ -110,14 +89,7 @@ class RegistryAction : ActionBase {
         if ([RegistryAction]::Kinds() -cnotcontains $kind) {
             # REG_NONE / bilinmeyen tür: ham tür numarası + bayt (JSON'a yazılabilir int dizisi).
             $raw = $Ctx.Registry.GetRawValue($path, $name)
-            if ($null -ne $raw) {
-                return @{
-                    Exists  = $true
-                    Kind    = 'Raw'
-                    RawType = [int]$raw['Type']
-                    Bytes   = [int[]]@($raw['Bytes'] | ForEach-Object { [int]$_ })
-                }
-            }
+            if ($null -ne $raw) { return [RegistryAction]::RawSnapshot($raw) }
         }
         return @{
             Exists = $true
@@ -142,11 +114,7 @@ class RegistryAction : ActionBase {
         $path = [string]$this.Definition['Path']
         $name = [string]$this.Definition['Name']
         if ($Snapshot['Exists'] -and [string]$Snapshot['Kind'] -ceq 'Raw') {
-            # Boş / null Bytes → 0 baytlık dizi (@($null) 1 baytlık 0 üretmesin).
-            $src = @($Snapshot['Bytes'] | Where-Object { $null -ne $_ })
-            $bytes = New-Object 'byte[]' $src.Count
-            for ($i = 0; $i -lt $src.Count; $i++) { $bytes[$i] = [byte][int]$src[$i] }
-            $Ctx.Registry.SetRawValue($path, $name, [int]$Snapshot['RawType'], $bytes)
+            $Ctx.Registry.SetRawValue($path, $name, [int]$Snapshot['RawType'], [RegistryAction]::SnapshotBytes($Snapshot['Bytes']))
         }
         elseif ($Snapshot['Exists']) {
             $kind = [string]$Snapshot['Kind']
@@ -157,6 +125,19 @@ class RegistryAction : ActionBase {
             if ($Ctx.Registry.ValueExists($path, $name)) { $Ctx.Registry.DeleteValue($path, $name) }
             if ($Snapshot['MissingFrom']) { [RegistryAction]::RemoveCreatedKeys($Ctx, $path, [string]$Snapshot['MissingFrom']) }
         }
+    }
+
+    # REG_NONE / bilinmeyen tür: ham tür numarası + bayt (JSON'a yazılabilir int dizisi). RegistryEach de kullanır.
+    static [hashtable] RawSnapshot([hashtable] $Raw) {
+        return @{ Exists = $true; Kind = 'Raw'; RawType = [int]$Raw['Type']; Bytes = [int[]]@($Raw['Bytes'] | ForEach-Object { [int]$_ }) }
+    }
+
+    # Snapshot'taki int dizisi → bayt dizisi; boş / null → 0 bayt (@($null) 1 baytlık 0 üretmesin).
+    static [byte[]] SnapshotBytes([object] $List) {
+        $src = @($List | Where-Object { $null -ne $_ })
+        $bytes = New-Object 'byte[]' $src.Count
+        for ($i = 0; $i -lt $src.Count; $i++) { $bytes[$i] = [byte][int]$src[$i] }
+        return $bytes
     }
 
     # Yoldaki ilk eksik anahtar ('HKLM:\A\B' eksikse 'HKLM:\A\B'); hepsi varsa boş metin. Salt okunur.
@@ -193,23 +174,18 @@ class RegistryAction : ActionBase {
         return ('Registry: {0} = {1} ({2})' -f $this.Target(), $shown, $this.Definition['Kind'])
     }
 
-    [string] Preview([ExecutionContext] $Ctx) {
+    # Şu anki değer metni (yoksa 'none'; salt okunur).
+    [string] CurrentText([ExecutionContext] $Ctx) {
         $path = [string]$this.Definition['Path']
         $name = [string]$this.Definition['Name']
-        $now = 'none'
-        if ($Ctx.Registry.ValueExists($path, $name)) {
-            $now = (@($Ctx.Registry.GetValue($path, $name)) | ForEach-Object { [string]$_ }) -join ','
-        }
-        return ('{0} [current: {1}]' -f $this.Describe(), $now)
+        if (-not $Ctx.Registry.ValueExists($path, $name)) { return 'none' }
+        return ((@($Ctx.Registry.GetValue($path, $name)) | ForEach-Object { [string]$_ }) -join ',')
     }
 
+    [string] Preview([ExecutionContext] $Ctx) { return ('{0} [current: {1}]' -f $this.Describe(), $this.CurrentText($Ctx)) }
+
     [string] PreviewRevert([ExecutionContext] $Ctx, [hashtable] $Snapshot) {
-        $path = [string]$this.Definition['Path']
-        $name = [string]$this.Definition['Name']
-        $now = 'none'
-        if ($Ctx.Registry.ValueExists($path, $name)) {
-            $now = (@($Ctx.Registry.GetValue($path, $name)) | ForEach-Object { [string]$_ }) -join ','
-        }
+        $now = $this.CurrentText($Ctx)
         $will = ''
         if (-not $Snapshot['Exists']) {
             $will = 'value deleted'
@@ -242,8 +218,7 @@ class RegistryEachAction : ActionBase {
     RegistryEachAction([hashtable] $Definition) : base($Definition) { }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type', 'Path', 'Name', 'Value', 'Kind', 'Exclude', 'Include', 'Match', 'SubKey'))) { $e.Add($m) }
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Path', 'Name', 'Value', 'Kind', 'Exclude', 'Include', 'Match', 'SubKey'))
         # Path / Name / Value / Kind kuralları RegistryAction ile aynı (Ensure yok: her zaman yazar).
         $core = @{ Type = 'Registry' }
         foreach ($k in @('Path', 'Name', 'Value', 'Kind')) { if ($Def.Contains($k)) { $core[$k] = $Def[$k] } }
@@ -251,13 +226,9 @@ class RegistryEachAction : ActionBase {
         if ($Def.Contains('Exclude') -and -not (Test-FaiHasPlaceholder $Def['Exclude'])) {
             # Parametre açılınca öğe metin dizisi olabilir: bir düzey düzleştirilir (Patterns ile aynı).
             $flat = @(foreach ($item in @($Def['Exclude'])) { foreach ($p in @($item)) { $p } })
-            $bad = @($flat | Where-Object { $_ -isnot [string] -or [string]::IsNullOrWhiteSpace($_) })
-            if (-not (Test-FaiIsList $Def['Exclude']) -or $bad.Count -gt 0) { $e.Add('Exclude: must be a non-empty list of text (-like patterns)') }
+            if (-not (Test-FaiIsList $Def['Exclude']) -or -not [ActionBase]::IsTextList($flat)) { $e.Add('Exclude: must be a non-empty list of text (-like patterns)') }
         }
-        if ($Def.Contains('Include')) {
-            $bad = @(@($Def['Include']) | Where-Object { $_ -isnot [string] -or [string]::IsNullOrWhiteSpace($_) })
-            if (-not (Test-FaiIsList $Def['Include']) -or $bad.Count -gt 0) { $e.Add('Include: must be a non-empty list of text (-like patterns)') }
-        }
+        if ($Def.Contains('Include') -and -not [ActionBase]::IsTextList($Def['Include'])) { $e.Add('Include: must be a non-empty list of text (-like patterns)') }
         if ($Def.Contains('SubKey')) {
             $sk = $Def['SubKey']
             if ($sk -isnot [string] -or [string]::IsNullOrWhiteSpace($sk) -or $sk.StartsWith('\') -or $sk.EndsWith('\')) { $e.Add('SubKey: must be a relative key path (e.g. UMD)') }
@@ -358,7 +329,9 @@ class RegistryEachAction : ActionBase {
                 $raw = $null
                 if ([RegistryAction]::Kinds() -cnotcontains $vk) { $raw = $Ctx.Registry.GetRawValue($p, $name) }
                 if ($null -ne $raw) {
-                    [void]$entries.Add(@{ Key = $k; Exists = $true; Kind = 'Raw'; RawType = [int]$raw['Type']; Bytes = [int[]]@($raw['Bytes'] | ForEach-Object { [int]$_ }) })
+                    $entry = [RegistryAction]::RawSnapshot($raw)
+                    $entry['Key'] = $k
+                    [void]$entries.Add($entry)
                 }
                 else { [void]$entries.Add(@{ Key = $k; Exists = $true; Value = $Ctx.Registry.GetValue($p, $name); Kind = $vk }) }
             }
@@ -381,10 +354,7 @@ class RegistryEachAction : ActionBase {
             $p = $this.KeyPath([string]$entry['Key'])
             if (-not $Ctx.Registry.KeyExists($p)) { continue }
             if ($entry['Exists'] -and [string]$entry['Kind'] -ceq 'Raw') {
-                $src = @($entry['Bytes'] | Where-Object { $null -ne $_ })
-                $rb = New-Object 'byte[]' $src.Count
-                for ($i = 0; $i -lt $src.Count; $i++) { $rb[$i] = [byte][int]$src[$i] }
-                $Ctx.Registry.SetRawValue($p, $name, [int]$entry['RawType'], $rb)
+                $Ctx.Registry.SetRawValue($p, $name, [int]$entry['RawType'], [RegistryAction]::SnapshotBytes($entry['Bytes']))
             }
             elseif ($entry['Exists']) {
                 $kind = [string]$entry['Kind']

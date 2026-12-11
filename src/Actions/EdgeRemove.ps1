@@ -10,9 +10,7 @@ class EdgeRemoveAction : ActionBase {
     EdgeRemoveAction([hashtable] $Definition) : base($Definition) { }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type'))) { $e.Add($m) }
-        return $e.ToArray()
+        return [ActionBase]::NewErrors($Def, @('Type')).ToArray()
     }
 
     [bool] Test([ExecutionContext] $Ctx) { return (-not $Ctx.Edge.GetEdgeVersion()) }

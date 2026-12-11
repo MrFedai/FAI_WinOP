@@ -10,13 +10,8 @@ class ServiceAction : ActionBase {
     static [string[]] States() { return [string[]]@('Running', 'Stopped') }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        $allowed = @('Type', 'Name', 'StartType', 'State')
-        foreach ($k in @($Def.Keys)) {
-            if ($allowed -cnotcontains [string]$k) { $e.Add("${k}: unknown field (allowed: " + ($allowed -join ', ') + ')') }
-        }
-        if (-not $Def.Contains('Name')) { $e.Add('Name: required field missing') }
-        elseif ($Def['Name'] -isnot [string] -or [string]::IsNullOrWhiteSpace($Def['Name'])) { $e.Add('Name: must be non-empty text') }
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Name', 'StartType', 'State'))
+        if ([ActionBase]::Required($Def, 'Name', $e) -and ($Def['Name'] -isnot [string] -or [string]::IsNullOrWhiteSpace($Def['Name']))) { $e.Add('Name: must be non-empty text') }
         if (-not $Def.Contains('StartType') -and -not $Def.Contains('State')) { $e.Add('StartType / State: at least one is required') }
         if ($Def.Contains('StartType') -and ($Def['StartType'] -isnot [string] -or [ServiceAction]::StartTypes() -cnotcontains $Def['StartType'])) {
             $e.Add('StartType: must be one of ' + ([ServiceAction]::StartTypes() -join ', '))

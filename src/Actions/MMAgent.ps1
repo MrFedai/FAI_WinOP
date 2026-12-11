@@ -12,12 +12,9 @@ class MMAgentAction : ActionBase {
     static [string[]] Features() { return [string[]]@('MemoryCompression', 'PageCombining', 'ApplicationLaunchPrefetching', 'ApplicationPreLaunch', 'OperationAPI') }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type', 'Feature', 'Enabled'))) { $e.Add($m) }
-        if (-not $Def.Contains('Feature')) { $e.Add('Feature: required field missing') }
-        elseif ($Def['Feature'] -isnot [string] -or [MMAgentAction]::Features() -cnotcontains $Def['Feature']) { $e.Add('Feature: must be one of ' + ([MMAgentAction]::Features() -join ', ')) }
-        if (-not $Def.Contains('Enabled')) { $e.Add('Enabled: required field missing') }
-        elseif ($Def['Enabled'] -isnot [bool] -and -not (Test-FaiHasPlaceholder $Def['Enabled'])) { $e.Add('Enabled: must be $true / $false') }
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Feature', 'Enabled'))
+        if ([ActionBase]::Required($Def, 'Feature', $e) -and ($Def['Feature'] -isnot [string] -or [MMAgentAction]::Features() -cnotcontains $Def['Feature'])) { $e.Add('Feature: must be one of ' + ([MMAgentAction]::Features() -join ', ')) }
+        [ActionBase]::ValidateBool($Def, 'Enabled', $e)
         return $e.ToArray()
     }
 

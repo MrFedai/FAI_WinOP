@@ -8,11 +8,9 @@ class RestorePointAction : ActionBase {
     RestorePointAction([hashtable] $Definition) : base($Definition) { }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type', 'Description'))) { $e.Add($m) }
-        if (-not $Def.Contains('Description')) { $e.Add('Description: required field missing') }
-        elseif (Test-FaiHasPlaceholder $Def['Description']) { }
-        elseif ($Def['Description'] -isnot [string] -or [string]::IsNullOrWhiteSpace($Def['Description']) -or $Def['Description'].Length -gt 64) {
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Description'))
+        if ([ActionBase]::Required($Def, 'Description', $e) -and -not (Test-FaiHasPlaceholder $Def['Description']) -and
+            ($Def['Description'] -isnot [string] -or [string]::IsNullOrWhiteSpace($Def['Description']) -or $Def['Description'].Length -gt 64)) {
             $e.Add('Description: must be non-empty text of at most 64 characters')
         }
         return $e.ToArray()
@@ -51,11 +49,9 @@ class RebootAction : ActionBase {
     RebootAction([hashtable] $Definition) : base($Definition) { }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type', 'Firmware', 'Delay'))) { $e.Add($m) }
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Firmware', 'Delay'))
         # Şimdilik yalnız ürün yazılımına (BIOS / UEFI) yeniden başlatma.
-        if (-not $Def.Contains('Firmware')) { $e.Add('Firmware: required field missing') }
-        elseif ($Def['Firmware'] -isnot [bool] -or -not $Def['Firmware']) { $e.Add('Firmware: must be $true (only rebooting to UEFI settings is supported)') }
+        if ([ActionBase]::Required($Def, 'Firmware', $e) -and ($Def['Firmware'] -isnot [bool] -or -not $Def['Firmware'])) { $e.Add('Firmware: must be $true (only rebooting to UEFI settings is supported)') }
         if ($Def.Contains('Delay') -and -not (Test-FaiHasPlaceholder $Def['Delay'])) {
             $v = $Def['Delay']
             if (-not (Test-FaiIsInteger $v) -or $v -lt 0 -or $v -gt 600) { $e.Add('Delay: must be an integer (seconds) from 0 to 600') }
@@ -90,12 +86,9 @@ class OpenSettingsAction : ActionBase {
     OpenSettingsAction([hashtable] $Definition) : base($Definition) { }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type', 'Uri', 'Message'))) { $e.Add($m) }
-        if (-not $Def.Contains('Uri')) { $e.Add('Uri: required field missing') }
-        elseif ($Def['Uri'] -isnot [string] -or $Def['Uri'] -notmatch '^ms-settings:[A-Za-z0-9\-_?=&%.]*$') { $e.Add('Uri: must be an ms-settings: page') }
-        if (-not $Def.Contains('Message')) { $e.Add('Message: required field missing') }
-        elseif ($Def['Message'] -isnot [string] -or [string]::IsNullOrWhiteSpace($Def['Message'])) { $e.Add('Message: must be non-empty text') }
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Uri', 'Message'))
+        if ([ActionBase]::Required($Def, 'Uri', $e) -and ($Def['Uri'] -isnot [string] -or $Def['Uri'] -notmatch '^ms-settings:[A-Za-z0-9\-_?=&%.]*$')) { $e.Add('Uri: must be an ms-settings: page') }
+        if ([ActionBase]::Required($Def, 'Message', $e) -and ($Def['Message'] -isnot [string] -or [string]::IsNullOrWhiteSpace($Def['Message']))) { $e.Add('Message: must be non-empty text') }
         return $e.ToArray()
     }
 

@@ -16,9 +16,7 @@ class WindowsUpdateAction : ActionBase {
     static [string] RunOnceKey() { return 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce' }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type'))) { $e.Add($m) }
-        return $e.ToArray()
+        return [ActionBase]::NewErrors($Def, @('Type')).ToArray()
     }
 
     [bool] Test([ExecutionContext] $Ctx) {
@@ -70,26 +68,14 @@ class UpdatePauseAction : ActionBase {
     UpdatePauseAction([hashtable] $Definition) : base($Definition) { }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type', 'Days', 'Ensure'))) { $e.Add($m) }
-        $ensure = 'Present'
-        if ($Def.Contains('Ensure')) {
-            if ($Def['Ensure'] -isnot [string] -or @('Present', 'Absent') -cnotcontains $Def['Ensure']) { $e.Add('Ensure: must be Present or Absent') }
-            else { $ensure = $Def['Ensure'] }
-        }
-        if ($ensure -eq 'Absent') {
-            if ($Def.Contains('Days')) { $e.Add('Days: not allowed when Ensure=Absent') }
-            return $e.ToArray()
-        }
-        if (-not $Def.Contains('Days')) { $e.Add('Days: required field missing') }
-        elseif (-not (Test-FaiHasPlaceholder $Def['Days'])) {
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Days', 'Ensure'))
+        if ([ActionBase]::ValidateEnsure($Def, $e, @('Days'))) { return $e.ToArray() }
+        if ([ActionBase]::Required($Def, 'Days', $e) -and -not (Test-FaiHasPlaceholder $Def['Days'])) {
             $v = $Def['Days']
             if (-not (Test-FaiIsInteger $v) -or $v -lt 1 -or $v -gt 3650) { $e.Add('Days: must be an integer from 1 to 3650') }
         }
         return $e.ToArray()
     }
-
-    [bool] IsAbsent() { return ([string]$this.Definition['Ensure'] -eq 'Absent') }
 
     # Ad → RegistryAction (Present'te değerler şimdiki zamandan; Snapshot / Revert yalnız yol + ad kullanır).
     [hashtable] RegistryActions() {

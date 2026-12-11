@@ -11,8 +11,7 @@ class SolidImageAction : ActionBase {
     SolidImageAction([hashtable] $Definition) : base($Definition) { }
 
     static [string[]] Validate([object] $Def) {
-        $e = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($m in (Get-FaiUnknownKeyError $Def @('Type', 'Path', 'Directory', 'Filter', 'Color', 'Width', 'Height'))) { $e.Add($m) }
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Path', 'Directory', 'Filter', 'Color', 'Width', 'Height'))
         $hasPath = $Def.Contains('Path')
         $hasDir = $Def.Contains('Directory')
         if ($hasPath -eq $hasDir) { $e.Add('Path / Directory: exactly one of the two must be given') }
@@ -34,8 +33,7 @@ class SolidImageAction : ActionBase {
             }
             foreach ($f in @('Width', 'Height')) { if ($Def.Contains($f)) { $e.Add("${f}: only allowed with Path (Directory keeps the size)") } }
         }
-        if (-not $Def.Contains('Color')) { $e.Add('Color: required field missing') }
-        elseif (-not (Test-FaiHasPlaceholder $Def['Color']) -and ($Def['Color'] -isnot [string] -or $Def['Color'] -notmatch '^[0-9A-Fa-f]{6}$')) { $e.Add('Color: must be RRGGBB (hex), e.g. 000000') }
+        if ([ActionBase]::Required($Def, 'Color', $e) -and -not (Test-FaiHasPlaceholder $Def['Color']) -and ($Def['Color'] -isnot [string] -or $Def['Color'] -notmatch '^[0-9A-Fa-f]{6}$')) { $e.Add('Color: must be RRGGBB (hex), e.g. 000000') }
         return $e.ToArray()
     }
 
