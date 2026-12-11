@@ -1,4 +1,7 @@
-﻿# Motor. Akış (docs/ROADMAP.md 2.1): profil → tweak'leri çöz → koşul → risk politikası / onay → snapshot → uygula → rapor.
+﻿# Motor. Akış (docs/ROADMAP.md 2.1): profil → tweak'leri çöz (plan) → bütün onay soruları art arda (CollectAnswers)
+# → kesintisiz uygulama (koşul → zaten uygun mu → toplanan onay → snapshot → uygula → doğrula) → rapor.
+# Soru yalnız plan aşamasında sorulur; uygulama sırasında soru gerektiren yeni durum çıkarsa tweak atlanır. Elle adımı
+# olan tweak'ler (ManualActionTypes: DefaultBrowser) çalıştırmanın en sonuna alınır.
 #
 #   -DryRun  hiçbir sağlayıcı yazma modunda çağrılmaz, BackupStore oturumu açılmaz, soru sorulmaz; rapor "ÖNİZLEME" olur.
 #   -Undo    geri alınmamış son oturumun (ya da verilen oturumun) kayıtlarını TERS sırada Revert eder.
@@ -38,6 +41,8 @@ class Engine {
     [bool] $AllowTools = $false
     # Devam: yarıda kalan bu oturuma eklenir (CLI -Session ile -Profile / -Only). Boşsa yeni oturum.
     [string] $ResumeSessionId = ''
+    # Çalıştırma başında toplanan onay yanıtları: tweak Id → RiskDecision (CollectAnswers).
+    [hashtable] $Answers = @{}
 
     Engine([ExecutionContext] $Ctx, [hashtable] $Catalog) {
         $this.Ctx = $Ctx
@@ -53,64 +58,141 @@ class Engine {
         $this.PendingRefresh.Clear()
         $this.Ctx.ProtectedAppx = $this.ProtectedAppxFor($FaiProfile)
 
+        # 1) plan: çalışacak tweak'ler sırasıyla çözülür (çözülemeyen kalem Error taşır, uygulamada 'Failed' olur)
+        $items = New-Object System.Collections.ArrayList
         $firstIds = New-Object 'System.Collections.Generic.List[string]'
         foreach ($entry in $FaiProfile.Tweaks) {
             $id = [string]$entry['Id']
             if (-not $this.Catalog.ContainsKey($id) -or -not $this.Catalog[$id].First) { continue }
             $firstIds.Add($id)
-            try { $this.ProcessTweak($FaiProfile, $id, $entry['Params'], $report) }
-            catch {
-                [void]$report.Add($id, $id, 'Failed', $_.Exception.Message, [string[]]@())
-                $this.Ctx.Logger.Error("${id}: $($_.Exception.Message)")
-            }
+            [void]$items.Add($this.PlanCatalogTweak($id, $entry['Params']))
         }
         foreach ($app in $FaiProfile.Apps) {
             $id = 'app.' + [string]$app['Id']
+            $item = @{ Id = $id; Title = $id; Tweak = $null; Error = '' }
             try {
-                if (-not $this.AppCatalog.ContainsKey([string]$app['Id'])) {
-                    [void]$report.Add($id, $id, 'Failed', 'Not in the app catalog', [string[]]@())
-                    continue
-                }
-                $appTweak = ConvertTo-FaiAppTweak -App $this.AppCatalog[[string]$app['Id']] -KeepAutostart ([bool]$app['KeepAutostart'])
-                $this.ProcessResolved($FaiProfile, $appTweak, $report)
+                if (-not $this.AppCatalog.ContainsKey([string]$app['Id'])) { $item['Error'] = 'Not in the app catalog' }
+                else { $item['Tweak'] = ConvertTo-FaiAppTweak -App $this.AppCatalog[[string]$app['Id']] -KeepAutostart ([bool]$app['KeepAutostart']) }
             }
-            catch {
-                [void]$report.Add($id, $id, 'Failed', $_.Exception.Message, [string[]]@())
-                $this.Ctx.Logger.Error("${id}: $($_.Exception.Message)")
-            }
+            catch { $item['Error'] = $_.Exception.Message }
+            [void]$items.Add($item)
         }
         foreach ($entry in $FaiProfile.Tweaks) {
             $id = [string]$entry['Id']
             if ($firstIds.Contains($id)) { continue }
-            try { $this.ProcessTweak($FaiProfile, $id, $entry['Params'], $report) }
-            catch {
-                [void]$report.Add($id, $id, 'Failed', $_.Exception.Message, [string[]]@())
-                $this.Ctx.Logger.Error("${id}: $($_.Exception.Message)")
-            }
+            [void]$items.Add($this.PlanCatalogTweak($id, $entry['Params']))
         }
         if (@($FaiProfile.Games).Count -gt 0) {
-            $id = 'gaming.per-game'
+            $item = @{ Id = 'gaming.per-game'; Title = 'gaming.per-game'; Tweak = $null; Error = '' }
             try {
                 $sys = $this.Ctx.SystemInfo
-                $gamesTweak = ConvertTo-FaiGamesTweak -Games @($FaiProfile.Games) -Logical $sys.GetLogicalProcessorCount() -Cores $sys.GetCoreCount()
-                $this.ProcessResolved($FaiProfile, $gamesTweak, $report)
+                $item['Tweak'] = ConvertTo-FaiGamesTweak -Games @($FaiProfile.Games) -Logical $sys.GetLogicalProcessorCount() -Cores $sys.GetCoreCount()
             }
-            catch {
-                [void]$report.Add($id, $id, 'Failed', $_.Exception.Message, [string[]]@())
-                $this.Ctx.Logger.Error("${id}: $($_.Exception.Message)")
-            }
+            catch { $item['Error'] = $_.Exception.Message }
+            [void]$items.Add($item)
         }
         if ($null -ne $FaiProfile.Layout -and $FaiProfile.Layout.Count -gt 0) {
-            $id = 'layout.profile'
-            try { $this.ProcessResolved($FaiProfile, (ConvertTo-FaiLayoutTweak -Layout $FaiProfile.Layout), $report) }
+            $item = @{ Id = 'layout.profile'; Title = 'layout.profile'; Tweak = $null; Error = '' }
+            try { $item['Tweak'] = ConvertTo-FaiLayoutTweak -Layout $FaiProfile.Layout }
+            catch { $item['Error'] = $_.Exception.Message }
+            [void]$items.Add($item)
+        }
+        # 2) sorular → 3) kesintisiz uygulama
+        $this.Execute($FaiProfile, $items, $report)
+        return $report
+    }
+
+    # Kataloğdaki tweak'i profil parametreleriyle çözer: @{ Id; Title; Tweak; Error }.
+    hidden [hashtable] PlanCatalogTweak([string] $Id, [hashtable] $Overrides) {
+        $item = @{ Id = $Id; Title = $Id; Tweak = $null; Error = '' }
+        if (-not $this.Catalog.ContainsKey($Id)) {
+            $item['Error'] = 'No such tweak in the catalog'
+            return $item
+        }
+        # parametre geçersiz kılmaları uygulanır, eylemler yeniden doğrulanır
+        try { $item['Tweak'] = $this.Catalog[$Id].WithParams($Overrides) }
+        catch { $item['Error'] = $_.Exception.Message }
+        return $item
+    }
+
+    # Planlanmış kalemler: elle adımı olan tweak'ler (ManualActionTypes) sona alınır, bütün onay soruları art arda
+    # sorulur (CollectAnswers), sonra hepsi soru sormadan uygulanır; en sonda kabuk yenilemesi.
+    hidden [void] Execute([Profile] $FaiProfile, [System.Collections.ArrayList] $Items, [Reporter] $Report) {
+        $ordered = New-Object System.Collections.ArrayList
+        $manual = New-Object System.Collections.ArrayList
+        foreach ($item in $Items) {
+            if ($null -ne $item['Tweak'] -and [Engine]::HasManualStep($item['Tweak'])) { [void]$manual.Add($item) }
+            else { [void]$ordered.Add($item) }
+        }
+        foreach ($item in $manual) { [void]$ordered.Add($item) }
+
+        $this.CollectAnswers($FaiProfile, $ordered)
+
+        foreach ($item in $ordered) {
+            $id = [string]$item['Id']
+            if ($null -eq $item['Tweak']) {
+                [void]$Report.Add($id, [string]$item['Title'], 'Failed', [string]$item['Error'], [string[]]@())
+                $this.Ctx.Logger.Error("${id}: $($item['Error'])")
+                continue
+            }
+            try { $this.ProcessResolved($FaiProfile, $item['Tweak'], $Report) }
             catch {
-                [void]$report.Add($id, $id, 'Failed', $_.Exception.Message, [string[]]@())
+                [void]$Report.Add($id, [string]$item['Title'], 'Failed', $_.Exception.Message, [string[]]@())
                 $this.Ctx.Logger.Error("${id}: $($_.Exception.Message)")
             }
         }
-        $this.RunRefresh($report)
-        $this.Ctx.Logger.Info($report.Summary())
-        return $report
+        $this.RunRefresh($Report)
+        $this.Ctx.Logger.Info($Report.Summary())
+    }
+
+    # Kullanıcının elle yapması gereken adım (Ayarlar'da tıklama) içeren tweak: çalıştırmanın en sonuna alınır.
+    static [string[]] $ManualActionTypes = @('DefaultBrowser')
+
+    static [bool] HasManualStep([Tweak] $Tweak) {
+        foreach ($a in $Tweak.Actions) { if ([Engine]::ManualActionTypes -contains [string]$a.Type) { return $true } }
+        return $false
+    }
+
+    # Plan aşaması: soru gerektiren her tweak için tek satır soru (RiskPolicy.Ask), uygulamadan ÖNCE ve art arda.
+    # Sorulmaz: Safe, autoConfirm'li Caution, zaten uygun, koşulu tutmayan, araç (izinsiz), -DryRun, -Unattended.
+    # Yanıtlar Answers'a (Id → RiskDecision) yazılır; ProcessResolved soru sormadan onları kullanır.
+    hidden [void] CollectAnswers([Profile] $FaiProfile, [System.Collections.ArrayList] $Items) {
+        $this.Answers = @{}
+        $cx = $this.Ctx
+        if ($cx.DryRun -or $cx.Unattended -or $null -eq $cx.Prompt) { return }
+        $legend = $false
+        foreach ($item in $Items) {
+            $tweak = $item['Tweak']
+            if ($null -eq $tweak) { continue }
+            $Id = $tweak.Id
+            if ($this.Answers.ContainsKey($Id)) { continue }
+            if ($tweak.Tool -and -not $this.AllowTools) { continue }
+            $autoConfirm = $FaiProfile.IsAutoConfirmed($Id) -and -not $tweak.AlwaysConfirm
+            if (-not ([RiskPolicy]::Decide($cx, $tweak.Risk, $autoConfirm)).NeedsAnswer) { continue }
+            # Koşul ya da denetim okunamıyorsa soru yine sorulur (karar uygulama aşamasındaki denetimde verilir).
+            $pending = $null
+            try {
+                if ($tweak.FirstFailedCondition($cx.SystemInfo)) { continue }
+                $pending = $this.CheckActions($tweak)['Pending']
+                if ($pending.Count -eq 0) { continue }
+            }
+            catch { $cx.Logger.Info("${Id}: could not be checked before asking: $($_.Exception.Message)") }
+            # 'l' tablosu: bloat'ta bekleyen eylemlerin önizlemesi (kaldırılacak paketler).
+            $details = New-Object 'System.Collections.Generic.List[string]'
+            if ($tweak.Category -eq 'bloat' -and $null -ne $pending) {
+                foreach ($i in $pending) {
+                    try { $details.Add($tweak.Actions[$i].Preview($cx)) }
+                    catch { $details.Add(('action {0} ({1}): {2}' -f ($i + 1), $tweak.Actions[$i].Type, $_.Exception.Message)) }
+                }
+            }
+            if (-not $legend) {
+                $cx.Prompt.WriteLine('Questions first, then everything runs without stopping. Enter/Y = apply, N = skip, i = details, l = package list.', '')
+                $legend = $true
+            }
+            $answer = [RiskPolicy]::Ask($cx, $tweak.Risk, $tweak.Title, $tweak.Description, $tweak.Confirm, $details.ToArray())
+            $this.Answers[$Id] = $answer
+            $cx.Logger.Info("${Id}: $($answer.Reason)")
+        }
     }
 
     # Profil dışı, kod içinde üretilmiş tweak'leri (ör. -UpdatesOn / -UpdatesOff) aynı yoldan işler: koşul, onay,
@@ -124,15 +206,9 @@ class Engine {
         $this.PendingRefresh.Clear()
         $p = [Profile]::new()
         $p.Name = $Name
-        foreach ($t in $Tweaks) {
-            try { $this.ProcessResolved($p, $t, $report) }
-            catch {
-                [void]$report.Add($t.Id, $t.Title, 'Failed', $_.Exception.Message, [string[]]@())
-                $this.Ctx.Logger.Error("$($t.Id): $($_.Exception.Message)")
-            }
-        }
-        $this.RunRefresh($report)
-        $this.Ctx.Logger.Info($report.Summary())
+        $items = New-Object System.Collections.ArrayList
+        foreach ($t in $Tweaks) { [void]$items.Add(@{ Id = $t.Id; Title = $t.Title; Tweak = $t; Error = '' }) }
+        $this.Execute($p, $items, $report)
         return $report
     }
 
@@ -169,15 +245,7 @@ class Engine {
         return $list.ToArray()
     }
 
-    hidden [void] ProcessTweak([Profile] $FaiProfile, [string] $Id, [hashtable] $Overrides, [Reporter] $Report) {
-        if (-not $this.Catalog.ContainsKey($Id)) {
-            [void]$Report.Add($Id, $Id, 'Failed', 'No such tweak in the catalog', [string[]]@())
-            return
-        }
-        # 1) çöz: parametre geçersiz kılmaları uygulanır, eylemler yeniden doğrulanır
-        $this.ProcessResolved($FaiProfile, $this.Catalog[$Id].WithParams($Overrides), $Report)
-    }
-
+    # Tek tweak: koşul → zaten uygun mu → onay (çalıştırma başında toplanan yanıt; burada soru sorulmaz) → uygula.
     hidden [void] ProcessResolved([Profile] $FaiProfile, [Tweak] $tweak, [Reporter] $Report) {
         # Yerel değişken adları sınıf özelliklerinden (Ctx, Session) farklı olmalı: aynı adı atamak ayrıştırma hatası.
         $cx = $this.Ctx
@@ -204,11 +272,7 @@ class Engine {
             return
         }
 
-        # 4) risk politikası / onay (soruda bekleyen eylemlerin tablosu gösterilir)
-        $details = New-Object 'System.Collections.Generic.List[string]'
-        if ($tweak.Risk -ne 'Safe' -and -not $cx.DryRun -and -not $cx.Unattended) {
-            foreach ($i in $pending) { $details.Add($tweak.Actions[$i].Preview($cx)) }
-        }
+        # 4) risk politikası / onay
         # AlwaysConfirm: autoConfirm işlemez; etkileşimsiz kipte soru sorulamayacağı için atlanır.
         if ($tweak.AlwaysConfirm -and $tweak.Risk -ne 'Safe' -and $cx.Unattended) {
             [void]$Report.Add($Id, $tweak.Title, 'Skipped', 'Asks every run: not applied in -Unattended mode (autoConfirm does not apply)', [string[]]@())
@@ -216,7 +280,13 @@ class Engine {
             return
         }
         $autoConfirm = $FaiProfile.IsAutoConfirmed($Id) -and -not $tweak.AlwaysConfirm
-        $decision = [RiskPolicy]::Decide($cx, $tweak.Risk, $tweak.Title, $tweak.Confirm, $autoConfirm, $details.ToArray())
+        $decision = [RiskPolicy]::Decide($cx, $tweak.Risk, $autoConfirm)
+        if ($decision.NeedsAnswer) {
+            # Soru çalıştırma başında soruldu; sorulmadıysa (planda uygundu / koşul tutmuyordu, önceki bir tweak
+            # değiştirdi) çalıştırmanın ortasında sorulmaz: atlanır, yeniden çalıştırınca sorulur.
+            if ($this.Answers.ContainsKey($Id)) { $decision = $this.Answers[$Id] }
+            else { $decision.Reason = 'Not confirmed: needed confirmation only after the run started (run again to be asked)' }
+        }
         if (-not $decision.Apply) {
             [void]$Report.Add($Id, $tweak.Title, 'Skipped', $decision.Reason, [string[]]@())
             $cx.Logger.Info("${Id}: skipped ($($decision.Reason))")
