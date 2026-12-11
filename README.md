@@ -58,7 +58,10 @@ Details: [docs/TWEAKS.md](docs/TWEAKS.md) (every tweak) · [docs/APPS.md](docs/A
 
 - The download is checked against the release's SHA-256 file and run from a folder only administrators can write to.
 - SHA-256 catches corruption, not a forged release (signing is planned).
-- `Caution` tweaks ask `Y` / `N`, `Risk` tweaks ask you to type `YES`; `Risk` never runs with `-Unattended`.
+- All questions come first, one line each (`<Title>: apply? [Y/n]`; `i` = details, `l` = package list for bloat), then
+  everything runs without stopping. `Caution` tweaks take `Y` / Enter, `Risk` tweaks ask you to type `YES`;
+  `Risk` never runs with `-Unattended`. With redirected input an empty answer means no.
+- After each change the result is read back; a tweak that did not take effect is shown as `PARTIAL` with the reason.
 - If you elevate with a different admin account, it stops (exit code 3); `-AllowOtherUser` overrides.
 
 ## Options

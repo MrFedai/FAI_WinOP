@@ -604,6 +604,26 @@ SKIPPED · REVERTED · PREVIEW; risk onayı `YES`, diğerleri `Y` / `N`; menü `
   duyarsız eşlemede İ / ı sıradan i / I ile eşleşir) · hata bekleyen alt süreç testlerinde 2>&1 stderr'i Stop altında testi
   düşürüyordu (yardımcıda `ErrorActionPreference = 'Continue'`; Lint `-Version` testi v0.1.3'ten beri kırmızıydı).
 
+### v0.3.0 — düzen + arayüz
+Kaynak: kullanıcı isteği 08.12.2026 ("eski işleri düzene sokacağız"); 28 tweak tek tek soruldu (08.12). `src/` 12.173 → 11.889 satır
+(7.13 öncesi / sonrası); birim testleri 606 yeşil. Windows doğrulaması (Sandbox / VM) kullanıcıda.
+- [x] **7.1 `fedai` profilinden 10 tweak çıkar** (katalogda kalır; profil açıklaması + README üretildi). ✓ `352cf08`
+- [x] **7.2–7.5 Tweak düzeni** — `ui.taskbar` sabitleme yalnız `layout`'ta · `bloat.persistence` yalnız öneri kapatma
+  (`AppxCleanup` → `bloat.provisioned`) · `EdgeRedirect.ps1` `shared\`'e · uygulama izinleri HKCU `ConsentStore`. ✓ `6357d57`
+- [x] **7.6 Seçili tweak'i geri alma** — `-Undo -Only <kimlik,...>`. ✓ `130c5c0`
+- [x] **7.7 Tuş okuma altyapısı** — `IPromptProvider` ReadKey / IsInteractive / ekran yazma + ortak `ListPicker`. ✓ `6836485`
+- [x] **7.8 + 7.9 İki düzeyli tuşlu menü** — Programs / kategoriler (`Interface 7/9 ›`) / Other actions / Done; uymayan tweak gri;
+  son seçim `%LOCALAPPDATA%\FAI_WinOP\menu-selection.json`; tuş okunamıyorsa numaralı menü. ✓ `e15df3b`
+- [x] **7.10 Sorular başta ve kısa** — plan → bütün onaylar art arda (`<Title>: apply? [Y/n]`, `i` ayrıntı, bloat'ta `l` liste,
+  ⛔ `YES`) → kesintisiz uygulama; `DefaultBrowser` sona. Enter yalnız gerçek konsolda evet. ✓ `00133b1`
+- [x] **7.11 Kısa çıktı** — ekranda tweak başına tek satır, ayrıntı günlükte, `-Verbose`. ✓ `e5b12c4`
+- [x] **7.12 Uygulama sonrası doğrulama** — Apply'dan sonra Test; tutmayan tweak `PARTIAL` (hata sayılmaz; yeniden başlatma
+  isteyen eylemler muaf). ✓ `38a5f47`
+- [x] **7.13 Eylemlerde tekrar azaltma** — doğrulama yardımcıları `ActionBase`'de, tweak `Defaults` alanı; kullanılmayan
+  `Script` / `Shortcut` / `Winget` türleri silindi (karar 0142). ✓ `5e89429`
+- [x] **7.14 Katalog denetimi** — çakışma + kullanıcı bağlamı; kilit ekranı görseli `shared\`. ✓ `6f5aa68`
+- [x] **7.15 `-Status`** — katalogdaki tweak'lerin makinedeki durumu (salt okunur). ✓ `6c47e72`
+
 ### Sonra bak
 - Bundle imzası (Authenticode) ya da `actions/attest-build-provenance`; `get.ps1`'e gömülü sürüm özeti.
 - `store-optimize` yerine zamanlanmış `winget upgrade`; `power.plan` prizde ısı / fan (dizüstü).
