@@ -38,7 +38,7 @@ BeforeAll {
         return $c
     }
 
-    function New-TestApps {
+    function New-TestAppCatalog {
         $json = '{ "apps": [ { "id": "spotify", "name": "Spotify", "source": "winget", "packageId": "Spotify.Spotify" },' +
         ' { "id": "steam", "name": "Steam", "source": "winget", "packageId": "Valve.Steam" } ] }'
         return (ConvertTo-FaiAppCatalog -Data (ConvertFrom-JsonText $json))
@@ -50,7 +50,7 @@ BeforeAll {
     }
 
     function Invoke-Menu([object] $Ctx, [string] $StatePath = $script:State) {
-        return (Invoke-FaiMenu -Context $Ctx -Catalog (New-TestCatalog) -AppCatalog (New-TestApps) -DefaultProfile (New-BaseProfile) -StatePath $StatePath 6>$null)
+        return (Invoke-FaiMenu -Context $Ctx -Catalog (New-TestCatalog) -AppCatalog (New-TestAppCatalog) -DefaultProfile (New-BaseProfile) -StatePath $StatePath 6>$null)
     }
 
     function Get-SavedData([object] $Ctx) {
@@ -179,7 +179,7 @@ Describe 'Son seçim hatırlanır (7.9)' {
         $base = [Profile]::FromHashtable(@{
                 name = 'base'; tweaks = @(@{ id = 'ui.alpha'; params = @{ level = 15 } }); apps = @(@{ id = 'steam'; keepAutostart = $true })
             }, 'test')
-        Invoke-FaiMenu -Context $ctx -Catalog (New-TestCatalog) -AppCatalog (New-TestApps) -DefaultProfile $base -StatePath $script:State 6>$null | Should -Be 0
+        Invoke-FaiMenu -Context $ctx -Catalog (New-TestCatalog) -AppCatalog (New-TestAppCatalog) -DefaultProfile $base -StatePath $script:State 6>$null | Should -Be 0
         $data = Get-SavedData $ctx
         $data['tweaks'][0]['id'] | Should -Be 'ui.alpha'
         $data['tweaks'][0]['params']['level'] | Should -Be 15
