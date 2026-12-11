@@ -144,7 +144,7 @@ $notUndone.Add('the default browser (set by hand)')
 foreach ($e in @($entries | Where-Object { $catalog.ContainsKey([string]$_['Id']) -and $catalog[[string]$_['Id']].Confirm -match 'cannot be undone' })) {
     $notUndone.Add((ConvertTo-MdText (Get-ShortTitle $catalog[[string]$e['Id']].Title)).ToLowerInvariant())
 }
-$lines.Add('Every change is snapshotted first; `-Undo` reverts the last run. Not reverted: ' + ($notUndone -join ', ') + '.')
+$lines.Add('Every change is snapshotted first; `-Undo` reverts the last run, `-Undo -Only <id,...>` only those tweaks (in every open run). Not reverted: ' + ($notUndone -join ', ') + '.')
 $lines.Add($endMark)
 $region = ($lines -join "`n")
 
