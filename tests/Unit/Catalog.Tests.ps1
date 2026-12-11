@@ -142,6 +142,12 @@ Describe 'Tweak kataloğu (tweaks/)' {
             if ($a.Definition['Path'] -match '\\(webcam|microphone)$') { $a.Definition['Value'] | Should -Be 'Allow' }
         }
     }
+
+    It 'privacy.app-permissions yalnız HKCU''ya yazar (Ayarlar''dan yönetici olmadan açılır), 20 izin kapalı' {
+        $defs = @($script:Catalog['privacy.app-permissions'].ActionDefs)
+        foreach ($d in $defs) { $d['Path'] | Should -Match '^HKCU:\\' }
+        @($defs | Where-Object { $_['Value'] -eq 'Deny' }).Count | Should -Be 20
+    }
 }
 
 Describe 'Katalog dry-run raporu' {

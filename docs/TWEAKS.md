@@ -10,7 +10,8 @@ Tweaks generated from the profile are not files in the catalog: `app.<id>` (prof
 | Id | Title | Risk | Condition | Parameters |
 | --- | --- | --- | --- | --- |
 | [`bloat.edge-remove`](#bloatedge-remove) | Remove Microsoft Edge (WebView2 stays) | ⚠ Caution | — | — |
-| [`bloat.persistence`](#bloatpersistence) | Keep removed apps from coming back | ⚠ Caution | — | — |
+| [`bloat.persistence`](#bloatpersistence) | Block suggested and sponsored app installs | Safe | — | — |
+| [`bloat.provisioned`](#bloatprovisioned) | Remove provisioned bloatware copies | ⚠ Caution | — | — |
 | [`bloat.remove`](#bloatremove) | Remove unnecessary Store apps | ⚠ Caution | — | — |
 | [`graphics.amd-settings`](#graphicsamd-settings) | AMD: simplified Adrenalin and low latency | Safe | HasAmdGpu | — |
 | [`graphics.nvidia-settings`](#graphicsnvidia-settings) | NVIDIA: tray icon and legacy sharpening off | Safe | HasNvidia | — |
@@ -36,7 +37,7 @@ Tweaks generated from the profile are not files in the catalog: `app.<id>` (prof
 | [`ui.lockscreen-black`](#uilockscreen-black) | Lock and sign-in screen black | Safe | — | — |
 | [`ui.notepad-settings`](#uinotepad-settings) | Notepad settings | Safe | — | `aiRewrite`, `openInNewWindow`, `restoreSession` |
 | [`ui.notifications`](#uinotifications) | Turn off notifications (except an exception list) | ⚠ Caution | — | `exceptions` |
-| [`ui.taskbar`](#uitaskbar) | Taskbar: buttons off, tray in overflow, only File Explorer + Chrome | Safe | — | — |
+| [`ui.taskbar`](#uitaskbar) | Taskbar: buttons off, tray in overflow | Safe | — | — |
 | [`ui.theme-black`](#uitheme-black) | Black theme (dark, transparency off, automatic accent, solid black wallpaper) | Safe | — | — |
 | [`ui.visual-effects`](#uivisual-effects) | Reduce visual effects (font smoothing on) | Safe | — | — |
 | [`ui.widgets-off`](#uiwidgets-off) | Turn off Widgets | Safe | — | — |
@@ -51,28 +52,26 @@ Removes Edge (Chromium) system-wide with its own installer. WebView2 Runtime and
 
 Confirmation warning: Edge will be removed. Export favorites / passwords to Chrome first. WebView2 stays.
 
-Changes (8):
+Changes (9):
 
 - `Microsoft Edge is removed (WebView2 Runtime and its updater stay)`
 - `Registry: HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate\Install{56EB18F8-B008-4CBD-B6D2-8C97FE7E9062} = 0 (DWord)`
 - `Registry: HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate\Install{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5} = 1 (DWord)`
 - `Registry: HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate\Update{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5} = 1 (DWord)`
-- `File: %ProgramData%\FAI_WinOP\EdgeRedirect.ps1 is written (563 characters, UTF8BOM)`
+- `File: %ProgramData%\FAI_WinOP\shared\EdgeRedirect.ps1 is written (563 characters, UTF8BOM)`
 - `Registry: HKLM:\SOFTWARE\Classes\microsoft-edge\ = URL:microsoft-edge (String)`
 - `Registry: HKLM:\SOFTWARE\Classes\microsoft-edge\URL Protocol =  (String)`
-- `Registry: HKLM:\SOFTWARE\Classes\microsoft-edge\shell\open\command\ = "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "%ProgramData%\FAI_WinOP\EdgeRedirect.ps1" "%1" (ExpandString)`
+- `Registry: HKLM:\SOFTWARE\Classes\microsoft-edge\shell\open\command\ = "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "%ProgramData%\FAI_WinOP\shared\EdgeRedirect.ps1" "%1" (ExpandString)`
+- `File: %ProgramData%\FAI_WinOP\EdgeRedirect.ps1 is deleted`
 
 ### bloat.persistence
 
-**Keep removed apps from coming back** · Risk: ⚠ Caution
+**Block suggested and sponsored app installs** · Risk: Safe
 
-Removes the provisioned copies of the packages in the bloat.remove list (so they are not reinstalled for new users or after updates), stops Windows from installing suggested / sponsored apps on its own (ContentDeliveryManager and CloudContent policy), and sets up a scheduled task (\\FAI\_WinOP\\BloatCleanup, SYSTEM) that, at startup, removes the same list again from all users if the Windows build number changed (major or monthly update); the task writes to %ProgramData%\\FAI\_WinOP\\BloatCleanup.log. The protected list and the profile's apps are excluded from the task script too. Removing provisioned packages cannot be undone: revert deletes the task and script and restores the settings; apps are reinstalled from the Store. The DisableWindowsConsumerFeatures policy is officially effective only on Enterprise / Education; on Pro the ContentDeliveryManager values do the real work.
+Stops Windows from installing suggested / sponsored apps on its own (ContentDeliveryManager values and CloudContent policy). Only registry settings; revert restores them. It removes no packages: removing the provisioned copies of the bloat.remove list is the separate bloat.provisioned tweak. The DisableWindowsConsumerFeatures policy is officially effective only on Enterprise / Education; on Pro the ContentDeliveryManager values do the real work.
 
-Confirmation warning: Removing provisioned packages cannot be undone (reinstall the app from the Store if needed).
+Changes (9):
 
-Changes (10):
-
-- `Bloatware persistence: the provisioned copy of 44 packages is removed, startup task \FAI_WinOP\BloatCleanup repeats it after updates`
 - `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager\SilentInstalledAppsEnabled = 0 (DWord)`
 - `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager\PreInstalledAppsEnabled = 0 (DWord)`
 - `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager\PreInstalledAppsEverEnabled = 0 (DWord)`
@@ -82,6 +81,18 @@ Changes (10):
 - `Registry: HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent\DisableWindowsConsumerFeatures = 1 (DWord)`
 - `Registry: HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent\DisableConsumerAccountStateContent = 1 (DWord)`
 - `Registry: HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent\DisableCloudOptimizedContent = 1 (DWord)`
+
+### bloat.provisioned
+
+**Remove provisioned bloatware copies** · Risk: ⚠ Caution
+
+Removes the provisioned copies of the packages in the bloat.remove list (so they are not installed for new users or brought back by updates) and sets up a scheduled task (\\FAI\_WinOP\\BloatCleanup, SYSTEM) that, at startup, removes the same list again from all users if the Windows build number changed (major or monthly update); the task writes to %ProgramData%\\FAI\_WinOP\\BloatCleanup.log. The protected list and the profile's apps are excluded from the task script too. Removing provisioned packages cannot be undone: revert only deletes the task and script; apps are reinstalled from the Store. Not part of the fedai profile: add it to a profile to use it.
+
+Confirmation warning: Removing provisioned packages cannot be undone (reinstall the app from the Store if needed).
+
+Changes (1):
+
+- `Bloatware persistence: the provisioned copy of 44 packages is removed, startup task \FAI_WinOP\BloatCleanup repeats it after updates`
 
 ### bloat.remove
 
@@ -224,32 +235,30 @@ Changes (12):
 
 **Turn off app permissions (camera and microphone stay on)** · Risk: Safe
 
-Turns off, at the device level, the permissions under Settings \> Privacy & security \> App permissions: location, notification access, account info, contacts, calendar, phone calls, call history, email, tasks, messaging, radios, sync with other devices, app diagnostics, documents, pictures, videos, music, file system, text / image generation (AI models) and passkey listing. Camera and microphone stay on (device and user level). The permissions mostly affect Store (packaged) apps; for desktop apps only the location, camera and microphone permissions apply. While location is off, automatic time zone and Find my device do not work. On a version without a permission key (e.g. music, AI models) the value is still written but has no effect.
+Turns off, for the current user, the permissions under Settings \> Privacy & security \> App permissions: location, notification access, account info, contacts, calendar, phone calls, call history, email, tasks, messaging, radios, sync with other devices, app diagnostics, documents, pictures, videos, music, file system, text / image generation (AI models) and passkey listing. Camera and microphone stay on. Only per-user values are written, so each permission can be turned back on in Settings without administrator rights; the device-wide switches are not changed. The permissions mostly affect Store (packaged) apps; for desktop apps only the location, camera and microphone permissions apply. Where a Windows 11 version has no per-user switch for a permission (not confirmed for all of them, e.g. passkey listing, AI models, music), the value is still written but may have no effect.
 
-Changes (24):
+Changes (22):
 
-- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam\Value = Allow (String)`
-- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone\Value = Allow (String)`
 - `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam\Value = Allow (String)`
 - `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone\Value = Allow (String)`
-- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location\Value = Deny (String)`
-- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\userNotificationListener\Value = Deny (String)`
-- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\userAccountInformation\Value = Deny (String)`
-- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\contacts\Value = Deny (String)`
-- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\appointments\Value = Deny (String)`
-- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\phoneCall\Value = Deny (String)`
-- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\phoneCallHistory\Value = Deny (String)`
-- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\email\Value = Deny (String)`
-- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\userDataTasks\Value = Deny (String)`
-- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\chat\Value = Deny (String)`
-- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\radios\Value = Deny (String)`
-- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\bluetoothSync\Value = Deny (String)`
-- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\appDiagnostics\Value = Deny (String)`
-- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\documentsLibrary\Value = Deny (String)`
-- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\picturesLibrary\Value = Deny (String)`
-- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\videosLibrary\Value = Deny (String)`
-- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\broadFileSystemAccess\Value = Deny (String)`
-- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\passkeysEnumeration\Value = Deny (String)`
+- `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location\Value = Deny (String)`
+- `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\userNotificationListener\Value = Deny (String)`
+- `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\userAccountInformation\Value = Deny (String)`
+- `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\contacts\Value = Deny (String)`
+- `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\appointments\Value = Deny (String)`
+- `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\phoneCall\Value = Deny (String)`
+- `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\phoneCallHistory\Value = Deny (String)`
+- `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\email\Value = Deny (String)`
+- `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\userDataTasks\Value = Deny (String)`
+- `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\chat\Value = Deny (String)`
+- `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\radios\Value = Deny (String)`
+- `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\bluetoothSync\Value = Deny (String)`
+- `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\appDiagnostics\Value = Deny (String)`
+- `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\documentsLibrary\Value = Deny (String)`
+- `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\picturesLibrary\Value = Deny (String)`
+- `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\videosLibrary\Value = Deny (String)`
+- `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\broadFileSystemAccess\Value = Deny (String)`
+- `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\passkeysEnumeration\Value = Deny (String)`
 - `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\musicLibrary\Value = Deny (String)`
 - `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\systemAIModels\Value = Deny (String)`
 
@@ -566,17 +575,16 @@ Changes (10):
 
 ### ui.taskbar
 
-**Taskbar: buttons off, tray in overflow, only File Explorer + Chrome** · Risk: Safe
+**Taskbar: buttons off, tray in overflow** · Risk: Safe
 
-The Search box, Task View and Chat buttons are removed (the Widgets button by ui.widgets-off, the Copilot button by ui.copilot-off). Alignment and auto-hide are not set in this tweak but by the profile's layout.taskbar.alignment / autoHide (single source; -ExportLayout captures them). In the notification area only the overflow arrow and system icons (Wi-Fi, volume, battery) remain: app icons move to the overflow menu, and apps that arrive later also land there with Windows' default. Pins are only File Explorer and Google Chrome (the others are removed; the Windows "Start Layout" policy is used once, after which the user can pin whatever they like). If Chrome is not installed, only Explorer is pinned and Chrome is added on the next run. Explorer restarts; without an interactive session (CI) the pinning step cannot be applied.
+The Search box, Task View and Chat buttons are removed (the Widgets button by ui.widgets-off, the Copilot button by ui.copilot-off). In the notification area only the overflow arrow and system icons (Wi-Fi, volume, battery) remain: app icons move to the overflow menu, and apps that arrive later also land there with Windows' default. Alignment, auto-hide and pinned apps are not set in this tweak but by the profile's layout.taskbar.alignment / autoHide / pins (single source; -ExportLayout captures them). Explorer restarts.
 
-Changes (5):
+Changes (4):
 
 - `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\Search\SearchboxTaskbarMode = 0 (DWord)`
 - `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\ShowTaskViewButton = 0 (DWord)`
 - `Registry: HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Chat\ChatIcon = 3 (DWord)`
 - `Registry: HKCU:\Control Panel\NotifyIconSettings\*\IsPromoted = 0 (DWord)`
-- `Taskbar pins only: Microsoft.Windows.Explorer, Google Chrome.lnk`
 
 ### ui.theme-black
 

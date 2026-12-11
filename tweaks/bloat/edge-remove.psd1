@@ -13,7 +13,8 @@
         @{ Type = 'Registry'; Path = 'HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate'; Name = 'Install{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'; Value = 1; Kind = 'DWord' }
         @{ Type = 'Registry'; Path = 'HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate'; Name = 'Update{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'; Value = 1; Kind = 'DWord' }
         # microsoft-edge: → varsayılan tarayıcı
-        @{ Type = 'File'; Path = '%ProgramData%\FAI_WinOP\EdgeRedirect.ps1'; Encoding = 'UTF8BOM'; Content = @'
+        # Betik oturum açan kullanıcının bağlamında çalışır: shared\ alt klasörünü Users okur, yalnız yönetici yazar.
+        @{ Type = 'File'; Path = '%ProgramData%\FAI_WinOP\shared\EdgeRedirect.ps1'; Encoding = 'UTF8BOM'; Content = @'
 # FAI_WinOP bloat.edge-remove: opens microsoft-edge: links in the default browser. http / https only.
 #   microsoft-edge:https://site/yol  ·  microsoft-edge:?url=https%3A%2F%2Fsite%2F&launchContext1=...
 param([string] $Uri = '', [switch] $Print)
@@ -26,7 +27,9 @@ Start-Process -FilePath $target
         @{ Type = 'Registry'; Path = 'HKLM:\SOFTWARE\Classes\microsoft-edge'; Name = ''; Value = 'URL:microsoft-edge'; Kind = 'String' }
         @{ Type = 'Registry'; Path = 'HKLM:\SOFTWARE\Classes\microsoft-edge'; Name = 'URL Protocol'; Value = ''; Kind = 'String' }
         @{ Type = 'Registry'; Path = 'HKLM:\SOFTWARE\Classes\microsoft-edge\shell\open\command'; Name = ''; Kind = 'ExpandString'
-            Value = '"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "%ProgramData%\FAI_WinOP\EdgeRedirect.ps1" "%1"'
+            Value = '"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "%ProgramData%\FAI_WinOP\shared\EdgeRedirect.ps1" "%1"'
         }
+        # Eski konum (kök klasörü kullanıcı okuyamaz); komut yeni yolu gösterdikten sonra silinir.
+        @{ Type = 'File'; Path = '%ProgramData%\FAI_WinOP\EdgeRedirect.ps1'; Ensure = 'Absent' }
     )
 }

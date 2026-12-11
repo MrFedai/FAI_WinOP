@@ -374,9 +374,9 @@ Describe 'Profil düzeni (layout)' {
         $start = Get-LayoutState $ctx
 
         # 1) kullanıcının düzeni: fedai görev çubuğu + masaüstü simgeleri, sonra simgeler elle sağ alta (IconLayouts)
-        # görsel düzenin tek kaynağı layout (hiza, otomatik gizle, masaüstü simgeleri, FFlags); ui.taskbar yalnız düğmeler + sabitlemeler
+        # görsel düzenin tek kaynağı layout (hiza, otomatik gizle, sabitlemeler, masaüstü simgeleri, FFlags); ui.taskbar yalnız düğmeler + tepsi
         $fedaiLayout = @{
-            taskbar      = @{ alignment = 'center'; autoHide = $true }
+            taskbar      = @{ alignment = 'center'; autoHide = $true; pins = @(@{ appId = 'Microsoft.Windows.Explorer' }, @{ link = $script:Chrome }) }
             desktopIcons = @{ thisPC = $true; recycleBin = $true }
             desktop      = @{ flags = 1075839524 }
         }
@@ -446,8 +446,9 @@ Describe 'Faz 6 tweak''leri' {
         @($script:Catalog['ui.taskbar'].Actions | Where-Object { $_.Type -eq 'RegistryByte' }).Count | Should -Be 0
         @($script:Catalog['ui.taskbar'].Actions | Where-Object { $_.Type -eq 'Registry' -and $_.Definition['Name'] -in @('TaskbarAl', 'ShowCopilotButton') }).Count | Should -Be 0
         $tb = $script:Catalog['ui.taskbar']
-        ($tb.Actions | Where-Object { $_.Type -eq 'TaskbarPins' }).Definition['Pins'].Count | Should -Be 2
-        $tb.Actions[-1].Type | Should -Be 'TaskbarPins'
+        # sabitlemeler de yalnız layout'ta
+        @($tb.Actions).Count | Should -Be 4
+        @($tb.Actions | Where-Object { $_.Type -eq 'TaskbarPins' }).Count | Should -Be 0
         @($script:Catalog['ui.theme-black'].Refresh) | Should -Contain 'Desktop'
     }
 

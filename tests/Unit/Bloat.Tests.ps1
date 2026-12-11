@@ -1,5 +1,5 @@
 ﻿#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5.0' }
-# Faz 5: bloat.remove kara listesi, korunan liste, bloat.persistence (AppxCleanup), bloat.edge-remove (EdgeRemove +
+# Faz 5: bloat.remove kara listesi, korunan liste, bloat.provisioned (AppxCleanup), bloat.edge-remove (EdgeRemove +
 # microsoft-edge: yönlendirmesi). Hepsi Fake sağlayıcılara karşı.
 
 BeforeAll {
@@ -9,7 +9,7 @@ BeforeAll {
     $script:AppCatalog = Import-FaiAppCatalog -Path (Join-Path $script:FaiRepoRoot 'apps/catalog.json')
     $script:Protected = [string[]]@((Get-FaiBloatProtected).Keys)
     $script:BlackList = [string[]]@($script:Catalog['bloat.remove'].Actions | ForEach-Object { $_.PackageName() })
-    $script:CleanupDef = $script:Catalog['bloat.persistence'].ActionDefs | Where-Object { $_['Type'] -eq 'AppxCleanup' }
+    $script:CleanupDef = $script:Catalog['bloat.provisioned'].ActionDefs | Where-Object { $_['Type'] -eq 'AppxCleanup' }
 
     function New-BloatContext([switch] $DryRun, [string[]] $Answers = @()) {
         $script:Seq++
@@ -59,8 +59,21 @@ Describe 'Kara liste ve korunan liste' {
         Test-FaiAppxProtected -Name 'Microsoft.BingNews' -Patterns $script:Protected | Should -BeFalse
     }
 
-    It 'bloat.persistence ad listesi bloat.remove ile birebir aynı' {
+    It 'bloat.provisioned ad listesi bloat.remove ile birebir aynı' {
         [string[]]@($script:CleanupDef['Names']) | Should -Be $script:BlackList
+    }
+
+    It 'geri alınamayan adım yalnız bloat.provisioned''da: onaylı, fedai profilinde yok; persistence yalnız kayıt değeri' {
+        $p = $script:Catalog['bloat.persistence']
+        @($p.ActionDefs).Count | Should -Be 9
+        @($p.ActionDefs | Where-Object { $_['Type'] -ne 'Registry' }).Count | Should -Be 0
+        $p.Risk | Should -Be 'Safe'
+        $p.Confirm | Should -BeNullOrEmpty
+        $v = $script:Catalog['bloat.provisioned']
+        $v.Risk | Should -Be 'Caution'
+        $v.Confirm | Should -Match 'cannot be undone'
+        $fedai = Import-FaiProfileFile -Path (Join-Path $script:FaiRepoRoot 'profiles/fedai.json')
+        @($fedai.Tweaks | ForEach-Object { $_['Id'] }) | Should -Not -Contain 'bloat.provisioned'
     }
 }
 
@@ -155,7 +168,7 @@ Describe 'ui.widgets-off: WebExperience istisnası' {
     }
 }
 
-Describe 'AppxCleanupAction (bloat.persistence)' {
+Describe 'AppxCleanupAction (bloat.provisioned)' {
     BeforeAll {
         $script:Def = @{ Type = 'AppxCleanup'; Names = @('Microsoft.BingNews', 'Microsoft.Todos', 'Microsoft.WindowsStore')
             TaskPath = '\FAI_WinOP\BloatCleanup'; ScriptPath = 'C:\ProgramData\FAI_WinOP\BloatCleanup.ps1' }
@@ -266,16 +279,29 @@ Describe 'EdgeRemoveAction ve bloat.edge-remove' {
         $report = Invoke-FaiEngine (New-BloatProfile -Tweaks @('bloat.edge-remove')) -Context $ctx -Catalog $script:Catalog
         $report.HasFailures() | Should -BeFalse
         $ctx.Prompt.Asked[0]['Message'] | Should -Match 'To do \(8\)'
-        $ctx.Registry.GetValue('HKLM:\SOFTWARE\Classes\microsoft-edge\shell\open\command', '') | Should -Match 'EdgeRedirect.ps1" "%1"$'
+        $ctx.Registry.GetValue('HKLM:\SOFTWARE\Classes\microsoft-edge\shell\open\command', '') | Should -Match 'FAI_WinOP\\shared\\EdgeRedirect\.ps1" "%1"$'
+        $ctx.Files.FileExists('C:\ProgramData\FAI_WinOP\shared\EdgeRedirect.ps1') | Should -BeTrue
         $undo = Invoke-FaiEngine -Undo -Context $ctx -Catalog $script:Catalog
         $undo.HasFailures() | Should -BeFalse
         $ctx.Edge.GetEdgeVersion() | Should -Be '999.0.0.0'
         $ctx.Registry.KeyExists('HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate') | Should -BeFalse
-        $ctx.Files.FileExists('C:\ProgramData\FAI_WinOP\EdgeRedirect.ps1') | Should -BeFalse
+        $ctx.Files.FileExists('C:\ProgramData\FAI_WinOP\shared\EdgeRedirect.ps1') | Should -BeFalse
+    }
+
+    It 'eski kök konumundaki yönlendirme betiği silinir, geri alma getirir' {
+        $ctx = New-BloatContext -Answers @('Y')
+        $old = Expand-FaiPath '%ProgramData%\FAI_WinOP\EdgeRedirect.ps1'
+        $ctx.Files.Seed($old, [byte[]]@(1, 2, 3))
+        $report = Invoke-FaiEngine (New-BloatProfile -Tweaks @('bloat.edge-remove')) -Context $ctx -Catalog $script:Catalog
+        $report.HasFailures() | Should -BeFalse -Because ($report.Render())
+        $ctx.Files.FileExists($old) | Should -BeFalse
+        $undo = Invoke-FaiEngine -Undo -Context $ctx -Catalog $script:Catalog
+        $undo.HasFailures() | Should -BeFalse -Because ($undo.Render())
+        $ctx.Files.FileExists($old) | Should -BeTrue
     }
 
     It 'yönlendirme betiği yalnız http / https adresini çıkarır' {
-        $content = ($script:Catalog['bloat.edge-remove'].ActionDefs | Where-Object { $_['Type'] -eq 'File' })['Content']
+        $content = ($script:Catalog['bloat.edge-remove'].ActionDefs | Where-Object { $_['Type'] -eq 'File' -and $_.Contains('Content') })['Content']
         $path = Join-Path $TestDrive 'EdgeRedirect.ps1'
         Set-Content -LiteralPath $path -Value $content -Encoding UTF8
         & $path -Uri 'microsoft-edge:https://example.com/a?b=1' -Print | Should -Be 'https://example.com/a?b=1'
