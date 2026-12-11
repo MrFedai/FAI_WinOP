@@ -26,6 +26,10 @@ class WindowsUpdateAction : ActionBase {
         return (@($Ctx.Updates.GetPending()).Count -eq 0)
     }
 
+    # Kurulumdan sonraki arama yeni güncellemeler (zincirleme, tanım dosyaları) bulabilir ve dakikalar sürer;
+    # yeniden başlatma gereği ve kurulum hatası zaten Apply'da hata olur.
+    [bool] VerifyAfterApply() { return $false }
+
     [hashtable] Snapshot([ExecutionContext] $Ctx) {
         return @{ Pending = [string[]]@($Ctx.Updates.GetPending()) }
     }

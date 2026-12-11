@@ -21,6 +21,9 @@ class RestorePointAction : ActionBase {
     # Her çalıştırmada yeni nokta: hedef durum diye bir şey yok.
     [bool] Test([ExecutionContext] $Ctx) { return $false }
 
+    # Test hep $false: doğrulanacak hedef durum yok.
+    [bool] VerifyAfterApply() { return $false }
+
     [hashtable] Snapshot([ExecutionContext] $Ctx) { return @{} }
 
     [void] Apply([ExecutionContext] $Ctx) {
@@ -67,6 +70,9 @@ class RebootAction : ActionBase {
 
     [bool] Test([ExecutionContext] $Ctx) { return $false }
 
+    # Etkisi yeniden başlatmanın kendisi; Test hep $false.
+    [bool] VerifyAfterApply() { return $false }
+
     [hashtable] Snapshot([ExecutionContext] $Ctx) { return @{} }
 
     [void] Apply([ExecutionContext] $Ctx) {
@@ -95,6 +101,9 @@ class OpenSettingsAction : ActionBase {
 
     # Sonucu programla denetlenemeyen kullanıcı adımı: tweak koşulu (ör. Edition=Core) sağlandıkça her çalıştırmada açılır.
     [bool] Test([ExecutionContext] $Ctx) { return $false }
+
+    # Sonuç programla okunamaz (Test hep $false).
+    [bool] VerifyAfterApply() { return $false }
 
     [hashtable] Snapshot([ExecutionContext] $Ctx) { return @{} }
 

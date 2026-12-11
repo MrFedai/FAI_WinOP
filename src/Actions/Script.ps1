@@ -47,6 +47,9 @@ class ScriptAction : ActionBase {
         return [ScriptAction]::IsTruthy((@($result) | Select-Object -Last 1))
     }
 
+    # Test betiği yoksa Test hep $false: doğrulanacak bir şey yok.
+    [bool] VerifyAfterApply() { return $this.Definition.ContainsKey('Test') }
+
     [hashtable] Snapshot([ExecutionContext] $Ctx) {
         if (-not $this.Definition.ContainsKey('Snapshot')) { return @{ Value = $null } }
         $value = $Ctx.Scripts.Query([string]$this.Definition['Snapshot'], $null)

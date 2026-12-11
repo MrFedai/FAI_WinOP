@@ -1036,3 +1036,85 @@ Describe '7.6 seçili geri alma (-Undo -Only)' {
         Get-Val $g.Ctx 'A' | Should -Be 2
     }
 }
+
+Describe 'Uygulama sonrası doğrulama' {
+    BeforeAll {
+        # Test betiği hep $false: Apply çalışsa da hedef durum tutmaz.
+        $script:NotHolding = @{ Type = 'Script'; Test = '$false'; Apply = '$null'; Revert = '$null' }
+
+        function Invoke-One([ExecutionContext] $Ctx, [object[]] $Actions) {
+            $t = New-Tweak -Id 'test.verify' -Actions $Actions
+            return (Invoke-FaiEngine -Profile (New-Profile @('test.verify')) -Context $Ctx -Catalog (New-Catalog $t) 6>$null)
+        }
+    }
+
+    It 'Apply sonrası hedef tutmuyorsa Partial + neden; hata sayılmaz, kalan eylemler uygulanır' {
+        $ctx = New-Env
+        $r = Invoke-One $ctx @((RegSet 'V1' 1), $script:NotHolding, (RegSet 'V2' 2))
+
+        $item = $r.Find('test.verify')
+        $item.Status | Should -Be 'Partial'
+        $item.Reason | Should -Be 'action 2 (Script) not in effect after apply'
+        $item.Lines.Count | Should -Be 3
+        $ctx.Registry.GetValue($script:Key, 'V2') | Should -Be 2
+        $r.HasFailures() | Should -BeFalse
+        $r.Summary() | Should -Match 'PARTIAL: 1'
+        $lines = @($r.ItemLines($false))
+        $lines.Count | Should -Be 1
+        $lines[0]['Text'] | Should -BeLike '*`[PARTIAL`] test.verify*not in effect after apply*'
+    }
+
+    It 'tutmayan her eylem nedende ayrı yazılır' {
+        $r = Invoke-One (New-Env) @($script:NotHolding, $script:NotHolding)
+        $r.Find('test.verify').Reason | Should -Be 'action 1 (Script) not in effect after apply; action 2 (Script) not in effect after apply'
+    }
+
+    It 'hedef tutuyorsa Applied, neden boş' {
+        $r = Invoke-One (New-Env) @(RegSet 'V1' 1)
+        $r.Find('test.verify').Status | Should -Be 'Applied'
+        $r.Find('test.verify').Reason | Should -BeNullOrEmpty
+    }
+
+    It 'muaf eylem doğrulanmaz (Test betiği olmayan Script)' {
+        $r = Invoke-One (New-Env) @(@{ Type = 'Script'; Apply = '$null'; Revert = '$null' })
+        $r.Find('test.verify').Status | Should -Be 'Applied'
+    }
+
+    It 'Apply sonrası Test hata fırlatırsa Partial + neden' {
+        [FakeScriptHost]::State.Remove('verifyApplied')
+        $r = Invoke-One (New-Env) @(@{
+                Type = 'Script'; Test = 'if ([FakeScriptHost]::State[''verifyApplied'']) { throw ''boom'' }; $false'
+                Apply = '[FakeScriptHost]::State[''verifyApplied''] = $true'; Revert = '$null'
+            })
+
+        $r.Find('test.verify').Status | Should -Be 'Partial'
+        $r.Find('test.verify').Reason | Should -BeLike 'action 1 (Script) could not be verified after apply: *boom*'
+        $r.HasFailures() | Should -BeFalse
+    }
+
+    It '-DryRun: doğrulama yok (Test yalnız bekleyen denetiminde bir kez)' {
+        $ctx = New-Env -DryRun
+        $r = Invoke-One $ctx @($script:NotHolding)
+        $r.Find('test.verify').Status | Should -Be 'Planned'
+        $ctx.Scripts.QueryCount | Should -Be 1
+    }
+
+    It 'muaf türler' {
+        $exempt = @(
+            @{ Type = 'RestorePoint'; Description = 'x' }
+            @{ Type = 'Reboot'; Firmware = $true }
+            @{ Type = 'OpenSettings'; Uri = 'ms-settings:activation'; Message = 'x' }
+            @{ Type = 'WindowsUpdate' }
+            @{ Type = 'MMAgent'; Feature = 'MemoryCompression'; Enabled = $false }
+            @{ Type = 'MMAgent'; Feature = 'PageCombining'; Enabled = $false }
+            @{ Type = 'Script'; Apply = '$null'; Revert = '$null' }
+        )
+        foreach ($d in $exempt) { (New-FaiAction -Definition $d).VerifyAfterApply() | Should -BeFalse -Because $d.Type }
+        $checked = @(
+            (RegSet 'V' 1)
+            @{ Type = 'MMAgent'; Feature = 'OperationAPI'; Enabled = $false }
+            $script:NotHolding
+        )
+        foreach ($d in $checked) { (New-FaiAction -Definition $d).VerifyAfterApply() | Should -BeTrue -Because $d.Type }
+    }
+}

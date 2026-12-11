@@ -32,6 +32,9 @@ class MMAgentAction : ActionBase {
 
     [bool] Test([ExecutionContext] $Ctx) { return ($this.Current($Ctx) -eq [bool]$this.Definition['Enabled']) }
 
+    # Bellek sıkıştırma ve sayfa birleştirme yeniden başlatınca etkinleşir: okunan durum o zamana dek eski kalabilir.
+    [bool] VerifyAfterApply() { return (@('MemoryCompression', 'PageCombining') -notcontains $this.Feature()) }
+
     [hashtable] Snapshot([ExecutionContext] $Ctx) { return @{ Enabled = $this.Current($Ctx) } }
 
     [void] Apply([ExecutionContext] $Ctx) {

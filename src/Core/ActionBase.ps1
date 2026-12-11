@@ -6,6 +6,8 @@
 #   Revert    → Snapshot'taki duruma birebir geri döner (YAZMA); snapshot'ta olmayan değer silinir
 #   Describe  → eylemin ne yaptığı (tek satır, Türkçe)
 #   Preview   → Describe + şu anki durum (dry-run raporu için, salt okunur)
+#   VerifyAfterApply → motor Apply'dan hemen sonra Test'i yeniden çalıştırsın mı (tutmazsa tweak 'Partial'). Test'i
+#               yeniden başlatma olmadan doğru sonuç veremeyen eylemler $false döndürür.
 
 class ActionBase {
     [string] $Type
@@ -27,6 +29,8 @@ class ActionBase {
     [string] Describe() { throw [System.NotImplementedException]::new('ActionBase.Describe') }
 
     [string] Preview([ExecutionContext] $Ctx) { return $this.Describe() }
+
+    [bool] VerifyAfterApply() { return $true }
 
     # Geri alma önizlemesi (salt okunur): snapshot'taki önceki duruma dönülünce ne olacağı. Varsayılan genel;
     # türler şu an → geri alınca biçiminde ezer.

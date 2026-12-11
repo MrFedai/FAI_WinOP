@@ -20,6 +20,8 @@
 # (refresh.reboot-to-bios) profille otomatik çalışmaz: AllowTools (menü / -Only, Faz 8) yoksa atlanır. 'AlwaysConfirm'
 # tweak'lerinde profil autoConfirm'i işlemez, -Unattended'da atlanır. Eylemin 'When' koşulu sağlanmıyorsa o eylem bu
 # makinede yok sayılır (hepsi yok sayılırsa tweak ZATEN UYGUN).
+# Doğrulama: her eylemin Apply'ından sonra Test yeniden çalışır (VerifyAfterApply $false olan eylemler hariç). Tutmayan
+# ya da denetlenemeyen eylem tweak'i 'Partial' yapar (neden raporda); hata sayılmaz, kalan eylemler uygulanır.
 # Tek tweak'in hatası diğerlerini durdurmaz; hata raporda 'Failed' olur. Yarım kalan tweak'in snapshot'ları oturumda
 # durur, -Undo onları da geri alır.
 
@@ -234,6 +236,7 @@ class Engine {
         # 5b) gerçek uygulama: her eylem için snapshot → (diske yaz) → uygula
         if ($null -eq $this.Session) { $this.Session = $this.OpenSession($FaiProfile.Name, $Report) }
         $lines = New-Object 'System.Collections.Generic.List[string]'
+        $unverified = New-Object 'System.Collections.Generic.List[string]'
         for ($i = $pending[0]; $i -lt $tweak.Actions.Count; $i++) {
             $action = $tweak.Actions[$i]
             if (-not $action.Applies($cx.SystemInfo)) { continue }
@@ -251,9 +254,25 @@ class Engine {
                 if ((ConvertTo-Json -InputObject $snapshot -Depth 20 -Compress) -ne $before) { $this.Session.Save() }
             }
             $lines.Add($action.Describe())
+            $problem = $this.VerifyAction($action, $i)
+            if ($problem) { $unverified.Add($problem) }
         }
-        [void]$Report.Add($Id, $tweak.Title, 'Applied', '', $lines.ToArray())
-        $cx.Logger.Info("${Id}: applied ($($lines.Count) actions)")
+        $status = 'Applied'
+        if ($unverified.Count -gt 0) { $status = 'Partial' }
+        $reason = $unverified -join '; '
+        [void]$Report.Add($Id, $tweak.Title, $status, $reason, $lines.ToArray())
+        if ($reason) { $cx.Logger.Info("${Id}: partial ($reason)") }
+        else { $cx.Logger.Info("${Id}: applied ($($lines.Count) actions)") }
+    }
+
+    # Uygulanan eylem etkili mi (salt okunur). Etkiliyse (ya da eylem muafsa) boş metin, değilse raporda yazılacak neden.
+    hidden [string] VerifyAction([ActionBase] $Action, [int] $Index) {
+        if (-not $Action.VerifyAfterApply()) { return '' }
+        try {
+            if ($Action.Test($this.Ctx)) { return '' }
+        }
+        catch { return ('action {0} ({1}) could not be verified after apply: {2}' -f ($Index + 1), $Action.Type, $_.Exception.Message) }
+        return ('action {0} ({1}) not in effect after apply' -f ($Index + 1), $Action.Type)
     }
 
     # Eylemleri denetler (salt okunur: yalnız Test). @{ Applicable = <bu makinede geçerli eylem sayısı>;

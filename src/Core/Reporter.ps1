@@ -4,6 +4,7 @@
 #   Applied   uygulandı          Planned  önizleme (-DryRun): uygulanacak
 #   UpToDate  zaten uygun        Skipped  atlandı (koşul / risk / onay)
 #   Failed    hata               Reverted geri alındı (-Undo)
+#   Partial   uygulandı ama doğrulama tutmadı (hata sayılmaz; neden Reason'da)
 
 class ReportItem {
     [string] $TweakId
@@ -50,6 +51,7 @@ class Reporter {
         $label = $Status
         switch ($Status) {
             'Applied' { $label = 'APPLIED' }
+            'Partial' { $label = 'PARTIAL' }
             'Planned' { $label = 'PREVIEW' }
             'UpToDate' { $label = 'ALREADY SET' }
             'Skipped' { $label = 'SKIPPED' }
@@ -97,7 +99,7 @@ class Reporter {
 
     [string] Summary() {
         $parts = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($s in @('Applied', 'Planned', 'UpToDate', 'Skipped', 'Failed', 'Reverted')) {
+        foreach ($s in @('Applied', 'Partial', 'Planned', 'UpToDate', 'Skipped', 'Failed', 'Reverted')) {
             $n = $this.Count($s)
             if ($n -gt 0) { $parts.Add(('{0}: {1}' -f [Reporter]::StatusLabel($s), $n)) }
         }

@@ -378,6 +378,7 @@ function Get-FaiStatusColor {
     param([string] $Status)
     switch ($Status) {
         'Applied' { return 'Green' }
+        'Partial' { return 'Yellow' }
         'Planned' { return 'Cyan' }
         'UpToDate' { return 'DarkGray' }
         'Skipped' { return 'Yellow' }
