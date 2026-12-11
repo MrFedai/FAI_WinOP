@@ -1,6 +1,6 @@
 ﻿# Risk politikası (docs/ROADMAP.md 2.2):
 #   Safe     doğrudan uygulanır
-#   Caution  tek satır soru '<Title>: apply? [Y/n]' (Enter = evet); -Unattended'da profilde autoConfirm yoksa atlanır
+#   Caution  tek satır soru '<Title>: apply? [Y/n]' (Enter = evet; girdi yönlendirilmişse hayır); -Unattended'da profilde autoConfirm yoksa atlanır
 #   Risk     '⛔ <Title>: ...' + "YES" yazdırılır; -Unattended'da ASLA uygulanmaz (autoConfirm de işlemez)
 # Sorular çalıştırmanın BAŞINDA toplanır (Engine: plan → sorular → kesintisiz uygulama): Decide soru sormaz, soru
 # gerekiyorsa NeedsAnswer döndürür; motor Ask ile sorar ve yanıtı uygulama aşamasına taşır.
@@ -73,7 +73,7 @@ class RiskPolicy {
         return [RiskDecision]::new($false, "Unknown risk level: $Risk")
     }
 
-    # Tek satır soru (Prompt sağlayıcısının ReadLine'ı). Caution: Enter / y / yes = evet. Risk: yalnız tam 'YES'.
+    # Tek satır soru (Prompt sağlayıcısının ReadLine'ı). Caution: Enter (yalnız IsInteractive) / y / yes = evet. Risk: yalnız tam 'YES'.
     # 'i': Description + Confirm uyarısı; 'l': Details tablosu (boşsa bilgi satırı). Sonra aynı soru yeniden.
     static [RiskDecision] Ask([ExecutionContext] $Ctx, [string] $Risk, [string] $Title, [string] $Description, [string] $ConfirmText, [string[]] $Details) {
         $isRisk = ($Risk -eq 'Risk')
@@ -93,7 +93,9 @@ class RiskPolicy {
                 continue
             }
             if ($isRisk) { $yes = ($a -ceq 'YES') }
-            else { $yes = (@('', 'y', 'yes') -contains $key) }
+            # Enter yalnız gerçek konsolda evet: yönlendirilmiş girdide (boru, EOF) boş yanıt hayır sayılır.
+            elseif ($key -eq '') { $yes = [bool]$Ctx.Prompt.IsInteractive() }
+            else { $yes = (@('y', 'yes') -contains $key) }
             break
         }
         $r = $null

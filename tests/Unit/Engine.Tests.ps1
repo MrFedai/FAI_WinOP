@@ -150,12 +150,20 @@ Describe 'Caution onayı' {
         $r.Find('test.caut').Status | Should -Be 'Skipped'
     }
 
-    It 'Enter (boş yanıt) evet sayılır' {
+    It 'Enter (boş yanıt) gerçek konsolda evet sayılır' {
         $ctx = New-Env -Answers ''
+        $ctx.Prompt.Interactive = $true
         $t = New-Tweak -Id 'test.caut' -Risk 'Caution' -Actions @(RegSet 'C' 1)
         $r = Invoke-FaiEngine -Profile (New-Profile @('test.caut')) -Context $ctx -Catalog (New-Catalog $t)
         $r.Find('test.caut').Status | Should -Be 'Applied'
         $ctx.Prompt.Asked.Count | Should -Be 1
+    }
+
+    It 'Enter (boş yanıt) yönlendirilmiş girdide hayır sayılır' {
+        $ctx = New-Env -Answers ''
+        $t = New-Tweak -Id 'test.caut' -Risk 'Caution' -Actions @(RegSet 'C' 1)
+        $r = Invoke-FaiEngine -Profile (New-Profile @('test.caut')) -Context $ctx -Catalog (New-Catalog $t)
+        $r.Find('test.caut').Status | Should -Be 'Skipped'
     }
 
     It 'her tweak için ayrı sorulur: biri reddedilir, öteki kabul edilir' {
