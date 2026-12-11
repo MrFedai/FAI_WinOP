@@ -291,6 +291,64 @@ class FakePromptProvider : IPromptProvider {
         [void]$this.Asked.Add(@{ Kind = 'ReadLine'; Message = $Message; Answer = $answer })
         return $answer
     }
+
+    # --- Tuş ekranı. Varsayılan etkileşimsiz (CI gibi); EnqueueKeys etkileşimli yapar.
+    [bool] $Interactive = $false
+    [System.Collections.Queue] $Keys = (New-Object System.Collections.Queue)
+    # Okunan her tuş (kuyruk bitince '').
+    [System.Collections.ArrayList] $KeysRead = (New-Object System.Collections.ArrayList)
+    # Şu an ekranda duran satırlar (WriteLine ekler, ClearLines sondan siler): @{ Text; Color }
+    [System.Collections.ArrayList] $Screen = (New-Object System.Collections.ArrayList)
+    # Her ekran işlemi: @{ Op = 'Write'; Text; Color } | @{ Op = 'Clear'; Count } | @{ Op = 'Cursor'; Visible }
+    [System.Collections.ArrayList] $ScreenLog = (New-Object System.Collections.ArrayList)
+    # Her kare: tuş okunmadan hemen önce ekranda duranların metni.
+    [System.Collections.ArrayList] $Frames = (New-Object System.Collections.ArrayList)
+    [bool] $CursorVisible = $true
+    [int] $WindowHeight = 25
+    [int] $WindowWidth = 80
+
+    [void] EnqueueKeys([string[]] $Names) {
+        $this.Interactive = $true
+        foreach ($n in $Names) { $this.Keys.Enqueue($n) }
+    }
+
+    [bool] IsInteractive() { return $this.Interactive }
+
+    [string] ReadKey() {
+        $texts = New-Object 'System.Collections.Generic.List[string]'
+        foreach ($l in $this.Screen) { $texts.Add([string]$l['Text']) }
+        [void]$this.Frames.Add($texts.ToArray())
+        $k = ''
+        if ($this.Keys.Count -gt 0) { $k = [string]$this.Keys.Dequeue() }
+        [void]$this.KeysRead.Add($k)
+        return $k
+    }
+
+    [void] WriteLine([string] $Text, [string] $Color) {
+        [void]$this.Screen.Add(@{ Text = $Text; Color = $Color })
+        [void]$this.ScreenLog.Add(@{ Op = 'Write'; Text = $Text; Color = $Color })
+    }
+
+    [void] ClearLines([int] $Count) {
+        [void]$this.ScreenLog.Add(@{ Op = 'Clear'; Count = $Count })
+        $n = [Math]::Min([Math]::Max(0, $Count), $this.Screen.Count)
+        if ($n -gt 0) { $this.Screen.RemoveRange($this.Screen.Count - $n, $n) }
+    }
+
+    [void] SetCursorVisible([bool] $Visible) {
+        $this.CursorVisible = $Visible
+        [void]$this.ScreenLog.Add(@{ Op = 'Cursor'; Visible = $Visible })
+    }
+
+    [int] GetWindowHeight() { return $this.WindowHeight }
+    [int] GetWindowWidth() { return $this.WindowWidth }
+
+    # Ekrandaki satırların metni (test kolaylığı).
+    [string[]] ScreenText() {
+        $texts = New-Object 'System.Collections.Generic.List[string]'
+        foreach ($l in $this.Screen) { $texts.Add([string]$l['Text']) }
+        return $texts.ToArray()
+    }
 }
 
 # Açılan URI'leri kaydeder.

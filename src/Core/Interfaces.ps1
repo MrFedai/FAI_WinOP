@@ -135,6 +135,21 @@ class IPromptProvider {
     [bool] ConfirmExact([string] $Message, [string] $Expected) { throw [System.NotImplementedException]::new('IPromptProvider.ConfirmExact') }
     # Serbest metin satırı (menü seçimi). Yanıt yoksa boş metin.
     [string] ReadLine([string] $Message) { throw [System.NotImplementedException]::new('IPromptProvider.ReadLine') }
+
+    # --- Tuşla gezinilen ekran (ListPicker). Girdi yönlendirilmişse (CI, RunOnce devamı, boru) etkileşimli değil;
+    # o zaman çağıran ReadLine akışına düşer ve aşağıdaki yöntemleri çağırmaz.
+    [bool] IsInteractive() { throw [System.NotImplementedException]::new('IPromptProvider.IsInteractive') }
+    # Tek tuş (ekrana yansıtmadan), ad olarak: Up Down PageUp PageDown Home End Enter Escape Space Tab Backspace,
+    # yazılabilir karakter küçük harfle ('a', 'n', 'i', '1'), tanınmayan tuş 'Unknown'. Girdi yoksa / bittiyse ''.
+    [string] ReadKey() { throw [System.NotImplementedException]::new('IPromptProvider.ReadKey') }
+    # Bir satır yazar (sonunda satır başı). Color: ConsoleColor adı ya da '' (varsayılan renk).
+    [void] WriteLine([string] $Text, [string] $Color) { throw [System.NotImplementedException]::new('IPromptProvider.WriteLine') }
+    # İmlecin üstündeki son Count satırı siler; imleç silinen ilk satırın başında kalır.
+    [void] ClearLines([int] $Count) { throw [System.NotImplementedException]::new('IPromptProvider.ClearLines') }
+    [void] SetCursorVisible([bool] $Visible) { throw [System.NotImplementedException]::new('IPromptProvider.SetCursorVisible') }
+    # Pencere boyutu (satır / sütun); bilinmiyorsa makul varsayılan (25 / 80).
+    [int] GetWindowHeight() { throw [System.NotImplementedException]::new('IPromptProvider.GetWindowHeight') }
+    [int] GetWindowWidth() { throw [System.NotImplementedException]::new('IPromptProvider.GetWindowWidth') }
 }
 
 # Dosyalar. Yollar ortam değişkenleri AÇILMIŞ olarak gelir (eylem açar). Yalnız dosya; klasör silinmez.

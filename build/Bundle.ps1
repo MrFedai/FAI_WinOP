@@ -58,7 +58,7 @@ if (-not $OutFile) {
 # Core bağımlılık sırası (sınıf alanı / parametre türü olarak kullanılan sınıf önce tanımlı olmalı).
 $coreOrder = @(
     'Interfaces.ps1', 'Json.ps1', 'Logger.ps1', 'BackupStore.ps1', 'Condition.ps1', 'ExecutionContext.ps1',
-    'RiskPolicy.ps1', 'ActionBase.ps1', 'Tweak.ps1', 'Profile.ps1', 'Reporter.ps1', 'Schema.ps1'
+    'RiskPolicy.ps1', 'ActionBase.ps1', 'Tweak.ps1', 'Profile.ps1', 'Reporter.ps1', 'Schema.ps1', 'ListPicker.ps1'
 )
 
 function Get-SourceFile([string] $Relative) {

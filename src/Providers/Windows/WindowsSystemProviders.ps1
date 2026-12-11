@@ -205,4 +205,63 @@ class WindowsPromptProvider : IPromptProvider {
     [string] ReadLine([string] $Message) {
         return [string](Read-Host $Message)
     }
+
+    # Gerçek konsol ve yönlendirilmemiş girdi gerekir (ISE / boru / CI / RunOnce devamında ReadKey çalışmaz).
+    [bool] IsInteractive() {
+        try {
+            if (-not [Environment]::UserInteractive) { return $false }
+            if ([Console]::IsInputRedirected) { return $false }
+            if ([string](Get-Host).Name -like '*ISE*') { return $false }
+            return $true
+        }
+        catch { return $false }
+    }
+
+    [string] ReadKey() {
+        try { $k = [Console]::ReadKey($true) }
+        catch { return '' }
+        $map = @{
+            UpArrow = 'Up'; DownArrow = 'Down'; PageUp = 'PageUp'; PageDown = 'PageDown'; Home = 'Home'; End = 'End'
+            Enter = 'Enter'; Escape = 'Escape'; Spacebar = 'Space'; Tab = 'Tab'; Backspace = 'Backspace'
+        }
+        $name = [string]$k.Key
+        if ($map.ContainsKey($name)) { return [string]$map[$name] }
+        if ([int]$k.KeyChar -ge 32) { return ([string]$k.KeyChar).ToLowerInvariant() }
+        return 'Unknown'
+    }
+
+    [void] WriteLine([string] $Text, [string] $Color) {
+        if ($Color) { Write-Host $Text -ForegroundColor $Color }
+        else { Write-Host $Text }
+    }
+
+    [void] ClearLines([int] $Count) {
+        if ($Count -le 0) { return }
+        try {
+            $top = [Console]::CursorTop - $Count
+            if ($top -lt 0) { $top = 0 }
+            $blank = ' ' * [Math]::Max(1, [Console]::BufferWidth - 1)
+            [Console]::SetCursorPosition(0, $top)
+            for ($i = 0; $i -lt $Count; $i++) { [Console]::WriteLine($blank) }
+            [Console]::SetCursorPosition(0, $top)
+        }
+        catch { Write-Verbose ('ClearLines: ' + $_.Exception.Message) }
+    }
+
+    [void] SetCursorVisible([bool] $Visible) {
+        try { [Console]::CursorVisible = $Visible }
+        catch { Write-Verbose ('SetCursorVisible: ' + $_.Exception.Message) }
+    }
+
+    [int] GetWindowHeight() {
+        try { $h = [Console]::WindowHeight; if ($h -gt 0) { return $h } }
+        catch { Write-Verbose ('GetWindowHeight: ' + $_.Exception.Message) }
+        return 25
+    }
+
+    [int] GetWindowWidth() {
+        try { $w = [Console]::WindowWidth; if ($w -gt 0) { return $w } }
+        catch { Write-Verbose ('GetWindowWidth: ' + $_.Exception.Message) }
+        return 80
+    }
 }
