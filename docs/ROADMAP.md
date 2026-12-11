@@ -390,7 +390,8 @@ Her faz kendi başına bir ajan promptu olarak verilebilir. Bir faz **kabul krit
 - Tweak alanları: `First` (apps'ten de önce: `system.restore-point`), `AlwaysConfirm` (profil autoConfirm işlemez,
   -Unattended'da atlanır, bekleyen eylem varsa her çalıştırmada sorulur: `graphics.p0-state`), `Tool` (profille
   çalışmaz; `-AllowTools`, Faz 8 menü / -Only: `refresh.reboot-to-bios`). Eylem düzeyi koşul `When` (ör. hazırda
-  bekletme yalnız `IsLaptop`); oturum kaydına girmez.
+  bekletme yalnız `IsLaptop`); oturum kaydına girmez. `Defaults` (7.13): eylem türü → o türdeki her eyleme eklenen
+  ortak alanlar, eylemdeki alan kazanır (`power.plan` plan GUID'i, `graphics.amd-settings` sınıf anahtarı + `Match`).
 - Yeni arayüzler: `ISystemControlProvider` (geri yükleme noktası, firmware'e yeniden başlatma), `IMemoryAgentProvider`,
   `IUpdateProvider` (WUA COM, ilerleme basar); `IPowerProvider.CreateScheme / DeleteScheme / Get|SetHibernate`,
   `ISystemInfoProvider.GetLogicalProcessorCount / GetCoreCount`, `ITaskProvider.RegisterWatcherTask` (süresiz görev),

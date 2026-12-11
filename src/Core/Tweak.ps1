@@ -64,6 +64,22 @@ function Get-FaiPlaceholder {
     return $names.ToArray()
 }
 
+function Merge-FaiActionDefault {
+    <# .SYNOPSIS  Eylem tanımına tweak Defaults'unun kendi türüne ait alanlarını ekler; eylemdeki alan kazanır. Yeni hashtable döner. #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Position = 0)] [AllowNull()] [object] $Definition,
+        [Parameter(Position = 1)] [AllowNull()] [System.Collections.IDictionary] $Defaults
+    )
+    if ($null -eq $Defaults -or $Definition -isnot [System.Collections.IDictionary]) { return $Definition }
+    $own = $Defaults[[string]$Definition['Type']]
+    if ($own -isnot [System.Collections.IDictionary]) { return $Definition }
+    $out = @{}
+    foreach ($k in @($own.Keys)) { $out[$k] = $own[$k] }
+    foreach ($k in @($Definition.Keys)) { $out[$k] = $Definition[$k] }
+    return $out
+}
+
 class Tweak {
     [string] $Id
     [string] $Title
@@ -82,7 +98,7 @@ class Tweak {
     # Araç: profille otomatik çalışmaz (motor atlar); yalnız menüden / -Only ile (Engine.AllowTools).
     [bool] $Tool = $false
     [Condition[]] $Conditions = @()
-    # Ham eylem tanımları (yer tutucular açılmamış).
+    # Ham eylem tanımları (Defaults eklenmiş, yer tutucular açılmamış).
     [hashtable[]] $ActionDefs = @()
     [hashtable] $Params = @{}
     # Params varsayılanlarıyla kurulmuş eylemler.
@@ -114,7 +130,9 @@ class Tweak {
         }
         $t.Conditions = $conds.ToArray()
         $defs = New-Object 'System.Collections.Generic.List[hashtable]'
-        foreach ($a in @($Data['Actions'])) { $defs.Add([hashtable]$a) }
+        $defaults = $null
+        if ($Data.ContainsKey('Defaults')) { $defaults = $Data['Defaults'] }
+        foreach ($a in @($Data['Actions'])) { $defs.Add([hashtable](Merge-FaiActionDefault $a $defaults)) }
         $t.ActionDefs = $defs.ToArray()
         $t.Actions = $t.BuildActions($t.Params)
         return $t

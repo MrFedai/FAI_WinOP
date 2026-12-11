@@ -60,6 +60,41 @@ Describe 'Tweak şeması — geçerli fixture''lar' {
     }
 }
 
+Describe 'Tweak şeması — Defaults (tür başına ortak eylem alanları)' {
+    It 'o türdeki her eyleme eklenir; eylemdeki alan kazanır; başka tür etkilenmez' {
+        $d = New-TweakData @{
+            Defaults = @{ Registry = @{ Path = 'HKCU:\Software\Ortak'; Kind = 'DWord' } }
+            Actions  = @(
+                @{ Type = 'Registry'; Name = 'A'; Value = 1 }
+                @{ Type = 'Registry'; Path = 'HKCU:\Software\Kendi'; Name = 'B'; Value = 'x'; Kind = 'String' }
+                @{ Type = 'Service'; Name = 'Spooler'; StartType = 'Manual' }
+            )
+        }
+        Get-FaiTweakError $d | Should -BeNullOrEmpty
+        $t = [Tweak]::FromHashtable($d, 'test')
+        $t.ActionDefs[0]['Path'] | Should -Be 'HKCU:\Software\Ortak'
+        $t.ActionDefs[0]['Kind'] | Should -Be 'DWord'
+        $t.ActionDefs[1]['Path'] | Should -Be 'HKCU:\Software\Kendi'
+        $t.ActionDefs[1]['Kind'] | Should -Be 'String'
+        $t.ActionDefs[2].Contains('Path') | Should -BeFalse
+        $t.Actions[0].Describe() | Should -Be 'Registry: HKCU:\Software\Ortak\A = 1 (DWord)'
+    }
+
+    It 'bilinmeyen tür, boş / hashtable olmayan değer, Type / When ve kullanılmayan tür hata' {
+        $e = @(Get-FaiTweakError (New-TweakData @{ Defaults = @{ Nope = @{ A = 1 }; Service = @{ Name = 'x' }; File = 'x'; Registry = @{ Type = 'Registry' } } }))
+        $e | Should -Contain 'Defaults.Nope: unknown action type'
+        $e | Should -Contain 'Defaults.Service: no action of this type'
+        $e | Should -Contain 'Defaults.File: must be a non-empty hashtable of action fields'
+        $e | Should -Contain 'Defaults.Registry: Type and When are not allowed'
+        Get-FaiTweakError (New-TweakData @{ Defaults = 'x' }) | Should -Contain 'Defaults: must be a hashtable (action type → fields)'
+    }
+
+    It 'birleşik eylem doğrulanır (eksik alan Defaults''tan gelmezse hata)' {
+        $d = New-TweakData @{ Defaults = @{ Registry = @{ Kind = 'DWord' } }; Actions = @(@{ Type = 'Registry'; Name = 'A'; Value = 1 }) }
+        Get-FaiTweakError $d | Should -Contain 'Actions[0].Path: required field missing'
+    }
+}
+
 Describe 'Tweak şeması — geçersiz fixture''lar (alan yolu + neden)' {
     It 'eksik zorunlu alanları listeler' {
         $e = @(Get-FaiTweakError (Import-PowerShellDataFile (Join-Path $TweakInvalid 'missing-fields.psd1')))

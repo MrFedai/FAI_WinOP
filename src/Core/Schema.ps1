@@ -9,7 +9,7 @@ function Test-FaiIsList {
 }
 
 function Get-FaiIdPattern { return '^[a-z][a-z0-9]*\.[a-z0-9]+(-[a-z0-9]+)*$' }
-function Get-FaiTweakKey { return [string[]]@('Id', 'Title', 'Description', 'Category', 'Risk', 'Confirm', 'Conditions', 'Params', 'Refresh', 'First', 'AlwaysConfirm', 'Tool', 'Actions') }
+function Get-FaiTweakKey { return [string[]]@('Id', 'Title', 'Description', 'Category', 'Risk', 'Confirm', 'Conditions', 'Params', 'Refresh', 'First', 'AlwaysConfirm', 'Tool', 'Defaults', 'Actions') }
 # Tweak uygulandıktan / geri alındıktan sonra istenebilecek kabuk yenilemeleri; motor bu sırayla, çalıştırma sonunda bir kez yapar.
 function Get-FaiRefreshKind { return [string[]]@('Desktop', 'Settings', 'StartMenu', 'Shell') }
 # 'exceptions': eskimiş, kabul edilir ama yok sayılır (geriye uyum).
@@ -77,12 +77,34 @@ function Get-FaiTweakError {
         }
     }
 
+    # Defaults: eylem türü → o türdeki her eyleme eklenen alanlar (eylemde olan alan ezilmez; Merge-FaiActionDefault).
+    $defaults = $null
+    if ($Data.Contains('Defaults')) {
+        $d = $Data['Defaults']
+        if ($d -isnot [System.Collections.IDictionary]) { $errs.Add('Defaults: must be a hashtable (action type → fields)') }
+        else {
+            $usedTypes = @(@($Data['Actions']) | Where-Object { $_ -is [System.Collections.IDictionary] } | ForEach-Object { [string]$_['Type'] })
+            $valid = $true
+            foreach ($dt in @($d.Keys)) {
+                $fields = $d[$dt]
+                $why = ''
+                if ((Get-FaiActionType) -cnotcontains [string]$dt) { $why = 'unknown action type' }
+                elseif ($fields -isnot [System.Collections.IDictionary] -or $fields.Count -eq 0) { $why = 'must be a non-empty hashtable of action fields' }
+                elseif ($fields.Contains('Type') -or $fields.Contains('When')) { $why = 'Type and When are not allowed' }
+                elseif ($usedTypes -cnotcontains [string]$dt) { $why = 'no action of this type' }
+                if ($why) { $errs.Add("Defaults.${dt}: $why"); $valid = $false }
+            }
+            if ($valid) { $defaults = $d }
+        }
+    }
+
     if (-not $Data.Contains('Actions')) { $errs.Add('Actions: required field missing') }
     elseif (-not (Test-FaiIsList $Data['Actions'])) { $errs.Add('Actions: must be an array') }
     elseif (@($Data['Actions']).Count -eq 0) { $errs.Add('Actions: at least one action is required') }
     else {
         $i = 0
-        foreach ($a in $Data['Actions']) {
+        foreach ($raw in $Data['Actions']) {
+            $a = Merge-FaiActionDefault $raw $defaults
             $path = "Actions[$i]"
             foreach ($m in @(Get-FaiActionError -Definition $a -Path $path)) { $errs.Add($m) }
             foreach ($ph in @(Get-FaiPlaceholder -Value $a)) {

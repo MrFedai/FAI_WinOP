@@ -5,6 +5,14 @@
     Category    = 'graphics'
     Risk        = 'Safe'
     Conditions  = @('HasAmdGpu')
+    # Her RegistryEach eylemi ekran kartı sınıf anahtarında yalnız sağlayıcısı AMD olan bağdaştırıcılara yazar.
+    Defaults    = @{
+        RegistryEach = @{
+            Path    = 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'
+            Include = @('[0-9][0-9][0-9][0-9]')
+            Match   = @{ Name = 'ProviderName'; Like = @('Advanced Micro Devices*', 'AMD*', 'ATI*') }
+        }
+    }
     Actions     = @(
         @{ Type = 'Registry'; Path = 'HKCU:\Software\AMD\CN'; Name = 'AutoUpdate'; Value = 0; Kind = 'DWord' }
         @{ Type = 'Registry'; Path = 'HKCU:\Software\AMD\CN'; Name = 'SystemTray'; Value = 'false'; Kind = 'String' }
@@ -12,11 +20,11 @@
         @{ Type = 'Registry'; Path = 'HKCU:\Software\AMD\CN'; Name = 'AnimationEffect'; Value = 'false'; Kind = 'String' }
         @{ Type = 'Registry'; Path = 'HKCU:\Software\AMD\CN'; Name = 'CN_Hide_Toast_Notification'; Value = 'true'; Kind = 'String' }
         @{ Type = 'Registry'; Path = 'HKCU:\Software\AMD\DVR'; Name = 'ShowRSOverlay'; Value = 'false'; Kind = 'String' }
-        @{ Type = 'RegistryEach'; Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'; Include = @('[0-9][0-9][0-9][0-9]'); Match = @{ Name = 'ProviderName'; Like = @('Advanced Micro Devices*', 'AMD*', 'ATI*') }; Name = 'KMD_DeLagEnabled'; Value = 1; Kind = 'DWord' }
-        @{ Type = 'RegistryEach'; Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'; Include = @('[0-9][0-9][0-9][0-9]'); Match = @{ Name = 'ProviderName'; Like = @('Advanced Micro Devices*', 'AMD*', 'ATI*') }; SubKey = 'UMD'; Name = 'VSyncControl'; Value = @(0x30, 0x00); Kind = 'Binary' }
-        @{ Type = 'RegistryEach'; Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'; Include = @('[0-9][0-9][0-9][0-9]'); Match = @{ Name = 'ProviderName'; Like = @('Advanced Micro Devices*', 'AMD*', 'ATI*') }; SubKey = 'UMD'; Name = 'TFQ'; Value = @(0x32, 0x00); Kind = 'Binary' }
-        @{ Type = 'RegistryEach'; Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'; Include = @('[0-9][0-9][0-9][0-9]'); Match = @{ Name = 'ProviderName'; Like = @('Advanced Micro Devices*', 'AMD*', 'ATI*') }; SubKey = 'UMD'; Name = 'Tessellation'; Value = @(0x31, 0x00); Kind = 'Binary' }
-        @{ Type = 'RegistryEach'; Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'; Include = @('[0-9][0-9][0-9][0-9]'); Match = @{ Name = 'ProviderName'; Like = @('Advanced Micro Devices*', 'AMD*', 'ATI*') }; SubKey = 'UMD'; Name = 'Tessellation_OPTION'; Value = @(0x32, 0x00); Kind = 'Binary' }
-        @{ Type = 'RegistryEach'; Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'; Include = @('[0-9][0-9][0-9][0-9]'); Match = @{ Name = 'ProviderName'; Like = @('Advanced Micro Devices*', 'AMD*', 'ATI*') }; SubKey = 'power_v1'; Name = 'abmlevel'; Value = @(0x00, 0x00, 0x00, 0x00); Kind = 'Binary' }
+        @{ Type = 'RegistryEach';Name = 'KMD_DeLagEnabled'; Value = 1; Kind = 'DWord' }
+        @{ Type = 'RegistryEach';SubKey = 'UMD'; Name = 'VSyncControl'; Value = @(0x30, 0x00); Kind = 'Binary' }
+        @{ Type = 'RegistryEach';SubKey = 'UMD'; Name = 'TFQ'; Value = @(0x32, 0x00); Kind = 'Binary' }
+        @{ Type = 'RegistryEach';SubKey = 'UMD'; Name = 'Tessellation'; Value = @(0x31, 0x00); Kind = 'Binary' }
+        @{ Type = 'RegistryEach';SubKey = 'UMD'; Name = 'Tessellation_OPTION'; Value = @(0x32, 0x00); Kind = 'Binary' }
+        @{ Type = 'RegistryEach';SubKey = 'power_v1'; Name = 'abmlevel'; Value = @(0x00, 0x00, 0x00, 0x00); Kind = 'Binary' }
     )
 }
