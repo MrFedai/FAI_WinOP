@@ -10,10 +10,8 @@
       Service         geçici FAI_WinOP_TestSvc servisi (başlangıç türü) + Spooler / W32Time (durum)
       ScheduledTask   geçici \FAI_WinOP_Test\Deneme görevi
       Appx            listeleme + makinede provisioned kopyası olan zararsız bir gelen kutusu uygulaması (yoksa ATLA)
-      Winget          jqlang.jq kur / kaldır (winget yoksa ATLA)
       Power           etkin planda SUB_SLEEP/STANDBYIDLE AC+DC + etkin plan değişimi
-      File, Shortcut  %TEMP%\FAI_WinOP_Test
-      Script          HKCU test anahtarı üzerinden
+      File            %TEMP%\FAI_WinOP_Test
       Volume          varsayılan çıkış aygıtı (yoksa ATLA: sunucu / CI)
       TimerResolution FAI_TimerResolution servisi derle → kur → kaldır
       Motor           gerçek sağlayıcılarla tweak uygula → -Undo (diskteki oturumdan)
@@ -40,9 +38,6 @@
 .PARAMETER BundlePath
     Varsayılan dist/install.ps1.
 
-.PARAMETER SkipWinget
-    Winget döngüsünü atla (ağ yoksa).
-
 .PARAMETER Force
     CI / Sandbox dışında da çalıştır (gerçek makinede ÖNERİLMEZ).
 
@@ -52,12 +47,10 @@
 [CmdletBinding()]
 param(
     [string] $BundlePath,
-    [switch] $SkipWinget,
     [switch] $Force
 )
 
 $ErrorActionPreference = 'Stop'
-$wingetOff = $SkipWinget.IsPresent
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $BundlePath) { $BundlePath = Join-Path (Join-Path $repoRoot 'dist') 'install.ps1' }
 
@@ -454,16 +447,6 @@ try {
         "($pick; kurulu $($installed.Count), provisioned $($provisioned.Count))"
     }
 
-    Step 'Winget (jqlang.jq kur / kaldır)' {
-        if ($wingetOff) { return 'ATLA -SkipWinget' }
-        if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) { return 'ATLA winget yok (Sandbox / eski imaj)' }
-        $id = 'jqlang.jq'
-        if ($ctx.Packages.IsInstalled($id, 'winget')) { return "ATLA $id zaten kurulu" }
-        $after = Invoke-Cycle @{ Type = 'Winget'; Id = $id } { [string]$ctx.Packages.IsInstalled($id, 'winget') }
-        Assert ($after -eq 'True') 'kurulmadı'
-        ''
-    }
-
     Step 'Power (AC/DC ayar + etkin plan)' {
         $scheme = $ctx.Power.GetActiveScheme()
         $state = { '{0}|{1}' -f $ctx.Power.GetValue($scheme, 'SUB_SLEEP', 'STANDBYIDLE', $true), $ctx.Power.GetValue($scheme, 'SUB_SLEEP', 'STANDBYIDLE', $false) }
@@ -493,35 +476,6 @@ try {
         [void](Invoke-Cycle @{ Type = 'File'; Path = '%TEMP%\FAI_WinOP_Test\var.ini'; Content = "a=1`r`n" } $state)
         [void](Invoke-Cycle @{ Type = 'File'; Path = '%TEMP%\FAI_WinOP_Test\var.ini'; Ensure = 'Absent' } $state)
         '(3 döngü)'
-    }
-
-    Step 'Shortcut (oluştur, değiştir, sil)' {
-        $lnk = '%TEMP%\FAI_WinOP_Test\Not Defteri.lnk'
-        $full = [Environment]::ExpandEnvironmentVariables($lnk)
-        $state = { if (Test-Path -LiteralPath $full) { [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($full)) } else { 'yok' } }
-        $create = @{ Type = 'Shortcut'; Path = $lnk; TargetPath = '%SystemRoot%\System32\notepad.exe'; Arguments = '/A'; Description = 'FAI test' }
-        [void](Invoke-Cycle $create $state)
-        (New-FaiAction -Definition $create).Apply($ctx)
-        $shell = New-Object -ComObject WScript.Shell
-        $read = $shell.CreateShortcut($full)
-        Assert ($read.TargetPath -like '*\notepad.exe' -and $read.Arguments -eq '/A') ('kısayol okunamadı: ' + $read.TargetPath)
-        [void](Invoke-Cycle @{ Type = 'Shortcut'; Path = $lnk; TargetPath = '%SystemRoot%\System32\calc.exe' } $state)
-        [void](Invoke-Cycle @{ Type = 'Shortcut'; Path = $lnk; Ensure = 'Absent' } $state)
-        '(3 döngü)'
-    }
-
-    Step 'Script' {
-        $ctx.Registry.SetValue($hkcu, 'Betik', 'eski', 'String')
-        $def = @{
-            Type        = 'Script'; Description = 'test'
-            Test        = "(Get-ItemProperty -LiteralPath 'HKCU:\Software\FAI_WinOP_Test').Betik -eq 'yeni'"
-            Snapshot    = "(Get-ItemProperty -LiteralPath 'HKCU:\Software\FAI_WinOP_Test').Betik"
-            Apply       = "Set-ItemProperty -LiteralPath 'HKCU:\Software\FAI_WinOP_Test' -Name Betik -Value 'yeni'"
-            Revert      = "param(`$Snapshot) Set-ItemProperty -LiteralPath 'HKCU:\Software\FAI_WinOP_Test' -Name Betik -Value `$Snapshot"
-        }
-        $after = Invoke-Cycle $def { [string]$ctx.Registry.GetValue($hkcu, 'Betik') }
-        Assert ($after -eq 'yeni') "beklenmeyen: $after"
-        ''
     }
 
     Step 'Volume (varsayılan çıkış)' {

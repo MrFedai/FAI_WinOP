@@ -3,7 +3,7 @@
 
 function Get-FaiActionType {
     <# .SYNOPSIS  Bilinen eylem türü adları. #>
-    return [string[]]@('Registry', 'RegistryEach', 'Service', 'ScheduledTask', 'Appx', 'Winget', 'Power', 'File', 'Shortcut', 'Script', 'Volume', 'TimerResolution', 'App', 'DefaultBrowser', 'AppxCleanup', 'EdgeRemove', 'RegistryByte', 'TaskbarPins', 'SolidImage', 'AppSetting', 'RestorePoint', 'Reboot', 'OpenSettings', 'PowerScheme', 'Hibernate', 'MMAgent', 'WindowsUpdate', 'UpdatePause', 'GameAffinity')
+    return [string[]]@('Registry', 'RegistryEach', 'Service', 'ScheduledTask', 'Appx', 'Power', 'File', 'Volume', 'TimerResolution', 'App', 'DefaultBrowser', 'AppxCleanup', 'EdgeRemove', 'RegistryByte', 'TaskbarPins', 'SolidImage', 'AppSetting', 'RestorePoint', 'Reboot', 'OpenSettings', 'PowerScheme', 'Hibernate', 'MMAgent', 'WindowsUpdate', 'UpdatePause', 'GameAffinity')
 }
 
 function New-FaiAction {
@@ -26,11 +26,8 @@ function New-FaiAction {
         'Service' { return [ServiceAction]::new($Definition) }
         'ScheduledTask' { return [ScheduledTaskAction]::new($Definition) }
         'Appx' { return [AppxAction]::new($Definition) }
-        'Winget' { return [WingetAction]::new($Definition) }
         'Power' { return [PowerAction]::new($Definition) }
         'File' { return [FileAction]::new($Definition) }
-        'Shortcut' { return [ShortcutAction]::new($Definition) }
-        'Script' { return [ScriptAction]::new($Definition) }
         'Volume' { return [VolumeAction]::new($Definition) }
         'TimerResolution' { return [TimerResolutionAction]::new($Definition) }
         'App' { return [AppAction]::new($Definition) }
@@ -90,11 +87,8 @@ function Get-FaiActionError {
         'Service' { $messages = [ServiceAction]::Validate($Definition) }
         'ScheduledTask' { $messages = [ScheduledTaskAction]::Validate($Definition) }
         'Appx' { $messages = [AppxAction]::Validate($Definition) }
-        'Winget' { $messages = [WingetAction]::Validate($Definition) }
         'Power' { $messages = [PowerAction]::Validate($Definition) }
         'File' { $messages = [FileAction]::Validate($Definition) }
-        'Shortcut' { $messages = [ShortcutAction]::Validate($Definition) }
-        'Script' { $messages = [ScriptAction]::Validate($Definition) }
         'Volume' { $messages = [VolumeAction]::Validate($Definition) }
         'TimerResolution' { $messages = [TimerResolutionAction]::Validate($Definition) }
         'App' { $messages = [AppAction]::Validate($Definition) }

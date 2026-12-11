@@ -1195,22 +1195,56 @@ Describe '7.6 seçili geri alma (-Undo -Only)' {
 
 Describe 'Uygulama sonrası doğrulama' {
     BeforeAll {
-        # Test betiği hep $false: Apply çalışsa da hedef durum tutmaz.
-        $script:NotHolding = @{ Type = 'Script'; Test = '$false'; Apply = '$null'; Revert = '$null' }
+        # Deneme eylemi (yalnız bu testler; Fake sağlayıcılarla "uygulandı ama tutmadı" kurulamaz): Test hep $false,
+        # Apply bir şey yazmaz. Kip: NotHolding | Boom (Apply'dan sonra Test hata atar) | Exempt (VerifyAfterApply $false).
+        # FixedTweak: motor eylemleri WithParams ile tanımdan yeniden kurar; deneme eylemi kalsın diye kendini döndürür.
+        $script:ProbeType, $script:FixedTweakType = & ([scriptblock]::Create(@'
+class VerifyProbeAction : ActionBase {
+    [string] $Mode
+    [bool] $Applied = $false
+    [int] $TestCount = 0
 
+    VerifyProbeAction([string] $Mode) : base(@{ Type = 'Probe' }) { $this.Mode = $Mode }
+
+    [bool] Test([ExecutionContext] $Ctx) {
+        $this.TestCount++
+        if ($this.Mode -eq 'Boom' -and $this.Applied) { throw 'boom' }
+        return $false
+    }
+    [hashtable] Snapshot([ExecutionContext] $Ctx) { return @{} }
+    [void] Apply([ExecutionContext] $Ctx) { $this.Applied = $true }
+    [void] Revert([ExecutionContext] $Ctx, [hashtable] $Snapshot) { }
+    [string] Describe() { return 'Probe action' }
+    [bool] VerifyAfterApply() { return ($this.Mode -ne 'Exempt') }
+}
+
+class FixedTweak : Tweak {
+    [Tweak] WithParams([hashtable] $Overrides) { return $this }
+}
+[VerifyProbeAction]
+[FixedTweak]
+'@))
+
+        function New-Probe([string] $Mode = 'NotHolding') { return $script:ProbeType::new($Mode) }
+
+        # Eylemler: tanım (hashtable) ya da hazır eylem (deneme); hazır eylemin yerine önce yer tutucu tanım kurulur.
         function Invoke-One([ExecutionContext] $Ctx, [object[]] $Actions) {
-            $t = New-Tweak -Id 'test.verify' -Actions $Actions
+            $defs = @(foreach ($a in $Actions) { if ($a -is [ActionBase]) { RegSet 'Placeholder' 0 } else { $a } })
+            $built = New-Tweak -Id 'test.verify' -Actions $defs
+            $t = $script:FixedTweakType::new()
+            foreach ($p in $built.PSObject.Properties) { $t.($p.Name) = $p.Value }
+            for ($i = 0; $i -lt $Actions.Count; $i++) { if ($Actions[$i] -is [ActionBase]) { $t.Actions[$i] = $Actions[$i] } }
             return (Invoke-FaiEngine -Profile (New-Profile @('test.verify')) -Context $Ctx -Catalog (New-Catalog $t) 6>$null)
         }
     }
 
     It 'Apply sonrası hedef tutmuyorsa Partial + neden; hata sayılmaz, kalan eylemler uygulanır' {
         $ctx = New-Env
-        $r = Invoke-One $ctx @((RegSet 'V1' 1), $script:NotHolding, (RegSet 'V2' 2))
+        $r = Invoke-One $ctx @((RegSet 'V1' 1), (New-Probe), (RegSet 'V2' 2))
 
         $item = $r.Find('test.verify')
         $item.Status | Should -Be 'Partial'
-        $item.Reason | Should -Be 'action 2 (Script) not in effect after apply'
+        $item.Reason | Should -Be 'action 2 (Probe) not in effect after apply'
         $item.Lines.Count | Should -Be 3
         $ctx.Registry.GetValue($script:Key, 'V2') | Should -Be 2
         $r.HasFailures() | Should -BeFalse
@@ -1221,8 +1255,8 @@ Describe 'Uygulama sonrası doğrulama' {
     }
 
     It 'tutmayan her eylem nedende ayrı yazılır' {
-        $r = Invoke-One (New-Env) @($script:NotHolding, $script:NotHolding)
-        $r.Find('test.verify').Reason | Should -Be 'action 1 (Script) not in effect after apply; action 2 (Script) not in effect after apply'
+        $r = Invoke-One (New-Env) @((New-Probe), (New-Probe))
+        $r.Find('test.verify').Reason | Should -Be 'action 1 (Probe) not in effect after apply; action 2 (Probe) not in effect after apply'
     }
 
     It 'hedef tutuyorsa Applied, neden boş' {
@@ -1231,28 +1265,25 @@ Describe 'Uygulama sonrası doğrulama' {
         $r.Find('test.verify').Reason | Should -BeNullOrEmpty
     }
 
-    It 'muaf eylem doğrulanmaz (Test betiği olmayan Script)' {
-        $r = Invoke-One (New-Env) @(@{ Type = 'Script'; Apply = '$null'; Revert = '$null' })
+    It 'muaf eylem doğrulanmaz (VerifyAfterApply $false, Test hep $false)' {
+        $r = Invoke-One (New-Env) @(New-Probe 'Exempt')
         $r.Find('test.verify').Status | Should -Be 'Applied'
     }
 
     It 'Apply sonrası Test hata fırlatırsa Partial + neden' {
-        [FakeScriptHost]::State.Remove('verifyApplied')
-        $r = Invoke-One (New-Env) @(@{
-                Type = 'Script'; Test = 'if ([FakeScriptHost]::State[''verifyApplied'']) { throw ''boom'' }; $false'
-                Apply = '[FakeScriptHost]::State[''verifyApplied''] = $true'; Revert = '$null'
-            })
+        $r = Invoke-One (New-Env) @(New-Probe 'Boom')
 
         $r.Find('test.verify').Status | Should -Be 'Partial'
-        $r.Find('test.verify').Reason | Should -BeLike 'action 1 (Script) could not be verified after apply: *boom*'
+        $r.Find('test.verify').Reason | Should -BeLike 'action 1 (Probe) could not be verified after apply: *boom*'
         $r.HasFailures() | Should -BeFalse
     }
 
     It '-DryRun: doğrulama yok (Test yalnız bekleyen denetiminde bir kez)' {
         $ctx = New-Env -DryRun
-        $r = Invoke-One $ctx @($script:NotHolding)
+        $probe = New-Probe
+        $r = Invoke-One $ctx @($probe)
         $r.Find('test.verify').Status | Should -Be 'Planned'
-        $ctx.Scripts.QueryCount | Should -Be 1
+        $probe.TestCount | Should -Be 1
     }
 
     It 'muaf türler' {
@@ -1263,13 +1294,11 @@ Describe 'Uygulama sonrası doğrulama' {
             @{ Type = 'WindowsUpdate' }
             @{ Type = 'MMAgent'; Feature = 'MemoryCompression'; Enabled = $false }
             @{ Type = 'MMAgent'; Feature = 'PageCombining'; Enabled = $false }
-            @{ Type = 'Script'; Apply = '$null'; Revert = '$null' }
         )
         foreach ($d in $exempt) { (New-FaiAction -Definition $d).VerifyAfterApply() | Should -BeFalse -Because $d.Type }
         $checked = @(
             (RegSet 'V' 1)
             @{ Type = 'MMAgent'; Feature = 'OperationAPI'; Enabled = $false }
-            $script:NotHolding
         )
         foreach ($d in $checked) { (New-FaiAction -Definition $d).VerifyAfterApply() | Should -BeTrue -Because $d.Type }
     }

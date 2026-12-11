@@ -138,7 +138,7 @@ FAI_WinOP/
   src/
     Core/        Interfaces.ps1 Tweak.ps1 Profile.ps1 Condition.ps1 RiskPolicy.ps1
                  BackupStore.ps1 Logger.ps1 Reporter.ps1 ExecutionContext.ps1 Json.ps1
-    Actions/     Registry Service ScheduledTask Appx Winget Power File Shortcut Script Native
+    Actions/     Registry Service ScheduledTask Appx Power File Native …
     Providers/   Windows/*  Fake/*
     Native/      AudioEndpoint.cs  TimerResolution.cs
     Engine.ps1   Cli.ps1  Menu.ps1  Entry.ps1 (install.ps1 param bloğu + giriş)
@@ -246,7 +246,7 @@ Her faz kendi başına bir ajan promptu olarak verilebilir. Bir faz **kabul krit
 **Kabul:** Windows CI'da her eylem türü için uygula → doğrula → geri al döngüsü geçiyor.
 
 **Faz 2 notları (uygulama kararları):**
-- Eylem türleri: `Registry` · `Service` (StartType'a `AutomaticDelayedStart` eklendi) · `ScheduledTask` · `Appx` (yalnız kaldırma; kurulum `Winget` + `Source='msstore'`) · `Winget` · `Power` (ayar kipi AC/DC ayrı; `ActiveScheme` kipi) · `File` · `Shortcut` · `Script` · `Volume` · `TimerResolution`. Alanlar her dosyanın başındaki örnekte; şema `Get-FaiActionError`.
+- Eylem türleri: `Registry` · `Service` (StartType'a `AutomaticDelayedStart` eklendi) · `ScheduledTask` · `Appx` (yalnız kaldırma; kurulum `App`) · `Power` (ayar kipi AC/DC ayrı; `ActiveScheme` kipi) · `File` · `Volume` · `TimerResolution` (`Winget` · `Shortcut` · `Script` 7.13'te kullanılmadığı için silindi). Alanlar her dosyanın başındaki örnekte; şema `Get-FaiActionError`.
 - Yeni arayüzler: `IFileProvider`, `IShortcutProvider`, `IPowerProvider`, `IScriptHost`, `IAudioProvider`, `ITimerResolutionProvider`; `IAppxProvider.RestoreInstalled`, `IRegistryProvider.DeleteEmptyKey`. Gerçek bağlam: `New-FaiWindowsContext`.
 - Registry geri alma: değer için oluşturulan anahtar zinciri (snapshot `MissingFrom`) boş kaldıysa silinir → birebir dönüş.
 - Appx geri alma: kullanıcı paketi provisioned kopyadan yeniden kaydedilir; provisioned kopya kaldırıldıysa dönüş yok → hata değil uyarı (Faz 5'te tweak'in Risk/açıklamasına yazılır).

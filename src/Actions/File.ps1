@@ -72,7 +72,7 @@ class FileAction : ActionBase {
         return $true
     }
 
-    # Dosyanın tam bayt yedeği (Shortcut da kullanır). Boyut sınırı aşılırsa hata.
+    # Dosyanın tam bayt yedeği (AppxCleanup / GameAffinity da kullanır). Boyut sınırı aşılırsa hata.
     static [hashtable] BackupFile([ExecutionContext] $Ctx, [string] $FullPath) {
         if (-not $Ctx.Files.FileExists($FullPath)) { return @{ Exists = $false } }
         $size = $Ctx.Files.GetSize($FullPath)

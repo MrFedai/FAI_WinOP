@@ -158,29 +158,6 @@ Describe 'AppxAction' {
     }
 }
 
-Describe 'WingetAction' {
-    It 'şema: Source winget / msstore, Ensure Present / Absent, kimlikte boşluk yok' {
-        Errs @{ Type = 'Winget'; Id = 'Google.Chrome' } | Should -BeNullOrEmpty
-        Errs @{ Type = 'Winget'; Id = '9NKSQGP7F2NH'; Source = 'msstore'; Ensure = 'Absent' } | Should -BeNullOrEmpty
-        Errs @{ Type = 'Winget'; Id = 'Google Chrome'; Source = 'choco'; Ensure = 'Yes' } | Should -HaveCount 3
-    }
-
-    It 'kurar; geri alınca kaldırır' {
-        $ctx = New-Ctx
-        $a = Act @{ Type = 'Winget'; Id = 'Google.Chrome' }
-        Invoke-Cycle $ctx $a { $ctx.Packages.IsInstalled('Google.Chrome', 'winget') } | Should -BeTrue
-        $ctx.Packages.WriteLog | Should -Be @('Install winget Google.Chrome', 'Uninstall winget Google.Chrome')
-    }
-
-    It 'Ensure=Absent kaldırır; geri alınca aynı kaynaktan yeniden kurar' {
-        $ctx = New-Ctx
-        $ctx.Packages.Seed('9NKSQGP7F2NH', 'msstore')
-        $a = Act @{ Type = 'Winget'; Id = '9NKSQGP7F2NH'; Source = 'msstore'; Ensure = 'Absent' }
-        Invoke-Cycle $ctx $a { $ctx.Packages.IsInstalled('9NKSQGP7F2NH', 'msstore') } | Should -BeFalse
-        $a.Describe() | Should -Be 'Package (msstore): 9NKSQGP7F2NH is removed'
-    }
-}
-
 Describe 'PowerAction' {
     It 'şema: ActiveScheme kipi tek başına; ayar kipinde Subgroup + Setting + AC/DC' {
         Errs @{ Type = 'Power'; ActiveScheme = 'SCHEME_MIN' } | Should -BeNullOrEmpty
@@ -290,37 +267,6 @@ Describe 'FileAction' {
     }
 }
 
-Describe 'ShortcutAction' {
-    It 'şema: .lnk yolu, TargetPath zorunlu, Absent iken özellik verilmez' {
-        Errs @{ Type = 'Shortcut'; Path = '%APPDATA%\x.lnk'; TargetPath = 'C:\a.exe' } | Should -BeNullOrEmpty
-        Errs @{ Type = 'Shortcut'; Path = '%APPDATA%\x.url' } | Should -HaveCount 2
-        Errs @{ Type = 'Shortcut'; Path = 'C:\x.lnk'; Ensure = 'Absent'; Arguments = '-a' } | Should -HaveCount 1
-    }
-
-    It 'oluşturur; Test yol harfini ve %DEĞİŞKEN%''i yok sayar; geri alınca siler' {
-        $ctx = New-Ctx
-        $a = Act @{ Type = 'Shortcut'; Path = 'C:\Start\Not.lnk'; TargetPath = 'C:\Windows\notepad.exe'; Arguments = '/a' }
-        Invoke-Cycle $ctx $a { $ctx.Files.Dump() -join ';' } | Should -Not -BeNullOrEmpty
-        $ctx.Shortcuts.Seed('C:\Start\Not.lnk', @{ TargetPath = 'c:\windows\NOTEPAD.EXE'; Arguments = '/a' })
-        $a.Test($ctx) | Should -BeTrue
-    }
-
-    It 'var olan kısayolu değiştirir; geri alınca aynı .lnk baytları döner' {
-        $ctx = New-Ctx
-        $ctx.Shortcuts.Seed('C:\Start\Chrome.lnk', @{ TargetPath = 'C:\eski\chrome.exe'; Description = 'eski' })
-        $a = Act @{ Type = 'Shortcut'; Path = 'C:\Start\Chrome.lnk'; TargetPath = 'C:\yeni\chrome.exe' }
-        Invoke-Cycle $ctx $a { $ctx.Files.Dump() -join ';' } | Out-Null
-        $ctx.Shortcuts.ReadShortcut('C:\Start\Chrome.lnk')['Description'] | Should -Be 'eski'
-    }
-
-    It 'Ensure=Absent siler; geri alınca geri gelir' {
-        $ctx = New-Ctx
-        $ctx.Shortcuts.Seed('C:\Users\Public\Desktop\Edge.lnk', @{ TargetPath = 'C:\edge.exe' })
-        $a = Act @{ Type = 'Shortcut'; Path = 'C:\Users\Public\Desktop\Edge.lnk'; Ensure = 'Absent' }
-        Invoke-Cycle $ctx $a { $ctx.Files.Dump() -join ';' } | Should -BeNullOrEmpty
-    }
-}
-
 Describe 'Fake = gerçek sağlayıcı davranışı (4.1)' {
     It 'DeleteEmptyKey: kovanın hemen altındaki anahtarı silmez, derindekini siler' {
         $ctx = New-Ctx
@@ -352,15 +298,17 @@ Describe 'Fake = gerçek sağlayıcı davranışı (4.1)' {
         $p.IsInstalled('Google.Chrome', 'winget') | Should -BeFalse
     }
 
-    It 'kısayol IconLocation "yol,indeks" döner; Test "x.ico" ile "x.ico,0"ı eşit sayar' {
+    It 'kısayol IconLocation "yol,indeks" döner' {
         $ctx = New-Ctx
         $ctx.Shortcuts.Seed('C:\S\a.lnk', @{ TargetPath = 'C:\a.exe'; IconLocation = 'C:\x.ico' })
         $ctx.Shortcuts.ReadShortcut('C:\S\a.lnk')['IconLocation'] | Should -Be 'C:\x.ico,0'
         $ctx.Shortcuts.Seed('C:\S\b.lnk', @{ TargetPath = 'C:\a.exe'; IconLocation = 'C:\x.ico,3' })
         $ctx.Shortcuts.ReadShortcut('C:\S\b.lnk')['IconLocation'] | Should -Be 'C:\x.ico,3'
-        (Act @{ Type = 'Shortcut'; Path = 'C:\S\a.lnk'; TargetPath = 'C:\a.exe'; IconLocation = 'C:\x.ico' }).Test($ctx) | Should -BeTrue
-        (Act @{ Type = 'Shortcut'; Path = 'C:\S\a.lnk'; TargetPath = 'C:\a.exe'; IconLocation = 'C:\x.ico,0' }).Test($ctx) | Should -BeTrue
-        (Act @{ Type = 'Shortcut'; Path = 'C:\S\b.lnk'; TargetPath = 'C:\a.exe'; IconLocation = 'C:\x.ico' }).Test($ctx) | Should -BeFalse
+    }
+
+    It 'betik çalıştırıcı: çoklu çıktı dizi döner, parametre geçer' {
+        [WindowsScriptHost]::Invoke('1; 2', $null) | Should -Be @(1, 2)
+        [WindowsScriptHost]::Invoke('param($s) $s', 'a') | Should -Be 'a'
     }
 }
 
@@ -378,66 +326,6 @@ Describe 'WindowsSystemInfoProvider.DecideLaptop' {
         [WindowsSystemInfoProvider]::DecideLaptop([int[]]@(), $true) | Should -BeTrue
         [WindowsSystemInfoProvider]::DecideLaptop([int[]]@(2), $true) | Should -BeTrue
         [WindowsSystemInfoProvider]::DecideLaptop([int[]]@(), $false) | Should -BeFalse
-    }
-}
-
-Describe 'ScriptAction' {
-    BeforeEach { [FakeScriptHost]::State.Clear() }
-
-    It 'şema: Apply + Revert zorunlu, kod ayrıştırılabilir olmalı' {
-        Errs @{ Type = 'Script'; Apply = '1'; Revert = '2' } | Should -BeNullOrEmpty
-        Errs @{ Type = 'Script'; Apply = 'if ('; Test = ' ' } | Should -HaveCount 3
-    }
-
-    It 'Test → Snapshot → Apply → Revert(snapshot değeri) zinciri' {
-        $ctx = New-Ctx
-        [FakeScriptHost]::State['v'] = 'eski'
-        $a = Act @{
-            Type        = 'Script'; Description = 'deneme'
-            Test        = "[FakeScriptHost]::State['v'] -eq 'yeni'"
-            Snapshot    = "[FakeScriptHost]::State['v']"
-            Apply       = "[FakeScriptHost]::State['v'] = 'yeni'"
-            Revert      = "param(`$Snapshot) [FakeScriptHost]::State['v'] = `$Snapshot"
-        }
-        $a.Test($ctx) | Should -BeFalse
-        Invoke-Cycle $ctx $a { [FakeScriptHost]::State['v'] } | Should -Be 'yeni'
-        $ctx.Scripts.WriteCount | Should -Be 2
-        $a.Describe() | Should -Be 'Script: deneme'
-    }
-
-    It 'çıktı vermeyen betik hata vermez (5.1: sınıf yönteminde boş dönüş tuzağı)' {
-        $ctx = New-Ctx
-        $a = Act @{ Type = 'Script'; Apply = '$x = 1'; Revert = '$y = 2'; Snapshot = '$z = 3' }
-        { $a.Apply($ctx) } | Should -Not -Throw
-        $a.Snapshot($ctx)['Value'] | Should -BeNullOrEmpty
-        [WindowsScriptHost]::Invoke('1; 2', $null) | Should -Be @(1, 2)
-        [WindowsScriptHost]::Invoke('param($s) $s', 'a') | Should -Be 'a'
-    }
-
-    It 'IsTruthy: False / 0 metni ve sayısı yanlış; True / 1 / sıfırdan farklı doğru' {
-        foreach ($v in @($false, 0, 0.0, '0', 'False', 'false', ' FALSE ', ' 0 ', '', '  ', $null, '0.0')) {
-            [ScriptAction]::IsTruthy($v) | Should -BeFalse -Because ("[{0}]" -f $v)
-        }
-        foreach ($v in @($true, 1, -1, 2.5, '1', 'True', ' true ', 'evet', '5')) {
-            [ScriptAction]::IsTruthy($v) | Should -BeTrue -Because ("[{0}]" -f $v)
-        }
-    }
-
-    It 'Test: betik "False" / "0" döndürürse uygulanmamış sayılır' {
-        $ctx = New-Ctx
-        foreach ($code in @("'False'", "'0'", '0', '$false', '$null', "''")) {
-            (Act @{ Type = 'Script'; Apply = '1'; Revert = '2'; Test = $code }).Test($ctx) | Should -BeFalse -Because $code
-        }
-        foreach ($code in @("'True'", '1', '$true', "'1'")) {
-            (Act @{ Type = 'Script'; Apply = '1'; Revert = '2'; Test = $code }).Test($ctx) | Should -BeTrue -Because $code
-        }
-    }
-
-    It 'Test yoksa her zaman uygulanacak sayılır; Test yazma sayılmaz' {
-        $ctx = New-Ctx
-        (Act @{ Type = 'Script'; Apply = '1'; Revert = '2' }).Test($ctx) | Should -BeFalse
-        (Act @{ Type = 'Script'; Apply = '1'; Revert = '2'; Test = '$true' }).Test($ctx) | Should -BeTrue
-        $ctx.Scripts.WriteCount | Should -Be 0
     }
 }
 
@@ -508,20 +396,16 @@ Describe 'Bütün eylem türleri motorda' {
             $lines.Add('pkg=' + (@($Ctx.Packages.Packages.Keys | Sort-Object) -join ','))
             $lines.Add(('audio={0}|{1}' -f $Ctx.Audio.Volume, $Ctx.Audio.Muted))
             $lines.Add(('timer={0}|{1}' -f $Ctx.TimerResolution.Installed, $Ctx.TimerResolution.Resolution))
-            $lines.Add('script=' + [FakeScriptHost]::State['m'])
             return ($lines -join "`n")
         }
     }
 
     It 'dry-run sıfır yazma; uygula hepsini değiştirir; undo (diskten) başlangıç durumunu birebir getirir' {
-        [FakeScriptHost]::State.Clear()
-        [FakeScriptHost]::State['m'] = 0
         $ctx = New-Ctx
         $ctx.Tasks.Seed('\FAI\T', 'Enabled')
         $ctx.Appx.Seed(@('X.App'), @('X.App'))
         $ctx.Power.Seed('SCHEME_BALANCED', 'SUB_SLEEP', 'STANDBYIDLE', 1800, 600)
         $ctx.Files.SeedText('C:\FAI\eski.txt', 'eski')
-        $ctx.Shortcuts.Seed('C:\FAI\Edge.lnk', @{ TargetPath = 'C:\edge.exe' })
 
         $tweak = [Tweak]::FromHashtable(@{
                 Id = 'test.all-types'; Title = 'Bütün türler'; Description = 'test'; Category = 'test'; Risk = 'Safe'
@@ -529,16 +413,11 @@ Describe 'Bütün eylem türleri motorda' {
                 Actions = @(
                     @{ Type = 'ScheduledTask'; Path = '\FAI\T'; State = 'Disabled' }
                     @{ Type = 'Appx'; Name = 'X.App'; Scope = 'User' }
-                    @{ Type = 'Winget'; Id = 'Google.Chrome' }
                     # Plan açıkça verilir: aynı tweak etkin planı değiştirdiği için SCHEME_CURRENT sonradan başka planı gösterir.
                     @{ Type = 'Power'; Scheme = 'SCHEME_BALANCED'; Subgroup = 'SUB_SLEEP'; Setting = 'STANDBYIDLE'; AC = 0; DC = 900 }
                     @{ Type = 'Power'; ActiveScheme = 'SCHEME_MIN' }
                     @{ Type = 'File'; Path = 'C:\FAI\eski.txt'; Content = 'yeni' }
                     @{ Type = 'File'; Path = 'C:\FAI\yeni.txt'; Content = 'yeni' }
-                    @{ Type = 'Shortcut'; Path = 'C:\FAI\Edge.lnk'; Ensure = 'Absent' }
-                    @{ Type = 'Shortcut'; Path = 'C:\FAI\Chrome.lnk'; TargetPath = 'C:\chrome.exe' }
-                    @{ Type = 'Script'; Test = "[FakeScriptHost]::State['m'] -eq 1"; Snapshot = "[FakeScriptHost]::State['m']"
-                        Apply = "[FakeScriptHost]::State['m'] = 1"; Revert = "param(`$s) [FakeScriptHost]::State['m'] = `$s" }
                     @{ Type = 'Volume'; Level = '{{level}}' }
                     @{ Type = 'TimerResolution'; Resolution = 5000 }
                 )
@@ -550,7 +429,7 @@ Describe 'Bütün eylem türleri motorda' {
         $ctx.DryRun = $true
         $dry = Invoke-FaiEngine -Profile $faiProfile -Context $ctx -Catalog $catalog
         $dry.Find('test.all-types').Status | Should -Be 'Planned'
-        $dry.Find('test.all-types').Lines | Should -HaveCount 12
+        $dry.Find('test.all-types').Lines | Should -HaveCount 8
         Get-FakeWriteCount $ctx | Should -Be 0
         Get-AllState $ctx | Should -Be $initial
 
