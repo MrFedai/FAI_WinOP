@@ -135,16 +135,21 @@ if ($null -ne $layout -and $layout.Count -gt 0) {
     if ($layout.Contains('start')) { $parts.Add('Start layout') }
     $lines.Add(('{0}. **Layout:** {1}.' -f $n, ($parts -join '; '))); $n++
 }
-$lines.Add(('{0}. **Finish:** shell refresh and a summary. No automatic restart; if Windows updates need one, the run resumes after it.' -f $n))
+$ids = @($entries | ForEach-Object { [string]$_['Id'] })
+$finish = '{0}. **Finish:** shell refresh and a summary. No automatic restart'
+if ($ids -contains 'setup.updates-staged') { $finish += '; if Windows updates need one, the run resumes after it' }
+$lines.Add(($finish + '.') -f $n)
 $lines.Add('')
 $notUndone = New-Object 'System.Collections.Generic.List[string]'
-$notUndone.Add('the restore point')
-$notUndone.Add('installed Windows updates')
-$notUndone.Add('the default browser (set by hand)')
+if ($ids -contains 'system.restore-point') { $notUndone.Add('the restore point') }
+if ($ids -contains 'setup.updates-staged') { $notUndone.Add('installed Windows updates') }
+if ($ids -contains 'setup.default-browser') { $notUndone.Add('the default browser (set by hand)') }
 foreach ($e in @($entries | Where-Object { $catalog.ContainsKey([string]$_['Id']) -and $catalog[[string]$_['Id']].Confirm -match 'cannot be undone' })) {
     $notUndone.Add((ConvertTo-MdText (Get-ShortTitle $catalog[[string]$e['Id']].Title)).ToLowerInvariant())
 }
-$lines.Add('Every change is snapshotted first; `-Undo` reverts the last run, `-Undo -Only <id,...>` only those tweaks (in every open run). Not reverted: ' + ($notUndone -join ', ') + '.')
+$undoLine = 'Every change is snapshotted first; `-Undo` reverts the last run, `-Undo -Only <id,...>` only those tweaks (in every open run).'
+if ($notUndone.Count -gt 0) { $undoLine += ' Not reverted: ' + ($notUndone -join ', ') + '.' }
+$lines.Add($undoLine)
 $lines.Add($endMark)
 $region = ($lines -join "`n")
 

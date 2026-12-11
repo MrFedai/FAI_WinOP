@@ -170,9 +170,10 @@ FAI_WinOP/
 **Setup**
 - ~~`setup.mmagent-off`~~ — katalogda kalır, profilden çıktı (Faz 9: açılış ön getirmesini kapatıyor, açılış uzuyor; Hyper-V'de prefetch değişikliği reddediliyor)
 - ~~`setup.edition-pro`~~ — makine artık Pro; katalogda isteğe bağlı `Caution` tweak olarak kalır (koşul `Edition=Core`), `fedai`'de yok
-- `setup.background-apps-off` — istisna: **WhatsApp, Telegram**
-- `setup.store-optimize` — Store otomatik güncelleme/video/kişiselleştirme kapalı; Store uygulamaları `winget upgrade` ile güncellenir
-- `setup.updates-staged` — önce **bekleyen tüm güncellemeler** kurulur (gerekirse yeniden başlatma sonrası devam), sonra **365 gün duraklatılır**; `-UpdatesOn/-UpdatesOff`
+- ~~`setup.background-apps-off`~~ (**katalogda, profilde yok**) — istisna: **WhatsApp, Telegram**
+- ~~`setup.store-optimize`~~ (**katalogda, profilde yok**) — Store otomatik güncelleme/video/kişiselleştirme kapalı; Store uygulamaları `winget upgrade` ile güncellenir
+- ~~`setup.default-browser`~~ (**katalogda, profilde yok**) — varsayılan tarayıcı
+- ~~`setup.updates-staged`~~ (**katalogda, profilde yok**) — önce **bekleyen tüm güncellemeler** kurulur (gerekirse yeniden başlatma sonrası devam), sonra **365 gün duraklatılır**; `-UpdatesOn/-UpdatesOff`
 - Dil, bölge, klavye ve saat dilimine **dokunulmaz** — kullanıcı kendisi ayarlar
 
 **Fare** (kullanıcının mevcut ayarları, ekran görüntüsü + kayıt defterinden okundu)
@@ -180,16 +181,17 @@ FAI_WinOP/
 - Not: Ultimate işaretçi hassasiyetini kapatır; `fedai` profili bilinçli olarak **açık** tutar
 
 **Uygulamalar** (winget sessiz; kimlikler Faz 4'te doğrulanacak)
-Claude · Telegram · WhatsApp (msstore) · Discord · Steam · TradingView · Ollama · VS Code · Proton VPN · Google Chrome (**varsayılan tarayıcı**) · Spotify · OBS Studio
+Claude · Telegram · WhatsApp (msstore) · Discord · Steam · TradingView · Ollama · VS Code · Proton VPN · Google Chrome · Spotify · OBS Studio
 Kurulum sonrası: otomatik başlatma kaldır (`keepAutostart` istisna listesi), Başlat kısayollarını düzleştir, **masaüstü kısayolu oluşturma / oluşanları sil**.
 
 **Graphics**
-- `graphics.nvidia-settings` · koşul `HasNvidia`
-- `graphics.amd-settings` · koşul `HasAmdGpu`
-- `graphics.p0-state` · **Caution** — her çalıştırmada "⚠ dizüstünde pil ve ısı artar" uyarısıyla sorulur
+- ~~`graphics.nvidia-settings`~~ (**katalogda, profilde yok**) · koşul `HasNvidia`
+- ~~`graphics.amd-settings`~~ (**katalogda, profilde yok**) · koşul `HasAmdGpu`
+- ~~`graphics.p0-state`~~ (**katalogda, profilde yok**) · **Caution** — her çalıştırmada "⚠ dizüstünde pil ve ısı artar" uyarısıyla sorulur
 
 **UI**
-- `ui.theme-black` · `ui.lockscreen-black` · `ui.account-pictures-black`
+- `ui.theme-black` · `ui.account-pictures-black`
+- ~~`ui.lockscreen-black`~~ (**katalogda, profilde yok**)
 - `ui.taskbar` — 2 sabitleme, düğmeler kapalı, tepsi taşma menüsünde (hiza / otomatik gizle / masaüstü simgeleri: profil `layout`, 0100)
 - `ui.widgets-off` · `ui.copilot-off` · `ui.notepad-settings`
 - `ui.explorer` — Bu Bilgisayar açılır, uzantılar görünür, tam yol, Galeri/Ana Sayfa/3D Nesneler gizli
@@ -209,8 +211,8 @@ Kurulum sonrası: otomatik başlatma kaldır (`keepAutostart` istisna listesi), 
 
 **Sistem ve güç**
 - `system.restore-point` — her çalıştırmada ilk adım
-- `power.plan` — `IsLaptop` ise iki varyant: **prizde** yüksek performans (park/throttling kapalı), **pilde** dengeli (uyku/hazırda bekletme açık)
-- `system.timer-resolution` — 0.5 ms servis
+- ~~`power.plan`~~ (**katalogda, profilde yok**) — `IsLaptop` ise iki varyant: **prizde** yüksek performans (park/throttling kapalı), **pilde** dengeli (uyku/hazırda bekletme açık)
+- ~~`system.timer-resolution`~~ (**katalogda, profilde yok**) — 0.5 ms servis
 - `refresh.reboot-to-bios` — menü aracı (otomatik çalışmaz)
 
 **Gaming**

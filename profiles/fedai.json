@@ -1,17 +1,10 @@
 {
   "$schema": "./_schema.json",
   "name": "fedai",
-  "description": "Personal setup after a fresh install (docs/ROADMAP.md 3): dark / black UI, simple taskbar, no bloatware or Edge, privacy, volume 15%, laptop power plan. Updates come last: all are installed, then paused for 365 days.",
+  "description": "Personal setup after a fresh install (docs/ROADMAP.md 3): dark / black UI, simple taskbar, no bloatware or Edge, privacy, volume 15%.",
   "tweaks": [
     "system.restore-point",
-    "setup.background-apps-off",
-    "setup.store-optimize",
-    "setup.default-browser",
-    "graphics.nvidia-settings",
-    "graphics.amd-settings",
-    "graphics.p0-state",
     "ui.theme-black",
-    "ui.lockscreen-black",
     "ui.account-pictures-black",
     "ui.taskbar",
     "ui.widgets-off",
@@ -27,10 +20,7 @@
     { "id": "sound.volume", "params": { "level": 15 } },
     "privacy.telemetry",
     "privacy.app-permissions",
-    "privacy.search-ads",
-    "power.plan",
-    "system.timer-resolution",
-    { "id": "setup.updates-staged", "params": { "pauseDays": 365 } }
+    "privacy.search-ads"
   ],
   "autoConfirm": [],
   "apps": [

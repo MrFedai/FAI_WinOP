@@ -37,19 +37,15 @@ Without `-Profile` an interactive menu opens.
 1. **Checks:** admin rights (UAC), session owner, safe data folder, log file.
 2. **First:** System Restore point.
 3. **Apps (12):** Claude, Telegram Desktop, WhatsApp, Discord, Steam, TradingView, Ollama, Visual Studio Code, Proton VPN, Google Chrome, Spotify, OBS Studio.
-4. **Tweaks (27):**
-   - **setup:** Turn off background apps · Microsoft Store: automatic updates, video and personalization off · Default browser · Windows Update: install pending first, then pause
-   - **graphics:** NVIDIA: tray icon and legacy sharpening off (HasNvidia) · AMD: simplified Adrenalin and low latency (HasAmdGpu) · NVIDIA: stay in the P0 power state (HasNvidia)
-   - **ui:** Black theme · Lock and sign-in screen black · Default account pictures black · Taskbar: buttons off, tray in overflow · Turn off Widgets · Turn off Copilot · Notepad settings · File Explorer layout · Reduce visual effects · Turn off notifications
+4. **Tweaks (17):**
+   - **ui:** Black theme · Default account pictures black · Taskbar: buttons off, tray in overflow · Turn off Widgets · Turn off Copilot · Notepad settings · File Explorer layout · Reduce visual effects · Turn off notifications
    - **bloat:** Remove unnecessary Store apps · Block suggested and sponsored app installs · Remove Microsoft Edge
    - **sound:** Turn off the startup sound · Set the volume level
    - **privacy:** Minimize telemetry · Turn off app permissions · Turn off search and Start ads
-   - **power:** Power plan: high performance on AC, balanced on battery
-   - **system:** Timer resolution 0.5 ms
 5. **Layout:** taskbar center, auto-hide, pins: Explorer + Google Chrome; desktop icons: recycleBin, thisPC; Start layout.
-6. **Finish:** shell refresh and a summary. No automatic restart; if Windows updates need one, the run resumes after it.
+6. **Finish:** shell refresh and a summary. No automatic restart.
 
-Every change is snapshotted first; `-Undo` reverts the last run, `-Undo -Only <id,...>` only those tweaks (in every open run). Not reverted: the restore point, installed Windows updates, the default browser (set by hand).
+Every change is snapshotted first; `-Undo` reverts the last run, `-Undo -Only <id,...>` only those tweaks (in every open run). Not reverted: the restore point.
 <!-- profile:fedai:end -->
 
 Details: [docs/TWEAKS.md](docs/TWEAKS.md) (every tweak) · [docs/APPS.md](docs/APPS.md) (app catalog).
