@@ -42,6 +42,58 @@ BeforeAll {
     }
 
     function Invoke-Quiet([scriptblock] $Body) { return (& $Body 6>$null) }
+
+    # Ekrana (Write-Host: bilgi akışı) giden satırlar; çıkış kodu atılır.
+    function Get-Screen([scriptblock] $Body) {
+        return @(& $Body 6>&1 | Where-Object { $_ -is [System.Management.Automation.InformationRecord] } | ForEach-Object { [string]$_ })
+    }
+}
+
+Describe 'Kısa ekran çıktısı' {
+    It 'ekranda INFO ve işlem ayrıntısı yok, dosyada var; sonda özet ve günlük yolu' {
+        $ctx = New-Env
+        $ctx.Logger.Path = Join-Path $TestDrive 'logs/kisa.log'
+        $ctx.Logger.Quiet = $false
+        $path = Write-Profile 'kisa' @('ui.alpha', 'ui.beta')
+        $lines = Get-Screen { Invoke-FaiCli -Bound @{ Profile = $path } -Context $ctx -Catalog (New-TestCatalog) }
+        $screen = $lines -join "`n"
+        $screen | Should -Not -Match '\[INFO\]'
+        $screen | Should -Not -Match 'ui\.alpha: applied'
+        $screen | Should -Not -Match '      · '
+        @($lines | Where-Object { $_ -match 'ui\.alpha' }).Count | Should -Be 1
+        $lines[-2] | Should -Be 'Summary: APPLIED: 2'
+        $lines[-1] | Should -Be ('Log: {0}' -f $ctx.Logger.Path)
+        $file = Get-Content -LiteralPath $ctx.Logger.Path -Raw -Encoding UTF8
+        $file | Should -Match '\[INFO\] ui\.alpha: applied'
+        $file | Should -Match '      · '
+    }
+
+    It "'zaten uygun'lar tek tek basılmaz, yalnız sayılır" {
+        $ctx = New-Env
+        $path = Write-Profile 'tekrar' @('ui.alpha', 'ui.beta')
+        $cat = New-TestCatalog
+        Invoke-Quiet { Invoke-FaiCli -Bound @{ Profile = $path } -Context $ctx -Catalog $cat } | Should -Be 0
+        $screen = (Get-Screen { Invoke-FaiCli -Bound @{ Profile = $path } -Context $ctx -Catalog $cat }) -join "`n"
+        $screen | Should -Not -Match 'ui\.alpha'
+        $screen | Should -Match 'Summary: ALREADY SET: 2'
+    }
+
+    It '-Verbose: INFO satırları ve işlem ayrıntısı ekranda' {
+        $ctx = New-Env
+        $ctx.Logger.Quiet = $false
+        $path = Write-Profile 'ayrinti' @('ui.alpha')
+        $screen = (Get-Screen { Invoke-FaiCli -Bound @{ Profile = $path; Verbose = $true } -Context $ctx -Catalog (New-TestCatalog) }) -join "`n"
+        $ctx.Logger.Verbose | Should -BeTrue
+        $screen | Should -Match '\[INFO\] ui\.alpha: applied'
+        $screen | Should -Match '      · '
+    }
+
+    It 'WARN / ERROR ve ilerleme ekranda, INFO değil' {
+        $l = [Logger]::new('', $false)
+        $lines = Get-Screen { $l.Info('bilgi'); $l.Warn('dikkat'); $l.Error('bozuk'); $l.Progress('winget: x') }
+        ($lines -join '|') | Should -Be 'WARNING: dikkat|ERROR: bozuk|... winget: x'
+        $l.Count('INFO') | Should -Be 2
+    }
 }
 
 Describe 'Gömülü veri (bundle)' {

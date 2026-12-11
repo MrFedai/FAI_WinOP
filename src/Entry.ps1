@@ -39,6 +39,9 @@
     Downloads this version (vX.Y.Z) from GitHub releases, verifies its SHA-256 and runs it.
 .PARAMETER List
     Lists tweaks, apps and embedded profiles.
+.PARAMETER Verbose
+    Shows every log line and per-action detail on screen. Without it: one line per tweak, warnings, errors, a
+    summary and the log file path (the log file always has the details).
 .PARAMETER AllowOtherUser
     If the elevating administrator account does not own the desktop session, the tool stops (HKCU, desktop and pins
     would go to the elevating account's profile). With this switch it applies to that account's profile on purpose.

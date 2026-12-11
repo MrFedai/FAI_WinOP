@@ -588,6 +588,17 @@ Describe 'Motor — diğer davranışlar' {
         $r.Summary() | Should -Be 'Summary: APPLIED: 1 · SKIPPED: 1'
     }
 
+    It 'ekran satırları: tweak başına tek satır, zaten uygun ve işlem ayrıntısı yok; ayrıntılı kipte hepsi var' {
+        $r = [Reporter]::new()
+        [void]$r.Add('a.b', 'action 2', 'Reverted', '', [string[]]@('x'))
+        [void]$r.Add('a.b', 'action 1', 'Reverted', '', [string[]]@('y'))
+        [void]$r.Add('c.d', 'C', 'UpToDate', '', [string[]]@())
+        [void]$r.Add('e.f', 'E', 'Failed', "ilk`r`nikinci", [string[]]@())
+        $short = @($r.ItemLines($false) | ForEach-Object { $_['Text'] })
+        $short | Should -Be @('  [REVERTED] a.b', '  [ERROR] e.f — E (ilk ikinci)')
+        @($r.ItemLines($true)).Count | Should -Be 6
+    }
+
     It 'günlükçü uygulama ve atlama kayıtlarını tutar' {
         $ctx = New-Env
         $a = New-Tweak -Id 'test.a' -Actions @((RegSet 'A' 1))

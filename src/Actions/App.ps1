@@ -266,6 +266,7 @@ class AppAction : ActionBase {
 
         $installedNow = $false
         if (-not $this.IsInstalled($Ctx)) {
+            $Ctx.Logger.Progress(('winget: installing {0}' -f $this.PackageId()))
             $Ctx.Packages.Install($this.PackageId(), $this.SourceName())
             $installedNow = $true
         }

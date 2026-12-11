@@ -59,18 +59,40 @@ class Reporter {
         return $label
     }
 
+    # Tam metin (günlük): başlık, her kayıt ve işlem satırları, özet.
     [string] Render() {
         $nl = [Environment]::NewLine
         $sb = New-Object System.Text.StringBuilder
         [void]$sb.Append($this.Heading + $nl)
-        foreach ($i in $this.Items) {
-            $line = '  [{0}] {1} — {2}' -f [Reporter]::StatusLabel($i.Status), $i.TweakId, $i.Title
-            if ($i.Reason) { $line += ' (' + $i.Reason + ')' }
-            [void]$sb.Append($line + $nl)
-            foreach ($l in $i.Lines) { [void]$sb.Append('      · ' + $l + $nl) }
-        }
+        foreach ($line in $this.ItemLines($true)) { [void]$sb.Append($line['Text'] + $nl) }
         [void]$sb.Append($this.Summary() + $nl)
         return $sb.ToString()
+    }
+
+    # Kayıt satırları: @{ Text; Status } (Status renk için; işlem ayrıntısında boş).
+    # Detailed (günlük, -Verbose): her kayıt ve işlem satırları. Değilse (ekran) tweak başına tek satır: 'zaten uygun'lar
+    # yalnız özetteki sayıda; bir tweak'in aynı durum ve nedenli kayıtları (-Undo: eylem başına kayıt) tek satır.
+    [object[]] ItemLines([bool] $Detailed) {
+        $out = New-Object 'System.Collections.Generic.List[object]'
+        $seen = New-Object 'System.Collections.Generic.HashSet[string]'
+        foreach ($i in $this.Items) {
+            $title = $i.Title
+            if (-not $Detailed) {
+                if ($i.Status -eq 'UpToDate') { continue }
+                if (-not $seen.Add(('{0}|{1}|{2}' -f $i.TweakId, $i.Status, $i.Reason))) { continue }
+                # -Undo kayıtlarının başlığı eylem sırasıdır; tek satırda anlamı yok.
+                if ($title -match '^action \d+') { $title = '' }
+            }
+            $line = '  [{0}] {1}' -f [Reporter]::StatusLabel($i.Status), $i.TweakId
+            if ($title) { $line += ' — ' + $title }
+            if ($i.Reason) { $line += ' (' + $i.Reason + ')' }
+            if (-not $Detailed) { $line = $line -replace '\s*[\r\n]+\s*', ' ' }
+            $out.Add(@{ Text = $line; Status = $i.Status })
+            if ($Detailed) {
+                foreach ($l in $i.Lines) { $out.Add(@{ Text = '      · ' + $l; Status = '' }) }
+            }
+        }
+        return $out.ToArray()
     }
 
     [string] Summary() {

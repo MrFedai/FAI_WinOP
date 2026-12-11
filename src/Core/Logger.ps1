@@ -1,7 +1,9 @@
-﻿# Günlükçü: bellekte tutar, isteğe bağlı dosyaya yazar, isteğe bağlı konsola basar.
+﻿# Günlükçü: her satırı bellekte tutar ve (Path varsa) zaman damgasıyla dosyaya yazar. Ekrana (Quiet kapalıysa)
+# yalnız WARN / ERROR ve ilerleme satırları gider; INFO / DEBUG yalnız Verbose (-Verbose) açıkken.
 class Logger {
     [string] $Path = ''
     [bool] $Quiet = $true
+    [bool] $Verbose = $false
     [System.Collections.ArrayList] $Entries = (New-Object System.Collections.ArrayList)
 
     Logger() { }
@@ -16,12 +18,17 @@ class Logger {
         $line = '{0} [{1}] {2}' -f $stamp, $Level, $Message
         [void]$this.Entries.Add([pscustomobject]@{ Time = $stamp; Level = $Level; Message = $Message })
         $this.AppendFile($line + [Environment]::NewLine)
-        if (-not $this.Quiet) {
-            $color = 'Gray'
-            if ($Level -eq 'WARN') { $color = 'Yellow' }
-            if ($Level -eq 'ERROR') { $color = 'Red' }
-            Write-Host $line -ForegroundColor $color
-        }
+        if ($this.Quiet) { return }
+        $short = $Message -replace '^WARNING: ', ''
+        if ($Level -eq 'WARN') { Write-Host ('WARNING: ' + $short) -ForegroundColor Yellow }
+        elseif ($Level -eq 'ERROR') { Write-Host ('ERROR: ' + $short) -ForegroundColor Red }
+        elseif ($this.Verbose) { Write-Host $line -ForegroundColor Gray }
+    }
+
+    # Uzun süren iş (winget, Windows Update) başlarken tek satır: ekranda damgasız, dosyada INFO.
+    [void] Progress([string] $Message) {
+        $this.Write('INFO', $Message)
+        if (-not $this.Quiet -and -not $this.Verbose) { Write-Host ('... ' + $Message) -ForegroundColor DarkGray }
     }
 
     # Çok satırlı blok (ör. rapor): zaman damgasız, yalnız dosyaya; bellekte ve konsolda yok.

@@ -31,6 +31,7 @@ class WindowsUpdateAction : ActionBase {
     }
 
     [void] Apply([ExecutionContext] $Ctx) {
+        $Ctx.Logger.Progress('Windows Update: searching and installing updates (this can take a long time)')
         $r = $Ctx.Updates.InstallPending()
         $Ctx.Logger.Info(('Windows Update: {0} installed, {1} failed' -f [int]$r['Installed'], [int]$r['Failed']))
         if ([bool]$r['RebootRequired'] -or $Ctx.Updates.IsRebootPending()) {

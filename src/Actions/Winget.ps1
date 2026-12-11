@@ -46,8 +46,15 @@ class WingetAction : ActionBase {
 
     [void] Apply([ExecutionContext] $Ctx) {
         $now = $Ctx.Packages.IsInstalled($this.PackageId(), $this.SourceName())
-        if ($this.WantInstalled() -and -not $now) { $Ctx.Packages.Install($this.PackageId(), $this.SourceName()) }
-        if (-not $this.WantInstalled() -and $now) { $Ctx.Packages.Uninstall($this.PackageId(), $this.SourceName()) }
+        if ($this.WantInstalled() -eq $now) { return }
+        if ($now) {
+            $Ctx.Logger.Progress(('winget: removing {0}' -f $this.PackageId()))
+            $Ctx.Packages.Uninstall($this.PackageId(), $this.SourceName())
+        }
+        else {
+            $Ctx.Logger.Progress(('winget: installing {0}' -f $this.PackageId()))
+            $Ctx.Packages.Install($this.PackageId(), $this.SourceName())
+        }
     }
 
     [void] Revert([ExecutionContext] $Ctx, [hashtable] $Snapshot) {

@@ -387,7 +387,11 @@ function Get-FaiStatusColor {
 }
 
 function Write-FaiReport {
-    <# .SYNOPSIS  Raporu durum renkleriyle basar (Reporter.Render ile aynı içerik); Logger verilirse günlüğe de yazar. #>
+    <#
+    .SYNOPSIS
+        Raporun kısa halini (Reporter.ItemLines) durum renkleriyle basar; Logger verilirse tam metni günlüğe yazar,
+        sonda günlük dosyasının yolunu gösterir. Logger.Verbose ise ekranda da işlem ayrıntısı.
+    #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)] [Reporter] $Report,
@@ -398,15 +402,14 @@ function Write-FaiReport {
 
     Write-Host ''
     Write-Host $Report.Heading -ForegroundColor White
-    foreach ($i in $Report.Items) {
-        $line = '  [{0}] {1} — {2}' -f [Reporter]::StatusLabel($i.Status), $i.TweakId, $i.Title
-        if ($i.Reason) { $line += ' (' + $i.Reason + ')' }
-        Write-Host $line -ForegroundColor (Get-FaiStatusColor $i.Status)
-        foreach ($l in $i.Lines) { Write-Host ('      · ' + $l) }
+    $detailed = ($null -ne $Logger) -and $Logger.Verbose
+    foreach ($line in $Report.ItemLines($detailed)) {
+        Write-Host $line['Text'] -ForegroundColor (Get-FaiStatusColor $line['Status'])
     }
     $color = 'Green'
     if ($Report.HasFailures()) { $color = 'Red' }
     Write-Host $Report.Summary() -ForegroundColor $color
+    if ($null -ne $Logger -and $Logger.Path) { Write-Host ('Log: {0}' -f $Logger.Path) -ForegroundColor DarkGray }
 }
 
 function Show-FaiList {
@@ -480,7 +483,6 @@ function Export-FaiProfile {
         if ($item.Status -eq 'Failed' -and ($item.TweakId -like 'app.*' -or $Catalog.ContainsKey($item.TweakId))) {
             $msg = '{0} could not be checked, not added to the profile: {1}' -f $item.TweakId, $item.Reason
             $Context.Logger.Warn($msg)
-            Write-Host ('WARNING: {0}' -f $msg) -ForegroundColor Yellow
             continue
         }
         if ($item.Status -ne 'UpToDate') { continue }
@@ -594,7 +596,7 @@ function Invoke-FaiCli {
         install.ps1 parametrelerini işler; çıkış kodu döndürür.
     .PARAMETER Bound
         Giriş betiğinin $PSBoundParameters'ı (Profile, DryRun, Unattended, Undo, Session, SkipFailed, Only, Skip, UpdatesOn,
-        UpdatesOff, ExportProfile, ExportLayout, Version, List, AllowOtherUser).
+        UpdatesOff, ExportProfile, ExportLayout, Version, List, AllowOtherUser, Verbose).
     .PARAMETER ScriptPath
         Betik dosyası (irm | iex ile çalıştıysa boş): yükseltme ve yeniden başlatma sonrası devam için.
     .PARAMETER Context
@@ -729,7 +731,6 @@ function Invoke-FaiCli {
             if (-not (Test-Path -LiteralPath $logDir)) { [void](New-Item -ItemType Directory -Path $logDir -Force) }
             $logPath = Join-Path $logDir ((Get-Date -Format 'yyyyMMdd-HHmmss') + '.log')
             $Context = New-FaiWindowsContext -LogPath $logPath -BackupRoot $storage['BackupRoot']
-            Write-Host ('Log: {0}' -f $logPath) -ForegroundColor DarkGray
             foreach ($dir in $storage['AclFixed']) {
                 Write-Host ('Data folder permissions fixed (SYSTEM + Administrators only): {0}' -f $dir) -ForegroundColor Yellow
                 $Context.Logger.Warn("data folder: permissions fixed: $dir")
@@ -739,9 +740,12 @@ function Invoke-FaiCli {
                 $Context.Logger.Warn("data folder: untrusted item moved aside: $q")
             }
         }
+        $Context.Logger.Verbose = (& $flag 'Verbose')
         $Context.DryRun = (& $flag 'DryRun')
         $Context.Unattended = (& $flag 'Unattended')
         if ($sessionWarning) { $Context.Logger.Warn('session: ' + $sessionWarning) }
+        # Buraya kadarki uyarılar Write-Host ile basıldı; bundan sonra WARN / ERROR ekrana Logger'dan gider.
+        if (-not $injected) { $Context.Logger.Quiet = $false }
 
         $exportName = & $text 'ExportProfile'
         if ($exportName) {
@@ -783,8 +787,7 @@ function Invoke-FaiCli {
                 try { $Context.ResumeCommand = Get-FaiResumeCommand -ScriptPath $ScriptPath -Bound $resume }
                 catch {
                     $Context.ResumeCommand = ''
-                    $Context.Logger.Warn(('Resume command could not be written: {0}' -f $_.Exception.Message))
-                    Write-Host 'WARNING: resume command could not be written: run it again manually after a restart' -ForegroundColor Yellow
+                    $Context.Logger.Warn(('Resume command could not be written, run it again manually after a restart: {0}' -f $_.Exception.Message))
                 }
             }
             $report = Invoke-FaiEngine -FaiProfile $fp -Session (& $text 'Session') -Context $Context -Catalog $Catalog -AppCatalog $AppCatalog -AllowTools:($only.Count -gt 0)
@@ -798,7 +801,12 @@ function Invoke-FaiCli {
         return 0
     }
     catch {
-        Write-Host ('ERROR: {0}' -f $_.Exception.Message) -ForegroundColor Red
+        $message = 'ERROR: {0}' -f $_.Exception.Message
+        Write-Host $message -ForegroundColor Red
+        if ($null -ne $Context -and $Context.Logger.Path) {
+            $Context.Logger.Block($message)
+            Write-Host ('Log: {0}' -f $Context.Logger.Path) -ForegroundColor DarkGray
+        }
         return 1
     }
 }

@@ -10,7 +10,7 @@ function New-FaiWindowsContext {
     .PARAMETER LogPath
         Günlük dosyası (boşsa yalnız bellekte).
     .PARAMETER ShowLog
-        Günlük satırlarını konsola da basar.
+        Bütün günlük satırlarını (INFO dahil) konsola da basar.
     #>
     [CmdletBinding()]
     param(
@@ -46,6 +46,7 @@ function New-FaiWindowsContext {
     $ctx.Backup = [BackupStore]::new($BackupRoot)
     $ctx.Backup.Security = [WindowsFileSecurityProvider]::new()
     $ctx.Logger = [Logger]::new($LogPath, (-not $ShowLog.IsPresent))
+    $ctx.Logger.Verbose = $ShowLog.IsPresent
     $ctx.DryRun = $DryRun.IsPresent
     $ctx.Unattended = $Unattended.IsPresent
     return $ctx
