@@ -129,11 +129,12 @@ class IUpdateProvider {
 
 # Kullanıcıya soru. Onaylar yalnız buradan gelir (Unattended modda motor bunu hiç çağırmaz).
 class IPromptProvider {
-    # E/H sorusu (Caution). Evet ise $true.
+    # E/H sorusu (geri almada hatalıları atlama, Ayarlar'daki elle adımı bekleme). Evet ise $true.
     [bool] Confirm([string] $Message) { throw [System.NotImplementedException]::new('IPromptProvider.Confirm') }
-    # Tam metin ister (Risk: 'EVET' yazılmalı). Yazılan Expected ile birebir eşitse $true.
+    # Tam metin ister. Yazılan Expected ile birebir eşitse $true.
     [bool] ConfirmExact([string] $Message, [string] $Expected) { throw [System.NotImplementedException]::new('IPromptProvider.ConfirmExact') }
-    # Serbest metin satırı (menü seçimi). Yanıt yoksa boş metin.
+    # Serbest metin satırı (menü seçimi; tweak onay soruları da bununla: RiskPolicy.Ask '<Title>: apply? [Y/n]').
+    # Yanıt yoksa boş metin.
     [string] ReadLine([string] $Message) { throw [System.NotImplementedException]::new('IPromptProvider.ReadLine') }
 
     # --- Tuşla gezinilen ekran (ListPicker). Girdi yönlendirilmişse (CI, RunOnce devamı, boru) etkileşimli değil;
