@@ -3,6 +3,7 @@
 #   @{ Type='Registry'; Path='HKCU:\Software\...'; Name='Ad'; Value=1; Kind='DWord' }
 #   @{ Type='Registry'; Path='HKCU:\Software\...'; Name='Ad'; Ensure='Absent' }          # değeri sil
 # Kind: String | ExpandString | Binary | DWord | MultiString | QWord. Value '{{parametre}}' olabilir (Tweak.Params).
+# ExpandValue=$true (yalnız Kind String): değerdeki %DEĞİŞKEN%'ler yazmadan önce açılır (değeri açmayan ilkeler için).
 # Undo, uygulamadan önce var olmayan değeri siler; değer için oluşturulan anahtarlar (Snapshot.MissingFrom: ilk eksik
 # üst anahtar) boş kaldıysa onları da aşağıdan yukarı siler. İçine başka değer yazılmış anahtara dokunulmaz.
 
@@ -14,7 +15,7 @@ class RegistryAction : ActionBase {
     # Şema hataları; her ileti '<alan>: <neden>' biçiminde (boşsa geçerli).
     static [string[]] Validate([object] $Def) {
         $e = New-Object 'System.Collections.Generic.List[string]'
-        $allowed = @('Type', 'Path', 'Name', 'Value', 'Kind', 'Ensure')
+        $allowed = @('Type', 'Path', 'Name', 'Value', 'Kind', 'Ensure', 'ExpandValue')
         foreach ($k in @($Def.Keys)) {
             if ($allowed -cnotcontains [string]$k) { $e.Add("${k}: unknown field (allowed: " + ($allowed -join ', ') + ')') }
         }
@@ -33,6 +34,7 @@ class RegistryAction : ActionBase {
         if ($ensure -eq 'Absent') {
             if ($Def.Contains('Value')) { $e.Add('Value: not allowed when Ensure=Absent') }
             if ($Def.Contains('Kind')) { $e.Add('Kind: not allowed when Ensure=Absent') }
+            if ($Def.Contains('ExpandValue')) { $e.Add('ExpandValue: not allowed when Ensure=Absent') }
             return $e.ToArray()
         }
 
@@ -42,6 +44,11 @@ class RegistryAction : ActionBase {
             $e.Add('Kind: must be one of ' + ([RegistryAction]::Kinds() -join ', '))
         }
         else { $kind = $Def['Kind'] }
+
+        if ($Def.Contains('ExpandValue')) {
+            if ($Def['ExpandValue'] -isnot [bool]) { $e.Add('ExpandValue: must be $true or $false') }
+            elseif ($null -ne $kind -and $kind -cne 'String') { $e.Add('ExpandValue: only allowed with Kind String') }
+        }
 
         if (-not $Def.Contains('Value')) { $e.Add('Value: required field missing') }
         elseif ($null -ne $kind -and @(Get-FaiPlaceholder -Value $Def['Value']).Count -eq 0) {
@@ -70,6 +77,12 @@ class RegistryAction : ActionBase {
 
     [string] Target() { return ('{0}\{1}' -f $this.Definition['Path'], $this.Definition['Name']) }
 
+    # Yazılacak değer (ExpandValue ise ortam değişkenleri açılmış).
+    [object] WantValue() {
+        if ($this.Definition['ExpandValue']) { return (Expand-FaiPath ([string]$this.Definition['Value'])) }
+        return $this.Definition['Value']
+    }
+
     [bool] Test([ExecutionContext] $Ctx) {
         $path = [string]$this.Definition['Path']
         $name = [string]$this.Definition['Name']
@@ -78,7 +91,7 @@ class RegistryAction : ActionBase {
         if (-not $exists) { return $false }
         $kind = [string]$this.Definition['Kind']
         if ($Ctx.Registry.GetValueKind($path, $name) -ne $kind) { return $false }
-        $want = ConvertTo-FaiRegistryValue -Value $this.Definition['Value'] -Kind $kind
+        $want = ConvertTo-FaiRegistryValue -Value $this.WantValue() -Kind $kind
         return (Test-FaiValueEqual -Left $Ctx.Registry.GetValue($path, $name) -Right $want)
     }
 
@@ -121,7 +134,7 @@ class RegistryAction : ActionBase {
             return
         }
         $kind = [string]$this.Definition['Kind']
-        $value = ConvertTo-FaiRegistryValue -Value $this.Definition['Value'] -Kind $kind
+        $value = ConvertTo-FaiRegistryValue -Value $this.WantValue() -Kind $kind
         $Ctx.Registry.SetValue($path, $name, $value, $kind)
     }
 
@@ -175,8 +188,8 @@ class RegistryAction : ActionBase {
 
     [string] Describe() {
         if ($this.IsAbsent()) { return ('Registry: {0} is deleted' -f $this.Target()) }
-        $v = $this.Definition['Value']
-        $shown = (@($v) | ForEach-Object { [string]$_ }) -join ','
+        $v = $this.WantValue()
+        $shown =(@($v) | ForEach-Object { [string]$_ }) -join ','
         return ('Registry: {0} = {1} ({2})' -f $this.Target(), $shown, $this.Definition['Kind'])
     }
 

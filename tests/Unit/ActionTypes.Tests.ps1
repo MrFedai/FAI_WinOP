@@ -62,6 +62,38 @@ Describe 'RegistryAction: geri almada oluşturulan anahtarlar' {
     }
 }
 
+Describe 'RegistryAction: ExpandValue' {
+    BeforeAll {
+        $env:FAI_TEST_DIR = 'C:\Veri'
+        $script:Def = @{ Type = 'Registry'; Path = 'HKLM:\SOFTWARE\Test'; Name = 'Img'; Value = '%FAI_TEST_DIR%\a.png'; Kind = 'String'; ExpandValue = $true }
+    }
+    AfterAll { Remove-Item Env:FAI_TEST_DIR -ErrorAction SilentlyContinue }
+
+    It 'şema: yalnız Kind String ve bool; Ensure=Absent ile verilmez' {
+        Errs $script:Def | Should -BeNullOrEmpty
+        (Errs @{ Type = 'Registry'; Path = 'HKCU:\Software\T'; Name = 'V'; Value = '%X%'; Kind = 'ExpandString'; ExpandValue = $true }) -join ' ' | Should -Match 'only allowed with Kind String'
+        (Errs @{ Type = 'Registry'; Path = 'HKCU:\Software\T'; Name = 'V'; Value = 'a'; Kind = 'String'; ExpandValue = 'evet' }) -join ' ' | Should -Match 'ExpandValue: must be'
+        (Errs @{ Type = 'Registry'; Path = 'HKCU:\Software\T'; Name = 'V'; Ensure = 'Absent'; ExpandValue = $true }) -join ' ' | Should -Match 'ExpandValue: not allowed'
+    }
+
+    It 'Apply açılmış değeri yazar, Test onu bekler, Describe gösterir; geri alma birebir' {
+        $ctx = New-Ctx
+        $ctx.Registry.Seed('HKLM:\SOFTWARE\Test', 'Img', '%FAI_TEST_DIR%\a.png', 'String')
+        $a = Act $script:Def
+        $a.Test($ctx) | Should -BeFalse -Because 'açılmamış değer hedef değil'
+        $after = Invoke-Cycle $ctx $a { $ctx.Registry.GetValue('HKLM:\SOFTWARE\Test', 'Img') }
+        $after | Should -BeExactly 'C:\Veri\a.png'
+        $a.Describe() | Should -Match ([regex]::Escape('= C:\Veri\a.png (String)'))
+    }
+
+    It 'ExpandValue yoksa değer olduğu gibi yazılır' {
+        $ctx = New-Ctx
+        $a = Act @{ Type = 'Registry'; Path = 'HKLM:\SOFTWARE\Test'; Name = 'Img'; Value = '%FAI_TEST_DIR%\a.png'; Kind = 'String' }
+        $a.Apply($ctx)
+        $ctx.Registry.GetValue('HKLM:\SOFTWARE\Test', 'Img') | Should -BeExactly '%FAI_TEST_DIR%\a.png'
+    }
+}
+
 Describe 'ScheduledTaskAction' {
     It 'şema: yol \ ile başlamalı, State Enabled / Disabled' {
         Errs @{ Type = 'ScheduledTask'; Path = '\A\B'; State = 'Disabled' } | Should -BeNullOrEmpty

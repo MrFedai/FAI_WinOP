@@ -528,15 +528,16 @@ Changes (6):
 
 **Lock and sign-in screen black** · Risk: Safe
 
-A plain black image (C:\\ProgramData\\FAI\_WinOP\\Black.png, 1920x1080) is generated and assigned by policy (PersonalizationCSP) as the lock screen image; Windows Spotlight and lock screen tips are disabled by this image, and the user cannot change it from Settings. The blurred (acrylic) background on the sign-in screen is turned off, so the sign-in screen also looks black. The path is written assuming the system drive is C: (the policy value does not expand environment variables). The effect shows at the next lock.
+A plain black image (%ProgramData%\\FAI\_WinOP\\shared\\Black.png, 1920x1080) is generated and assigned by policy (PersonalizationCSP) as the lock screen image; Windows Spotlight and lock screen tips are disabled by this image, and the user cannot change it from Settings. The blurred (acrylic) background on the sign-in screen is turned off, so the sign-in screen also looks black. The policy value does not expand environment variables, so the full path is written to it. An image left in the data folder root by an earlier version is deleted. The effect shows at the next lock.
 
-Changes (5):
+Changes (6):
 
-- `Image: C:\ProgramData\FAI_WinOP\Black.png solid color #000000 (1920x1080, existing size is kept)`
-- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\PersonalizationCSP\LockScreenImagePath = C:\ProgramData\FAI_WinOP\Black.png (String)`
-- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\PersonalizationCSP\LockScreenImageUrl = C:\ProgramData\FAI_WinOP\Black.png (String)`
+- `Image: %ProgramData%\FAI_WinOP\shared\Black.png solid color #000000 (1920x1080, existing size is kept)`
+- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\PersonalizationCSP\LockScreenImagePath = %ProgramData%\FAI_WinOP\shared\Black.png (String)`
+- `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\PersonalizationCSP\LockScreenImageUrl = %ProgramData%\FAI_WinOP\shared\Black.png (String)`
 - `Registry: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\PersonalizationCSP\LockScreenImageStatus = 1 (DWord)`
 - `Registry: HKLM:\SOFTWARE\Policies\Microsoft\Windows\System\DisableAcrylicBackgroundOnLogon = 1 (DWord)`
+- `File: %ProgramData%\FAI_WinOP\Black.png is deleted`
 
 ### ui.notepad-settings
 

@@ -152,13 +152,13 @@ Describe 'SolidImageAction' {
 
     It 'Path: dosya yoksa verilen boyutta oluşturulur; geri alma siler' {
         $ctx = New-Ctx
-        $a = Act @{ Type = 'SolidImage'; Path = 'C:\ProgramData\FAI_WinOP\Black.png'; Color = '000000'; Width = 1920; Height = 1080 }
+        $a = Act @{ Type = 'SolidImage'; Path = 'C:\ProgramData\FAI_WinOP\shared\Black.png'; Color = '000000'; Width = 1920; Height = 1080 }
         $snap = RoundTrip ($a.Snapshot($ctx))
         $a.Apply($ctx)
-        $ctx.Images.GetSize('C:\ProgramData\FAI_WinOP\Black.png') | Should -Be @(1920, 1080)
+        $ctx.Images.GetSize('C:\ProgramData\FAI_WinOP\shared\Black.png') | Should -Be @(1920, 1080)
         $a.Test($ctx) | Should -BeTrue
         $a.Revert($ctx, $snap)
-        $ctx.Files.FileExists('C:\ProgramData\FAI_WinOP\Black.png') | Should -BeFalse
+        $ctx.Files.FileExists('C:\ProgramData\FAI_WinOP\shared\Black.png') | Should -BeFalse
     }
 
     It 'Directory: var olan görüntüler boyutu korunarak boyanır, görüntü olmayan atlanır; geri alma birebir' {
