@@ -1,4 +1,4 @@
-﻿# AppxCleanupAction (bloat.persistence): kara listedeki paketlerin provisioned kopyalarını kaldırır (yeni kullanıcılara
+﻿# AppxCleanupAction (bloat.provisioned): kara listedeki paketlerin provisioned kopyalarını kaldırır (yeni kullanıcılara
 # kurulmasınlar) ve açılışta Windows yapısı değiştiyse temizliği yineleyen bir zamanlanmış görev kurar (büyük güncelleme
 # kaldırılan uygulamaları geri getirir). Yalnız $Ctx.Appx, $Ctx.Files ve $Ctx.Tasks üzerinden.
 #
@@ -102,7 +102,7 @@ class AppxCleanupAction : ActionBase {
         if (-not $this.ScriptMatches($Ctx)) { $Ctx.Files.WriteBytes($this.ScriptFullPath(), $this.WantScript($Ctx)) }
         if (-not $this.TaskMatches($Ctx)) {
             $Ctx.Tasks.RegisterStartupTask($this.TaskPath(), (Expand-FaiPath ([AppxCleanupAction]::PowerShellPath())), $this.WantArguments(),
-                'FAI_WinOP: removes bloatware packages again after a Windows update (bloat.persistence).')
+                'FAI_WinOP: removes bloatware packages again after a Windows update (bloat.provisioned).')
         }
     }
 

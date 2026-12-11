@@ -1,6 +1,6 @@
-﻿# Bloatware yardımcıları (Faz 5): asla kaldırılmayacak Appx paketleri ve bloat.persistence'ın açılış görevi betiği.
+﻿# Bloatware yardımcıları (Faz 5): asla kaldırılmayacak Appx paketleri ve bloat.provisioned'ın açılış görevi betiği.
 #
-# Kara liste veri: tweaks/bloat/remove.psd1 (Appx eylemleri, joker yok) ve tweaks/bloat/persistence.psd1 (aynı adlar).
+# Kara liste veri: tweaks/bloat/remove.psd1 (Appx eylemleri, joker yok) ve tweaks/bloat/provisioned.psd1 (aynı adlar).
 # Korunan liste burada, -like kalıplarıyla: korumada joker GÜVENLİ taraftadır (fazla korur, fazla silmez).
 # Motor her çalıştırmada ExecutionContext.ProtectedAppx'i bu liste + profildeki uygulamaların Appx adlarıyla doldurur;
 # Appx ve AppxCleanup eylemleri eşleşen pakete dokunmaz. Birim testi kara listenin bu listeyle kesişmediğini denetler.
@@ -111,7 +111,7 @@ function Test-FaiAppxProtected {
 function Get-FaiBloatCleanupScript {
     <#
     .SYNOPSIS
-        bloat.persistence görevinin betiği: Windows yapı numarası (CurrentBuild.UBR) değiştiyse listedeki paketleri bütün
+        bloat.provisioned görevinin betiği: Windows yapı numarası (CurrentBuild.UBR) değiştiyse listedeki paketleri bütün
         kullanıcılardan ve provisioned kopyadan yeniden kaldırır. Büyük güncelleme kaldırılan uygulamaları geri getirir.
     .PARAMETER Names
         Kaldırılacak paket adları (korunanlar önceden süzülmüş, birebir ad).
@@ -128,7 +128,7 @@ function Get-FaiBloatCleanupScript {
     }
     $quoted = (@($Names | ForEach-Object { "'" + $_ + "'" }) -join ",`r`n    ")
     $lines = @(
-        '# FAI_WinOP bloat.persistence: at startup, removes the listed packages again if the Windows build changed.'
+        '# FAI_WinOP bloat.provisioned: at startup, removes the listed packages again if the Windows build changed.'
         '# Generated automatically; do not edit. To remove, run FAI_WinOP -Undo (the task and script go together).'
         '$ErrorActionPreference = ''Continue'''
         '$names = @('

@@ -280,12 +280,13 @@ Describe 'EdgeRemoveAction ve bloat.edge-remove' {
         $report.HasFailures() | Should -BeFalse
         $ctx.Prompt.Asked[0]['Message'] | Should -Match 'To do \(8\)'
         $ctx.Registry.GetValue('HKLM:\SOFTWARE\Classes\microsoft-edge\shell\open\command', '') | Should -Match 'FAI_WinOP\\shared\\EdgeRedirect\.ps1" "%1"$'
-        $ctx.Files.FileExists('C:\ProgramData\FAI_WinOP\shared\EdgeRedirect.ps1') | Should -BeTrue
+        $redirect = Expand-FaiPath '%ProgramData%\FAI_WinOP\shared\EdgeRedirect.ps1'
+        $ctx.Files.FileExists($redirect) | Should -BeTrue
         $undo = Invoke-FaiEngine -Undo -Context $ctx -Catalog $script:Catalog
         $undo.HasFailures() | Should -BeFalse
         $ctx.Edge.GetEdgeVersion() | Should -Be '999.0.0.0'
         $ctx.Registry.KeyExists('HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate') | Should -BeFalse
-        $ctx.Files.FileExists('C:\ProgramData\FAI_WinOP\shared\EdgeRedirect.ps1') | Should -BeFalse
+        $ctx.Files.FileExists($redirect) | Should -BeFalse
     }
 
     It 'eski kök konumundaki yönlendirme betiği silinir, geri alma getirir' {
