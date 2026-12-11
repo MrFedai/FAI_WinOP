@@ -121,11 +121,13 @@ Describe 'Motor: bloat.remove' {
         Get-FakeWriteCount $ctx | Should -Be 0
     }
 
-    It 'onay sorusunda kaldırılacaklar numaralı tablo olarak gösterilir; ret hiçbir şey silmez' {
-        $ctx = New-BloatContext -Answers @('H')
+    It 'onay sorusunda l kaldırılacakları numaralı tablo olarak gösterir; ret hiçbir şey silmez' {
+        $ctx = New-BloatContext -Answers @('l', 'H')
         $ctx.Appx.Seed([string[]]@('Microsoft.BingNews', 'Microsoft.Todos', 'Microsoft.WindowsStore'), [string[]]@())
         $report = Invoke-FaiEngine (New-BloatProfile -Tweaks @('bloat.remove')) -Context $ctx -Catalog $script:Catalog
-        $msg = [string]$ctx.Prompt.Asked[0]['Message']
+        $ctx.Prompt.Asked.Count | Should -Be 2 -Because 'l sonrası aynı soru yeniden sorulur'
+        $ctx.Prompt.Asked[1]['Message'] | Should -Be ([string]$ctx.Prompt.Asked[0]['Message'])
+        $msg = (@($ctx.Prompt.Screen | ForEach-Object { [string]$_['Text'] }) -join "`n")
         $msg | Should -Match 'To do \(2\)'
         $msg | Should -Match '1\. Appx: Microsoft.BingNews'
         $msg | Should -Match '2\. Appx: Microsoft.Todos'
@@ -273,12 +275,12 @@ Describe 'EdgeRemoveAction ve bloat.edge-remove' {
     }
 
     It 'motorla uygula + geri al: Edge geri kurulur, ilke ve yönlendirme kalkar' {
-        $ctx = New-BloatContext -Answers @('Y')
+        $ctx = New-BloatContext -Answers @('l', 'Y')
         $ctx.Edge.EdgeVersion = '131.0'
         $ctx.Edge.WebView2Version = '131.0'
         $report = Invoke-FaiEngine (New-BloatProfile -Tweaks @('bloat.edge-remove')) -Context $ctx -Catalog $script:Catalog
         $report.HasFailures() | Should -BeFalse
-        $ctx.Prompt.Asked[0]['Message'] | Should -Match 'To do \(8\)'
+        (@($ctx.Prompt.Screen | ForEach-Object { [string]$_['Text'] }) -join "`n") | Should -Match 'To do \(8\)'
         $ctx.Registry.GetValue('HKLM:\SOFTWARE\Classes\microsoft-edge\shell\open\command', '') | Should -Match 'FAI_WinOP\\shared\\EdgeRedirect\.ps1" "%1"$'
         $redirect = Expand-FaiPath '%ProgramData%\FAI_WinOP\shared\EdgeRedirect.ps1'
         $ctx.Files.FileExists($redirect) | Should -BeTrue

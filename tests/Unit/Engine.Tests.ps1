@@ -133,16 +133,29 @@ Describe 'Caution onayı' {
 
         $r.Find('test.caut').Status | Should -Be 'Applied'
         $ctx.Prompt.Asked.Count | Should -Be 1
-        $ctx.Prompt.Asked[0]['Kind'] | Should -Be 'Confirm'
+        $ctx.Prompt.Asked[0]['Kind'] | Should -Be 'ReadLine'
         $ctx.Registry.GetValue($script:Key, 'C') | Should -Be 1
     }
 
-    It 'soru metni tweak başlığını ve Confirm uyarısını içerir' {
-        $ctx = New-Env -Answers 'H'
+    It 'soru tek satır "<Title>: apply? [Y/n]"; uyarı yalnız i ile gösterilir, sonra aynı soru yeniden sorulur' {
+        $ctx = New-Env -Answers 'i', 'H'
         $t = New-Tweak -Id 'test.caut' -Risk 'Caution' -Warning 'dizüstünde pil ve ısı artar' -Actions @(RegSet 'C' 1)
-        [void](Invoke-FaiEngine -Profile (New-Profile @('test.caut')) -Context $ctx -Catalog (New-Catalog $t))
-        $ctx.Prompt.Asked[0]['Message'] | Should -Match 'Tweak test\.caut'
-        $ctx.Prompt.Asked[0]['Message'] | Should -Match 'dizüstünde pil ve ısı artar'
+        $r = Invoke-FaiEngine -Profile (New-Profile @('test.caut')) -Context $ctx -Catalog (New-Catalog $t)
+        $ctx.Prompt.Asked.Count | Should -Be 2
+        $ctx.Prompt.Asked[0]['Message'] | Should -BeExactly 'Tweak test.caut: apply? [Y/n]'
+        $ctx.Prompt.Asked[1]['Message'] | Should -BeExactly 'Tweak test.caut: apply? [Y/n]'
+        $screen = @($ctx.Prompt.Screen | ForEach-Object { [string]$_['Text'] }) -join "`n"
+        $screen | Should -Match 'dizüstünde pil ve ısı artar'
+        $screen | Should -Match '(?m)^  test$' -Because 'i açıklamayı (Description) da gösterir'
+        $r.Find('test.caut').Status | Should -Be 'Skipped'
+    }
+
+    It 'Enter (boş yanıt) evet sayılır' {
+        $ctx = New-Env -Answers ''
+        $t = New-Tweak -Id 'test.caut' -Risk 'Caution' -Actions @(RegSet 'C' 1)
+        $r = Invoke-FaiEngine -Profile (New-Profile @('test.caut')) -Context $ctx -Catalog (New-Catalog $t)
+        $r.Find('test.caut').Status | Should -Be 'Applied'
+        $ctx.Prompt.Asked.Count | Should -Be 1
     }
 
     It 'her tweak için ayrı sorulur: biri reddedilir, öteki kabul edilir' {
@@ -152,6 +165,131 @@ Describe 'Caution onayı' {
         $r = Invoke-FaiEngine -Profile (New-Profile @('test.a', 'test.b')) -Context $ctx -Catalog (New-Catalog $a, $b)
         $r.Find('test.a').Status | Should -Be 'Skipped'
         $r.Find('test.b').Status | Should -Be 'Applied'
+    }
+}
+
+Describe 'Sorular başta (7.10)' {
+    BeforeAll {
+        function New-Custom([string] $Id, [hashtable] $Extra, [object[]] $Actions) {
+            $d = @{ Id = $Id; Title = "Tweak $Id"; Description = 'test'; Category = 'test'; Risk = 'Safe'; Actions = $Actions }
+            foreach ($k in $Extra.Keys) { $d[$k] = $Extra[$k] }
+            return [Tweak]::FromHashtable($d, 'test')
+        }
+        # Günlükte ilk eşleşen kaydın sırası (yoksa -1).
+        function Get-LogIndex([ExecutionContext] $Ctx, [string] $Pattern) {
+            for ($i = 0; $i -lt $Ctx.Logger.Entries.Count; $i++) { if ($Ctx.Logger.Entries[$i].Message -match $Pattern) { return $i } }
+            return -1
+        }
+    }
+
+    It 'bütün sorular hiçbir eylem uygulanmadan önce art arda sorulur, sonra uygulama kesintisiz' {
+        $ctx = New-Env -Answers 'Y', 'YES'
+        $a = New-Tweak -Id 'test.a' -Risk 'Caution' -Actions @(RegSet 'A' 1)
+        $s = New-Tweak -Id 'test.s' -Actions @(RegSet 'S' 1)
+        $b = New-Tweak -Id 'test.b' -Risk 'Risk' -Actions @(RegSet 'B' 1)
+        $r = Invoke-FaiEngine -Profile (New-Profile @('test.a', 'test.s', 'test.b')) -Context $ctx -Catalog (New-Catalog $a, $s, $b)
+
+        $ctx.Prompt.Asked.Count | Should -Be 2
+        $ctx.Prompt.Asked[0]['Message'] | Should -BeExactly 'Tweak test.a: apply? [Y/n]'
+        $ctx.Prompt.Asked[1]['Message'] | Should -BeLike '⛔ Tweak test.b:*YES*'
+        $lastQuestion = Get-LogIndex $ctx 'test\.b: Risk: "YES" typed'
+        $firstApply = Get-LogIndex $ctx ': applied \('
+        $lastQuestion | Should -BeGreaterThan -1
+        $firstApply | Should -BeGreaterThan $lastQuestion -Because 'ilk Apply son sorudan sonra'
+        @($r.Items | ForEach-Object { $_.TweakId }) | Should -Be @('test.a', 'test.s', 'test.b')
+        $r.Count('Applied') | Should -Be 3
+        @($ctx.Prompt.Screen | Where-Object { $_['Text'] -match 'Questions first' }).Count | Should -Be 1 -Because 'açıklama satırı bir kez'
+    }
+
+    It 'sorulmaz: Safe, zaten uygun, koşulu tutmayan, autoConfirm''li Caution, izinsiz araç' {
+        $ctx = New-Env
+        $ctx.Registry.Seed($script:Key, 'Same', 1, 'DWord')
+        $cat = New-Catalog @(
+            (New-Tweak -Id 'test.safe' -Actions @(RegSet 'S' 1))
+            (New-Tweak -Id 'test.same' -Risk 'Caution' -Actions @(RegSet 'Same' 1))
+            (New-Tweak -Id 'test.nv' -Risk 'Risk' -Conditions @('HasNvidia') -Actions @(RegSet 'Nv' 1))
+            (New-Tweak -Id 'test.auto' -Risk 'Caution' -Actions @(RegSet 'Auto' 1))
+            (New-Custom 'test.tool' @{ Risk = 'Caution'; Tool = $true } @(RegSet 'Tool' 1))
+        )
+        $r = Invoke-FaiEngine -Profile (New-Profile @('test.safe', 'test.same', 'test.nv', 'test.auto', 'test.tool') @('test.auto')) -Context $ctx -Catalog $cat
+        $ctx.Prompt.Asked.Count | Should -Be 0
+        @($ctx.Prompt.Screen).Count | Should -Be 0
+        $r.Find('test.safe').Status | Should -Be 'Applied'
+        $r.Find('test.same').Status | Should -Be 'UpToDate'
+        $r.Find('test.nv').Status | Should -Be 'Skipped'
+        $r.Find('test.auto').Status | Should -Be 'Applied'
+        $r.Find('test.tool').Status | Should -Be 'Skipped'
+    }
+
+    It 'bloat tweak''inde l bekleyen eylemlerin tablosunu gösterir, sonra aynı soru' {
+        $ctx = New-Env -Answers 'l', 'n'
+        $t = New-Custom 'test.bl' @{ Risk = 'Caution'; Category = 'bloat' } @((RegSet 'L1' 1), (RegSet 'L2' 2))
+        $r = Invoke-FaiEngine -Profile (New-Profile @('test.bl')) -Context $ctx -Catalog (New-Catalog $t)
+        $ctx.Prompt.Asked.Count | Should -Be 2
+        $screen = @($ctx.Prompt.Screen | ForEach-Object { [string]$_['Text'] }) -join "`n"
+        $screen | Should -Match 'To do \(2\)'
+        $screen | Should -Match '1\. .*L1'
+        $screen | Should -Match '2\. .*L2'
+        $r.Find('test.bl').Status | Should -Be 'Skipped'
+        Get-FakeWriteCount $ctx | Should -Be 0
+    }
+
+    It 'bilinmeyen yanıt hayır sayılır (yeniden sorulmaz)' {
+        $ctx = New-Env -Answers 'x', 'Y'
+        $t = New-Tweak -Id 'test.caut' -Risk 'Caution' -Actions @(RegSet 'C' 1)
+        $r = Invoke-FaiEngine -Profile (New-Profile @('test.caut')) -Context $ctx -Catalog (New-Catalog $t)
+        $r.Find('test.caut').Status | Should -Be 'Skipped'
+        $ctx.Prompt.Asked.Count | Should -Be 1
+    }
+
+    It 'elle adımı olan (DefaultBrowser) tweak en sona alınır; sorusu da sonda, Ayarlar onayı uygulamada' {
+        $ctx = New-Env -Answers 'Y', 'Y', 'Y'
+        $assoc = [DefaultBrowserAction]::AssocPath
+        $ctx.Registry.Seed("$assoc\UserChoiceLatest\ProgId", 'ProgId', 'MSEdgeHTM', 'String')
+        $reg = $ctx.Registry
+        $ctx.Shell.OnOpen = { $reg.Seed("$assoc\UserChoiceLatest\ProgId", 'ProgId', 'ChromeHTML', 'String') }.GetNewClosure()
+        $browser = New-Custom 'test.browser' @{ Risk = 'Caution' } @(@{ Type = 'DefaultBrowser'; ProgId = 'ChromeHTML'; AppName = 'Google Chrome' })
+        $a = New-Tweak -Id 'test.a' -Risk 'Caution' -Actions @(RegSet 'A' 1)
+        $s = New-Tweak -Id 'test.s' -Actions @(RegSet 'S' 1)
+        $r = Invoke-FaiEngine -Profile (New-Profile @('test.browser', 'test.a', 'test.s')) -Context $ctx -Catalog (New-Catalog $browser, $a, $s)
+
+        @($r.Items | ForEach-Object { $_.TweakId }) | Should -Be @('test.a', 'test.s', 'test.browser')
+        $r.Count('Applied') | Should -Be 3
+        $ctx.Prompt.Asked[0]['Message'] | Should -BeExactly 'Tweak test.a: apply? [Y/n]'
+        $ctx.Prompt.Asked[1]['Message'] | Should -BeExactly 'Tweak test.browser: apply? [Y/n]'
+        $ctx.Prompt.Asked[2]['Kind'] | Should -Be 'Confirm' -Because 'Ayarlar sayfasındaki tıklama uygulama sırasında beklenir'
+    }
+
+    It 'soru sonrası tweak uygun hale gelirse sessizce UpToDate' {
+        $ctx = New-Env -Answers 'Y'
+        $s = New-Tweak -Id 'test.s' -Actions @(RegSet 'Shared' 1)
+        $c = New-Tweak -Id 'test.c' -Risk 'Caution' -Actions @(RegSet 'Shared' 1)
+        $r = Invoke-FaiEngine -Profile (New-Profile @('test.s', 'test.c')) -Context $ctx -Catalog (New-Catalog $s, $c)
+        $ctx.Prompt.Asked.Count | Should -Be 1 -Because 'planda test.c bekliyordu'
+        $r.Find('test.c').Status | Should -Be 'UpToDate'
+        $r.Find('test.c').Reason | Should -BeNullOrEmpty
+    }
+
+    It 'planda uygun olup çalıştırmada bekleyen hale gelen onaylı tweak ortada sorulmaz, atlanır' {
+        $ctx = New-Env
+        $ctx.Registry.Seed($script:Key, 'X', 1, 'DWord')
+        $s = New-Tweak -Id 'test.s' -Actions @(@{ Type = 'Registry'; Path = $script:Key; Name = 'X'; Ensure = 'Absent' })
+        $c = New-Tweak -Id 'test.c' -Risk 'Caution' -Actions @(RegSet 'X' 1)
+        $r = Invoke-FaiEngine -Profile (New-Profile @('test.s', 'test.c')) -Context $ctx -Catalog (New-Catalog $s, $c)
+        $ctx.Prompt.Asked.Count | Should -Be 0
+        $r.Find('test.c').Status | Should -Be 'Skipped'
+        $r.Find('test.c').Reason | Should -Match 'Not confirmed'
+    }
+
+    It 'RunTweaks (kod içi tweak''ler) da önce sorar, sonra uygular' {
+        $ctx = New-Env -Answers 'n', 'Y'
+        $a = New-Tweak -Id 'test.a' -Risk 'Caution' -Actions @(RegSet 'A' 1)
+        $b = New-Tweak -Id 'test.b' -Risk 'Caution' -Actions @(RegSet 'B' 1)
+        $r = ([Engine]::new($ctx, @{})).RunTweaks('unit', [Tweak[]]@($a, $b))
+        $ctx.Prompt.Asked.Count | Should -Be 2
+        $r.Find('test.a').Status | Should -Be 'Skipped'
+        $r.Find('test.b').Status | Should -Be 'Applied'
+        (Get-LogIndex $ctx ': applied \(') | Should -BeGreaterThan (Get-LogIndex $ctx 'test\.b: Caution: confirmed')
     }
 }
 
@@ -211,7 +349,17 @@ Describe 'Risk ve -Unattended' {
         $t = New-Tweak -Id 'test.risk' -Risk 'Risk' -Actions @(RegSet 'R' 1)
         $r = Invoke-FaiEngine -Profile (New-Profile @('test.risk')) -Context $ctx -Catalog (New-Catalog $t)
         $r.Find('test.risk').Status | Should -Be 'Applied'
-        $ctx.Prompt.Asked[0]['Kind'] | Should -Be 'ConfirmExact'
+        $ctx.Prompt.Asked[0]['Kind'] | Should -Be 'ReadLine'
+        $ctx.Prompt.Asked[0]['Message'] | Should -BeLike '⛔ Tweak test.risk: apply?*YES*'
+    }
+
+    It 'Risk: i uyarıyı gösterir, sonra YES yine istenir' {
+        $ctx = New-Env -Answers 'i', 'YES'
+        $t = New-Tweak -Id 'test.risk' -Risk 'Risk' -Warning 'sistem açılmayabilir' -Actions @(RegSet 'R' 1)
+        $r = Invoke-FaiEngine -Profile (New-Profile @('test.risk')) -Context $ctx -Catalog (New-Catalog $t)
+        $r.Find('test.risk').Status | Should -Be 'Applied'
+        $ctx.Prompt.Asked.Count | Should -Be 2
+        @($ctx.Prompt.Screen | Where-Object { $_['Text'] -match 'sistem açılmayabilir' })[0]['Color'] | Should -Be 'Red'
     }
 
     It 'Risk: "Y", "yes" ya da boş yanıt yetmez' {
@@ -653,7 +801,7 @@ Describe 'Faz 7 tweak alanları: First, AlwaysConfirm, Tool ve eylem koşulu Whe
         $r = Invoke-FaiEngine -Profile $p -Context $ctx -Catalog $cat
         $r.Find('test.p0').Status | Should -Be 'Skipped'
         $ctx.Prompt.Asked.Count | Should -Be 1
-        $ctx.Prompt.Asked[0]['Message'] | Should -Match 'pil ve ısı'
+        $ctx.Prompt.Asked[0]['Message'] | Should -BeExactly 'Tweak test.p0: apply? [Y/n]'
 
         $ctx2 = Copy-Env $ctx -Answers @('Y')
         (Invoke-FaiEngine -Profile $p -Context $ctx2 -Catalog $cat).Find('test.p0').Status | Should -Be 'Applied'
