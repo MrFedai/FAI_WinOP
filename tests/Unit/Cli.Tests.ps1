@@ -165,6 +165,9 @@ Describe 'Invoke-FaiCli' {
         @{ B = @{ SkipFailed = $true } }
         @{ B = @{ SkipFailed = $true; Profile = 'x' } }
         @{ B = @{ Skip = @('ui.alpha') } }
+        @{ B = @{ Undo = $true; Skip = @('ui.alpha') } }
+        @{ B = @{ Undo = $true; Only = @('ui.alpha'); Skip = @('ui.beta') } }
+        @{ B = @{ Undo = $true; Only = @('ui.alpha'); Profile = 'x' } }
     ) {
         $code = Invoke-Quiet { Invoke-FaiCli -Bound $B -Context (New-Env) -Catalog (New-TestCatalog) }
         $code | Should -Be 2
@@ -198,6 +201,24 @@ Describe 'Invoke-FaiCli' {
         $ctx.Registry.ValueExists($script:Key, 'Beta') | Should -BeFalse
         Invoke-Quiet { Invoke-FaiCli -Bound @{ Undo = $true } -Context $ctx -Catalog $cat } | Should -Be 0
         $ctx.Registry.ValueExists($script:Key, 'Alpha') | Should -BeFalse
+    }
+
+    It '-Undo -Only yalnız seçili tweak''i geri alır (virgüllü liste), oturum açık; ardından -Undo kalanı alır' {
+        $ctx = New-Env
+        $cat = New-TestCatalog
+        $path = Write-Profile 'secili' @('ui.alpha', 'ui.beta')
+        Invoke-Quiet { Invoke-FaiCli -Bound @{ Profile = $path } -Context $ctx -Catalog $cat } | Should -Be 0
+        Invoke-Quiet { Invoke-FaiCli -Bound @{ Undo = $true; Only = 'ui.beta'; DryRun = $true } -Context $ctx -Catalog $cat } | Should -Be 0
+        $ctx.Registry.ValueExists($script:Key, 'Beta') | Should -BeTrue
+        Invoke-Quiet { Invoke-FaiCli -Bound @{ Undo = $true; Only = 'ui.beta' } -Context $ctx -Catalog $cat } | Should -Be 0
+        $ctx.Registry.ValueExists($script:Key, 'Beta') | Should -BeFalse
+        $ctx.Registry.GetValue($script:Key, 'Alpha') | Should -Be 1
+        $ctx.Backup.GetLatest() | Should -Not -BeNullOrEmpty
+        # Bilinmeyen kimlik: 1 (yazım hatası sessizce geçmez).
+        Invoke-Quiet { Invoke-FaiCli -Bound @{ Undo = $true; Only = 'ui.yok' } -Context $ctx -Catalog $cat } | Should -Be 1
+        Invoke-Quiet { Invoke-FaiCli -Bound @{ Undo = $true } -Context $ctx -Catalog $cat } | Should -Be 0
+        $ctx.Registry.ValueExists($script:Key, 'Alpha') | Should -BeFalse
+        $ctx.Backup.GetLatest() | Should -BeNullOrEmpty
     }
 
     It '-Undo hatada oturumu açık bırakır (-Unattended soru sormaz); -Undo -SkipFailed kapatır' {

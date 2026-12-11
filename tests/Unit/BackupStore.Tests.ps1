@@ -155,12 +155,35 @@ Describe 'BackupStore: atomik kayıt ve kayıt başına geri alındı (v0.1.1)' 
         $back.IsEntryUndone(1) | Should -BeFalse
         $back.IsUndone() | Should -BeFalse
 
-        $back.CloseSkipping([int[]]@(1))
+        # Kayıt 0 bekliyor: atlama oturumu kapatmaz.
+        $back.SkipEntries([int[]]@(1)) | Should -BeFalse
         $again = ([BackupStore]::new($store.Root)).Load($s.Id)
-        $again.IsUndone() | Should -BeTrue
+        $again.IsUndone() | Should -BeFalse
         [string]$again.Entries[1]['UndoSkippedAt'] | Should -Not -BeNullOrEmpty
         [string]$again.Entries[0]['UndoSkippedAt'] | Should -BeNullOrEmpty
+        $again.IsEntryDone(1) | Should -BeTrue
+        $again.IsEntryUndone(1) | Should -BeFalse
+        $again.AllEntriesDone() | Should -BeFalse
+
+        # Son bekleyen kayıt da atlanınca oturum kapanır.
+        $again.SkipEntries([int[]]@(0)) | Should -BeTrue
+        $last = ([BackupStore]::new($store.Root)).Load($s.Id)
+        $last.IsUndone() | Should -BeTrue
+        $last.AllEntriesDone() | Should -BeTrue
         ([BackupStore]::new($store.Root)).GetLatest() | Should -BeNullOrEmpty
+    }
+
+    It 'GetOpen geri alınmamış oturumları yeniden eskiye döndürür; bozuğu uyarıyla atlar' {
+        $store = [BackupStore]::new((Join-Path $TestDrive 'open-list'))
+        $a = $store.BeginSession('a')
+        $b = $store.BeginSession('b')
+        $c = $store.BeginSession('c')
+        $b.MarkUndone()
+        Write-Raw (Join-Path $store.Root '20990101-000000-000-00.json') '{"Id": "bozuk'
+        $open = @($store.GetOpen())
+        ($open | ForEach-Object { $_.Id }) | Should -Be @($c.Id, $a.Id)
+        @($store.Warnings).Count | Should -Be 1
+        @(([BackupStore]::new((Join-Path $TestDrive 'open-none'))).GetOpen()).Count | Should -Be 0
     }
 }
 

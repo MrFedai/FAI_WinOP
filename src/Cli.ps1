@@ -647,7 +647,10 @@ function Invoke-FaiCli {
     elseif ((& $text 'Version') -and (& $text 'Version') -notmatch '^[vV]?\d+\.\d+\.\d+$') {
         $problem = "Invalid version: $(& $text 'Version') (vX.Y.Z)"
     }
-    elseif ($modes.Count -eq 1 -and $modes[0] -ne '-ExportLayout' -and ($profileSpec -or $only.Count -gt 0 -or $skip.Count -gt 0)) {
+    elseif ($modes.Count -eq 1 -and $modes[0] -eq '-Undo' -and ($profileSpec -or $skip.Count -gt 0)) {
+        $problem = '-Undo cannot be used with -Profile / -Skip (to undo only some tweaks: -Undo -Only <id,...>)'
+    }
+    elseif ($modes.Count -eq 1 -and $modes[0] -ne '-ExportLayout' -and $modes[0] -ne '-Undo' -and ($profileSpec -or $only.Count -gt 0 -or $skip.Count -gt 0)) {
         $problem = "$($modes[0]) cannot be used with -Profile / -Only / -Skip"
     }
     elseif ((& $text 'Session') -and -not (& $flag 'Undo') -and -not $profileSpec -and $only.Count -eq 0) {
@@ -761,7 +764,7 @@ function Invoke-FaiCli {
 
         $report = $null
         if (& $flag 'Undo') {
-            $report = Invoke-FaiEngine -Undo -Session (& $text 'Session') -SkipFailed:(& $flag 'SkipFailed') -Context $Context -Catalog $Catalog -AppCatalog $AppCatalog
+            $report = Invoke-FaiEngine -Undo -Session (& $text 'Session') -SkipFailed:(& $flag 'SkipFailed') -Only $only -Context $Context -Catalog $Catalog -AppCatalog $AppCatalog
         }
         elseif ((& $flag 'UpdatesOn') -or (& $flag 'UpdatesOff')) {
             if (& $flag 'UpdatesOn') { $report = Invoke-FaiUpdatesSwitch -Context $Context -On }

@@ -841,3 +841,187 @@ Describe 'v0.1.1 geri alma sağlamlığı: kayıt başına geri alındı, -SkipF
         $r.Find('test.r2').Status | Should -Be 'Applied'
     }
 }
+
+Describe '7.6 seçili geri alma (-Undo -Only)' {
+    BeforeAll {
+        # A, B, C = 1. test.a: A=2; test.bc: B=2, C=2 (iki eylem).
+        function New-PairEnv {
+            $ctx = New-Env
+            foreach ($n in 'A', 'B', 'C') { $ctx.Registry.Seed($script:Key, $n, 1, 'DWord') }
+            $cat = New-Catalog @(
+                (New-Tweak -Id 'test.a' -Actions @((RegSet 'A' 2)))
+                (New-Tweak -Id 'test.bc' -Actions @((RegSet 'B' 2), (RegSet 'C' 2)))
+            )
+            return @{ Ctx = $ctx; Cat = $cat }
+        }
+        function Get-Val([ExecutionContext] $Ctx, [string] $Name) { return $Ctx.Registry.GetValue($script:Key, $Name) }
+    }
+
+    It 'tek oturum: yalnız seçili tweak ters sırada geri alınır, oturum açık kalır; tam -Undo kalanı alır ve kapatır' {
+        $g = New-PairEnv
+        [void](Invoke-FaiEngine -Profile (New-Profile @('test.a', 'test.bc')) -Context $g.Ctx -Catalog $g.Cat 6>$null)
+        $id = $g.Ctx.Backup.ListSessionIds()[0]
+
+        $r = Invoke-FaiEngine -Undo -Only @('test.bc') -Context (Copy-Env $g.Ctx) -Catalog $g.Cat 6>$null
+        $r.HasFailures() | Should -BeFalse
+        ($r.Items | ForEach-Object { '{0}#{1}#{2}' -f $_.TweakId, $_.Title, $_.Status }) -join ' | ' |
+            Should -Be 'test.bc#action 2#Reverted | test.bc#action 1#Reverted'
+        $r.Heading | Should -BeLike 'Selected tweaks (test.bc) — undo*'
+        Get-Val $g.Ctx 'B' | Should -Be 1
+        Get-Val $g.Ctx 'C' | Should -Be 1
+        Get-Val $g.Ctx 'A' | Should -Be 2
+        $s = ([BackupStore]::new($g.Ctx.Backup.Root)).Load($id)
+        $s.IsUndone() | Should -BeFalse
+        $s.IsEntryUndone(0) | Should -BeFalse
+        $s.IsEntryUndone(1) | Should -BeTrue
+        $s.IsEntryUndone(2) | Should -BeTrue
+
+        $u = Invoke-FaiEngine -Undo -Context (Copy-Env $g.Ctx) -Catalog $g.Cat 6>$null
+        @($u.Items | Where-Object { $_.Status -eq 'Reverted' } | ForEach-Object { $_.TweakId }) | Should -Be @('test.a')
+        $u.Find('(session)').Reason | Should -Be '2 entries'
+        Get-Val $g.Ctx 'A' | Should -Be 1
+        ([BackupStore]::new($g.Ctx.Backup.Root)).GetLatest() | Should -BeNullOrEmpty
+    }
+
+    It 'seçili tweak oturumun son bekleyen kaydıysa oturum kapanır' {
+        $g = New-PairEnv
+        [void](Invoke-FaiEngine -Profile (New-Profile @('test.a', 'test.bc')) -Context $g.Ctx -Catalog $g.Cat 6>$null)
+        [void](Invoke-FaiEngine -Undo -Only @('test.a') -Context (Copy-Env $g.Ctx) -Catalog $g.Cat 6>$null)
+        [void](Invoke-FaiEngine -Undo -Only @('test.bc') -Context (Copy-Env $g.Ctx) -Catalog $g.Cat 6>$null)
+        ([BackupStore]::new($g.Ctx.Backup.Root)).GetLatest() | Should -BeNullOrEmpty
+        Get-Val $g.Ctx 'A' | Should -Be 1
+        Get-Val $g.Ctx 'B' | Should -Be 1
+    }
+
+    It 'iki oturumda aynı kimlik: hepsi yeniden eskiye geri alınır (ilk duruma döner); -Session yalnız o oturum' {
+        $g = New-PairEnv
+        [void](Invoke-FaiEngine -Profile (New-Profile @('test.a')) -Context $g.Ctx -Catalog $g.Cat 6>$null)
+        # Kullanıcı arada değeri değiştirdi; profil (test.bc ile) yeniden uygulandı.
+        $g.Ctx.Registry.Seed($script:Key, 'A', 5, 'DWord')
+        [void](Invoke-FaiEngine -Profile (New-Profile @('test.a', 'test.bc')) -Context $g.Ctx -Catalog $g.Cat 6>$null)
+        $ids = $g.Ctx.Backup.ListSessionIds()
+        $ids.Count | Should -Be 2
+
+        # -Session: yalnız ikinci oturumun test.a kaydı (A=5'e döner); birinci oturum dokunulmadan kalır.
+        $dry = Copy-Env $g.Ctx -DryRun
+        $p = Invoke-FaiEngine -Undo -Only @('test.a') -Context $dry -Catalog $g.Cat 6>$null
+        @($p.Items | Where-Object { $_.Status -eq 'Planned' }).Count | Should -Be 2 -Because 'önizleme iki oturumu da gösterir'
+        @($p.Items | Where-Object { $_.Title -like 'action 1 (session *' }).Count | Should -Be 2
+        $g.Ctx.Registry.WriteLog.Clear()
+        $r1 = Invoke-FaiEngine -Undo -Only @('test.a') -Session $ids[1] -Context (Copy-Env $g.Ctx) -Catalog $g.Cat 6>$null
+        @($r1.Items | Where-Object { $_.Status -eq 'Reverted' }).Count | Should -Be 1
+        $r1.Heading | Should -BeLike ('Session {0}, selected tweaks (test.a)*' -f $ids[1])
+        Get-Val $g.Ctx 'A' | Should -Be 5
+        $store = [BackupStore]::new($g.Ctx.Backup.Root)
+        $store.Load($ids[0]).IsEntryUndone(0) | Should -BeFalse
+
+        # -Session'sız: kalan (birinci oturumdaki) kayıt da alınır; birinci oturum kapanır, ikinci (test.bc) açık.
+        $r2 = Invoke-FaiEngine -Undo -Only @('test.a') -Context (Copy-Env $g.Ctx) -Catalog $g.Cat 6>$null
+        @($r2.Items | Where-Object { $_.Status -eq 'Reverted' }).Count | Should -Be 1
+        Get-Val $g.Ctx 'A' | Should -Be 1
+        $store = [BackupStore]::new($g.Ctx.Backup.Root)
+        $store.Load($ids[0]).IsUndone() | Should -BeTrue
+        $store.Load($ids[1]).IsUndone() | Should -BeFalse
+        Get-Val $g.Ctx 'B' | Should -Be 2
+
+        # Tam -Undo kalanları (test.bc) alır.
+        [void](Invoke-FaiEngine -Undo -Context (Copy-Env $g.Ctx) -Catalog $g.Cat 6>$null)
+        Get-Val $g.Ctx 'B' | Should -Be 1
+        Get-Val $g.Ctx 'C' | Should -Be 1
+        ([BackupStore]::new($g.Ctx.Backup.Root)).GetLatest() | Should -BeNullOrEmpty
+    }
+
+    It 'iki oturumda geri alma sırası: yeniden eskiye (aynı değer ilk duruma döner)' {
+        $g = New-PairEnv
+        [void](Invoke-FaiEngine -Profile (New-Profile @('test.a')) -Context $g.Ctx -Catalog $g.Cat 6>$null)
+        $g.Ctx.Registry.Seed($script:Key, 'A', 5, 'DWord')
+        [void](Invoke-FaiEngine -Profile (New-Profile @('test.a')) -Context $g.Ctx -Catalog $g.Cat 6>$null)
+        $r = Invoke-FaiEngine -Undo -Only @('test.a') -Context (Copy-Env $g.Ctx) -Catalog $g.Cat 6>$null
+        $ids = $g.Ctx.Backup.ListSessionIds()
+        @($r.Items | Where-Object { $_.Status -eq 'Reverted' } | ForEach-Object { $_.Title }) |
+            Should -Be @(('action 1 (session {0})' -f $ids[1]), ('action 1 (session {0})' -f $ids[0]))
+        Get-Val $g.Ctx 'A' | Should -Be 1
+        ([BackupStore]::new($g.Ctx.Backup.Root)).GetLatest() | Should -BeNullOrEmpty
+    }
+
+    It 'kaydı olmayan kimlik: katalogdaysa atlandı, bilinmiyorsa hata; hiçbir yazma, oturum açık' {
+        $g = New-PairEnv
+        [void](Invoke-FaiEngine -Profile (New-Profile @('test.a')) -Context $g.Ctx -Catalog $g.Cat 6>$null)
+        $c = Copy-Env $g.Ctx
+        $writes = Get-FakeWriteCount $c
+        $r = Invoke-FaiEngine -Undo -Only @('test.bc', 'test.yok') -Context $c -Catalog $g.Cat 6>$null
+        Get-FakeWriteCount $c | Should -Be $writes
+        $r.Find('test.bc').Status | Should -Be 'Skipped'
+        $r.Find('test.bc').Reason | Should -BeLike 'No backup entry in an open session*'
+        $r.Find('test.yok').Status | Should -Be 'Failed'
+        $r.Find('test.yok').Reason | Should -BeLike 'Unknown ID*'
+        $r.HasFailures() | Should -BeTrue
+        ([BackupStore]::new($g.Ctx.Backup.Root)).GetLatest() | Should -Not -BeNullOrEmpty
+        Get-Val $g.Ctx 'A' | Should -Be 2
+
+        # Önceden geri alınmış kimlik ayrıca söylenir; açık oturum kalmasa da -Only 'oturum yok' demez, kimliği raporlar.
+        [void](Invoke-FaiEngine -Undo -Only @('test.a') -Context (Copy-Env $g.Ctx) -Catalog $g.Cat 6>$null)
+        $again = Invoke-FaiEngine -Undo -Only @('test.a') -Context (Copy-Env $g.Ctx) -Catalog $g.Cat 6>$null
+        $again.Find('test.a').Status | Should -Be 'Skipped'
+        $again.Find('test.a').Reason | Should -BeLike 'No backup entry*'
+    }
+
+    It 'oturum içinde önceden geri alınmış seçili kimlik: "already reverted"' {
+        $g = New-PairEnv
+        [void](Invoke-FaiEngine -Profile (New-Profile @('test.a', 'test.bc')) -Context $g.Ctx -Catalog $g.Cat 6>$null)
+        [void](Invoke-FaiEngine -Undo -Only @('test.a') -Context (Copy-Env $g.Ctx) -Catalog $g.Cat 6>$null)
+        $r = Invoke-FaiEngine -Undo -Only @('test.a') -Context (Copy-Env $g.Ctx) -Catalog $g.Cat 6>$null
+        $r.Find('test.a').Status | Should -Be 'Skipped'
+        $r.Find('test.a').Reason | Should -BeLike 'already reverted*'
+        $r.HasFailures() | Should -BeFalse
+    }
+
+    It '-DryRun: yalnız seçili kayıtlar önizlenir, sıfır yazma, hiçbir kayıt işaretlenmez' {
+        $g = New-PairEnv
+        [void](Invoke-FaiEngine -Profile (New-Profile @('test.a', 'test.bc')) -Context $g.Ctx -Catalog $g.Cat 6>$null)
+        $dry = Copy-Env $g.Ctx -DryRun
+        $writes = Get-FakeWriteCount $dry
+        $r = Invoke-FaiEngine -Undo -Only @('test.a') -Context $dry -Catalog $g.Cat 6>$null
+        Get-FakeWriteCount $dry | Should -Be $writes
+        @($r.Items | ForEach-Object { '{0}#{1}' -f $_.TweakId, $_.Status }) | Should -Be @('test.a#Planned')
+        $r.Heading | Should -BeLike '*PREVIEW*'
+        $s = ([BackupStore]::new($g.Ctx.Backup.Root)).GetLatest()
+        @(0..2 | Where-Object { $s.IsEntryDone($_) }).Count | Should -Be 0
+    }
+
+    It '-SkipFailed: seçili hatalı kayıt atlanır, diğer tweak oturumu açık tutar; tam -Undo kalanı alır' {
+        $g = New-PairEnv
+        [void](Invoke-FaiEngine -Profile (New-Profile @('test.a', 'test.bc')) -Context $g.Ctx -Catalog $g.Cat 6>$null)
+        $g.Ctx.Registry.FailOnName = 'B'
+        $c = Copy-Env $g.Ctx -Unattended
+        $r = Invoke-FaiEngine -Undo -Only @('test.bc') -SkipFailed -Context $c -Catalog $g.Cat 6>$null
+        $r.HasFailures() | Should -BeFalse
+        $c.Prompt.Asked.Count | Should -Be 0
+        $r.Find('(session)').Title | Should -Be 'Failed entries skipped, session left open for the other entries'
+        Get-Val $g.Ctx 'C' | Should -Be 1
+        $s = ([BackupStore]::new($g.Ctx.Backup.Root)).GetLatest()
+        $s | Should -Not -BeNullOrEmpty
+        [string]$s.Entries[1]['UndoSkippedAt'] | Should -Not -BeNullOrEmpty
+
+        $g.Ctx.Registry.FailOnName = ''
+        $u = Invoke-FaiEngine -Undo -Context (Copy-Env $g.Ctx) -Catalog $g.Cat 6>$null
+        @($u.Items | Where-Object { $_.Status -eq 'Reverted' } | ForEach-Object { $_.TweakId }) | Should -Be @('test.a')
+        Get-Val $g.Ctx 'B' | Should -Be 2 -Because 'atlanan kayıt sonraki -Undo''da yeniden denenmez'
+        ([BackupStore]::new($g.Ctx.Backup.Root)).GetLatest() | Should -BeNullOrEmpty
+    }
+
+    It 'seçili hata (soru: hayır) kaydı bekletir; yeniden -Undo -Only yalnız onu dener' {
+        $g = New-PairEnv
+        [void](Invoke-FaiEngine -Profile (New-Profile @('test.a', 'test.bc')) -Context $g.Ctx -Catalog $g.Cat 6>$null)
+        $g.Ctx.Registry.FailOnName = 'B'
+        $c = Copy-Env $g.Ctx -Answers @('n')
+        $r = Invoke-FaiEngine -Undo -Only @('test.bc') -Context $c -Catalog $g.Cat 6>$null
+        $r.HasFailures() | Should -BeTrue
+        $c.Prompt.Asked[0].Message | Should -BeLike '*Entries not reverted: 1 (test.bc)*a later -Undo will not retry*'
+        $g.Ctx.Registry.FailOnName = ''
+        $r2 = Invoke-FaiEngine -Undo -Only @('test.bc') -Context (Copy-Env $g.Ctx) -Catalog $g.Cat 6>$null
+        @($r2.Items | Where-Object { $_.Status -eq 'Reverted' }).Count | Should -Be 1
+        Get-Val $g.Ctx 'B' | Should -Be 1
+        Get-Val $g.Ctx 'A' | Should -Be 2
+    }
+}

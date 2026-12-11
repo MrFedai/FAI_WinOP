@@ -2,6 +2,7 @@
 #
 #   -DryRun  hiçbir sağlayıcı yazma modunda çağrılmaz, BackupStore oturumu açılmaz, soru sorulmaz; rapor "ÖNİZLEME" olur.
 #   -Undo    geri alınmamış son oturumun (ya da verilen oturumun) kayıtlarını TERS sırada Revert eder.
+#            -Only ile yalnız seçili tweak'lerin kayıtları (bütün açık oturumlarda); oturumun kalanı açık kalır.
 # Profilin 'apps' listesi tweak'lerden ÖNCE (bildirim istisnaları, görev çubuğu sabitlemesi kurulu uygulama ister),
 # uygulama kataloğundan (apps/catalog.json) üretilen 'app.<id>' tweak'leri
 # olarak aynı yoldan işlenir. Oturum dosyası eylem başına bir kez, snapshot ile uygulamadan ÖNCE yazılır; eylem Apply
@@ -290,88 +291,169 @@ class Engine {
     }
 
     # SessionId boşsa geri alınmamış son oturum.
-    [Reporter] Undo([string] $SessionId) { return $this.Undo($SessionId, $false) }
+    [Reporter] Undo([string] $SessionId) { return $this.Undo($SessionId, $false, [string[]]@()) }
+
+    [Reporter] Undo([string] $SessionId, [bool] $SkipFailed) { return $this.Undo($SessionId, $SkipFailed, [string[]]@()) }
 
     # SkipFailed: geri alınamayan kayıtlar atlanır, oturum kapanır. Verilmezse etkileşimli kipte sorulur;
     # -Unattended'da sorulmaz, oturum açık kalır (yeniden -Undo yalnız kalanları dener).
-    [Reporter] Undo([string] $SessionId, [bool] $SkipFailed) {
+    # Only (-Undo -Only): yalnız bu tweak kimliklerinin kayıtları ters sırada geri alınır, oturumun kalanı açık kalır.
+    # SessionId yoksa geri alınmamış BÜTÜN oturumlar yeniden eskiye taranır (profil birkaç kez uygulandıysa en eski
+    # snapshot'a kadar döner); SessionId verilirse yalnız o oturum. Oturum bütün kayıtları bitince kapanır.
+    [Reporter] Undo([string] $SessionId, [bool] $SkipFailed, [string[]] $Only) {
         $report = [Reporter]::new()
         $cx = $this.Ctx
         $this.PendingRefresh.Clear()
-        $sess = $null
-        if ($SessionId) { $sess = $cx.Backup.Load($SessionId) }
-        else { $sess = $cx.Backup.GetLatest() }
+        $selected = [string[]]@($Only | Where-Object { $_ } | Select-Object -Unique)
+        $selective = $selected.Count -gt 0
+        $sessions = New-Object System.Collections.ArrayList
+        if ($SessionId) { [void]$sessions.Add($cx.Backup.Load($SessionId)) }
+        elseif ($selective) { foreach ($s in $cx.Backup.GetOpen()) { [void]$sessions.Add($s) } }
+        else {
+            $latest = $cx.Backup.GetLatest()
+            if ($null -ne $latest) { [void]$sessions.Add($latest) }
+        }
         foreach ($w in $cx.Backup.Warnings) {
             $cx.Logger.Warn($w)
             [void]$report.Add('(backup)', 'Backup session not used (untrusted or corrupt)', 'Skipped', $w, [string[]]@())
         }
 
-        if ($null -eq $sess) {
+        if ($sessions.Count -eq 0 -and -not $selective) {
             $report.Heading = 'Undo'
             [void]$report.Add('(session)', 'No session to undo', 'Skipped', '', [string[]]@())
             return $report
         }
-        if ($cx.DryRun) { $report.Heading = "Session $($sess.Id) — undo PREVIEW (dry run, nothing changed)" }
-        else { $report.Heading = "Session $($sess.Id) — undo (in reverse order)" }
+        $what = ''
+        if ($selective) {
+            $what = 'Selected tweaks ({0})' -f ($selected -join ', ')
+            if ($SessionId) { $what = 'Session {0}, selected tweaks ({1})' -f $SessionId, ($selected -join ', ') }
+            elseif ($sessions.Count -ne 1) { $what += (', {0} open sessions' -f $sessions.Count) }
+        }
+        else { $what = 'Session {0}' -f $sessions[0].Id }
+        if ($cx.DryRun) { $report.Heading = "$what — undo PREVIEW (dry run, nothing changed)" }
+        else { $report.Heading = "$what — undo (in reverse order)" }
         $cx.Logger.Info($report.Heading)
 
         $doneBefore = 0
-        $failed = New-Object 'System.Collections.Generic.List[int]'
+        # Kimlik → 'pending' (geri alınacak kaydı vardı) / 'done' (yalnız önceden geri alınmış kaydı vardı).
+        $found = @{}
+        # Oturum başına başarısız kayıtlar: @{ Session; Indexes }.
+        $failures = New-Object System.Collections.ArrayList
         $failedRows = New-Object System.Collections.ArrayList
-        for ($i = $sess.Entries.Count - 1; $i -ge 0; $i--) {
-            $e = $sess.Entries[$i]
-            # Önceki denemede geri alınan kayıt yeniden denenmez.
-            if ($sess.IsEntryUndone($i)) { $doneBefore++; continue }
-            $id = [string]$e['TweakId']
-            $title = 'action {0}' -f ([int]$e['ActionIndex'] + 1)
-            try {
-                $action = New-FaiAction -Definition ([hashtable]$e['Action'])
-                if ($cx.DryRun) {
-                    [void]$report.Add($id, $title, 'Planned', 'will revert', [string[]]@($action.PreviewRevert($cx, [hashtable]$e['Snapshot'])))
+        $touched = New-Object System.Collections.ArrayList
+        foreach ($sess in $sessions) {
+            $failed = New-Object 'System.Collections.Generic.List[int]'
+            $hit = $false
+            for ($i = $sess.Entries.Count - 1; $i -ge 0; $i--) {
+                $e = $sess.Entries[$i]
+                $id = [string]$e['TweakId']
+                if ($selective -and $selected -notcontains $id) { continue }
+                # Önceki denemede geri alınan (ya da atlanan) kayıt yeniden denenmez.
+                if ($sess.IsEntryDone($i)) {
+                    $doneBefore++
+                    if (-not $found.ContainsKey($id)) { $found[$id] = 'done' }
+                    continue
+                }
+                $found[$id] = 'pending'
+                $hit = $true
+                $title = 'action {0}' -f ([int]$e['ActionIndex'] + 1)
+                if ($selective -and $sessions.Count -gt 1) { $title += (' (session {0})' -f $sess.Id) }
+                try {
+                    $action = New-FaiAction -Definition ([hashtable]$e['Action'])
+                    if ($cx.DryRun) {
+                        [void]$report.Add($id, $title, 'Planned', 'will revert', [string[]]@($action.PreviewRevert($cx, [hashtable]$e['Snapshot'])))
+                    }
+                    else {
+                        $this.AddRefresh([string[]]@($e['Refresh'] | Where-Object { $_ }))
+                        $action.Revert($cx, [hashtable]$e['Snapshot'])
+                        $sess.MarkEntryUndone($i)
+                        [void]$report.Add($id, $title, 'Reverted', '', [string[]]@('restored previous state: ' + $action.Describe()))
+                    }
+                }
+                catch {
+                    $failed.Add($i)
+                    [void]$failedRows.Add($report.Add($id, $title, 'Failed', $_.Exception.Message, [string[]]@()))
+                    $cx.Logger.Error("${id}: could not revert: $($_.Exception.Message)")
+                }
+            }
+            if ($hit -or -not $selective) { [void]$touched.Add($sess) }
+            if ($failed.Count -gt 0) { [void]$failures.Add(@{ Session = $sess; Indexes = $failed.ToArray() }) }
+        }
+        if ($selective) {
+            foreach ($id in $selected) {
+                if ($found[$id] -eq 'pending') { continue }
+                if ($found[$id] -eq 'done') {
+                    [void]$report.Add($id, $id, 'Skipped', 'already reverted (or skipped) by an earlier undo', [string[]]@())
+                }
+                elseif (-not $this.IsKnownId($id)) {
+                    [void]$report.Add($id, $id, 'Failed', 'Unknown ID (not in the catalog) and no backup entry to revert', [string[]]@())
+                    $cx.Logger.Error("${id}: unknown ID, nothing to revert")
                 }
                 else {
-                    $this.AddRefresh([string[]]@($e['Refresh'] | Where-Object { $_ }))
-                    $action.Revert($cx, [hashtable]$e['Snapshot'])
-                    $sess.MarkEntryUndone($i)
-                    [void]$report.Add($id, $title, 'Reverted', '', [string[]]@('restored previous state: ' + $action.Describe()))
+                    [void]$report.Add($id, $id, 'Skipped', 'No backup entry in an open session (not applied, already up to date, or already reverted)', [string[]]@())
                 }
             }
-            catch {
-                $failed.Add($i)
-                [void]$failedRows.Add($report.Add($id, $title, 'Failed', $_.Exception.Message, [string[]]@()))
-                $cx.Logger.Error("${id}: could not revert: $($_.Exception.Message)")
-            }
         }
-        if ($doneBefore -gt 0) {
+        elseif ($doneBefore -gt 0) {
             [void]$report.Add('(session)', 'Entries reverted in an earlier attempt were skipped', 'Skipped', ('{0} entries' -f $doneBefore), [string[]]@())
         }
 
         $this.RunRefresh($report)
         if (-not $cx.DryRun) {
-            # Kalan kayıt yoksa oturum kapanır; varsa açık kalır (yeniden -Undo yalnız kalanları dener).
-            if ($failed.Count -eq 0) { $sess.MarkUndone() }
-            else {
+            # Bekleyen kaydı kalmayan oturum kapanır; kalan (başarısız ya da seçilmemiş) varsa açık kalır.
+            foreach ($sess in $touched) {
+                $hasFailed = @($failures | Where-Object { $_.Session -eq $sess }).Count -gt 0
+                if (-not $hasFailed -and -not $sess.IsUndone() -and $sess.AllEntriesDone()) { $sess.MarkUndone() }
+            }
+            if ($failures.Count -gt 0) {
+                $total = 0
+                foreach ($f in $failures) { $total += @($f.Indexes).Count }
                 $skip = $SkipFailed
                 if (-not $skip -and -not $cx.Unattended) {
                     $names = @($failedRows | ForEach-Object { $_.TweakId } | Select-Object -Unique) -join ', '
-                    $skip = $cx.Prompt.Confirm(('Entries not reverted: {0} ({1}). Skip the failed ones and close the session? (No: the session stays open, running -Undo again retries only the rest)' -f $failed.Count, $names))
+                    if ($selective) {
+                        $question = 'Entries not reverted: {0} ({1}). Skip the failed ones (a later -Undo will not retry them)? (No: they stay pending, running -Undo again retries them)' -f $total, $names
+                    }
+                    else {
+                        $question = 'Entries not reverted: {0} ({1}). Skip the failed ones and close the session? (No: the session stays open, running -Undo again retries only the rest)' -f $total, $names
+                    }
+                    $skip = $cx.Prompt.Confirm($question)
                 }
                 if ($skip) {
-                    $sess.CloseSkipping($failed.ToArray())
+                    $allClosed = $true
+                    foreach ($f in $failures) {
+                        $closed = $f.Session.SkipEntries([int[]]$f.Indexes)
+                        if (-not $closed) { $allClosed = $false }
+                        if ($closed) { $cx.Logger.Warn(('session {0} closed: {1} entries skipped without reverting' -f $f.Session.Id, @($f.Indexes).Count)) }
+                        else { $cx.Logger.Warn(('session {0}: {1} entries skipped without reverting; other entries keep it open' -f $f.Session.Id, @($f.Indexes).Count)) }
+                    }
                     foreach ($row in $failedRows) {
                         $row.Status = 'Skipped'
                         $row.Reason = 'could not revert, skipped: ' + $row.Reason
                     }
-                    [void]$report.Add('(session)', 'Failed entries skipped, session closed', 'Skipped', ('{0} entries skipped without reverting' -f $failed.Count), [string[]]@())
-                    $cx.Logger.Warn(('session {0} closed: {1} entries skipped without reverting' -f $sess.Id, $failed.Count))
+                    if ($allClosed) {
+                        [void]$report.Add('(session)', 'Failed entries skipped, session closed', 'Skipped', ('{0} entries skipped without reverting' -f $total), [string[]]@())
+                    }
+                    else {
+                        [void]$report.Add('(session)', 'Failed entries skipped, session left open for the other entries', 'Skipped', ('{0} entries skipped without reverting' -f $total), [string[]]@())
+                    }
                 }
                 else {
-                    $cx.Logger.Warn(('session {0} left open: {1} entries could not be reverted; running -Undo again retries only those, to skip them use -Undo -SkipFailed' -f $sess.Id, $failed.Count))
+                    foreach ($f in $failures) {
+                        $cx.Logger.Warn(('session {0} left open: {1} entries could not be reverted; running -Undo again retries only those, to skip them use -Undo -SkipFailed' -f $f.Session.Id, @($f.Indexes).Count))
+                    }
                 }
             }
         }
         $cx.Logger.Info($report.Summary())
         return $report
+    }
+
+    # -Undo -Only: kimlik kataloğda (tweak, 'app.<id>') ya da kodda üretilen tweak'lerden biri mi (yazım hatası iletisi).
+    hidden [bool] IsKnownId([string] $Id) {
+        if ($this.Catalog.ContainsKey($Id)) { return $true }
+        if ($Id -like 'app.*' -and $null -ne $this.AppCatalog -and $this.AppCatalog.ContainsKey($Id.Substring(4))) { return $true }
+        return (@('gaming.per-game', 'layout.profile', 'updates.on', 'updates.off') -contains $Id)
     }
 }
 
@@ -394,6 +476,9 @@ function Invoke-FaiEngine {
         oturuma devam edilir (güvenilir ve geri alınmamışsa; değilse uyarıyla yeni oturum).
     .PARAMETER SkipFailed
         -Undo ile birlikte: geri alınamayan kayıtlar atlanır, oturum kapatılır (atlananlar raporda).
+    .PARAMETER Only
+        -Undo ile birlikte: yalnız bu tweak kimliklerinin kayıtları geri alınır (Session yoksa geri alınmamış bütün
+        oturumlarda, yeniden eskiye); oturumun kalanı açık kalır.
     #>
     [CmdletBinding()]
     param(
@@ -403,6 +488,7 @@ function Invoke-FaiEngine {
         [switch] $Undo,
         [string] $Session = '',
         [switch] $SkipFailed,
+        [string[]] $Only = @(),
         [hashtable] $AppCatalog = @{},
         [switch] $AllowTools
     )
@@ -410,7 +496,7 @@ function Invoke-FaiEngine {
     $engine = [Engine]::new($Context, $Catalog)
     $engine.AppCatalog = $AppCatalog
     $engine.AllowTools = $AllowTools.IsPresent
-    if ($Undo.IsPresent) { return $engine.Undo($Session, $SkipFailed.IsPresent) }
+    if ($Undo.IsPresent) { return $engine.Undo($Session, $SkipFailed.IsPresent, [string[]]@($Only)) }
     $engine.ResumeSessionId = $Session
     if ($null -eq $FaiProfile) { throw 'No profile given.' }
     return $engine.Run($FaiProfile)

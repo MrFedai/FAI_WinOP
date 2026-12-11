@@ -49,7 +49,7 @@ Without `-Profile` an interactive menu opens.
 5. **Layout:** taskbar center, auto-hide, pins: Explorer + Google Chrome; desktop icons: recycleBin, thisPC; Start layout.
 6. **Finish:** shell refresh and a summary. No automatic restart; if Windows updates need one, the run resumes after it.
 
-Every change is snapshotted first; `-Undo` reverts the last run. Not reverted: the restore point, installed Windows updates, the default browser (set by hand), keep removed apps from coming back.
+Every change is snapshotted first; `-Undo` reverts the last run, `-Undo -Only <id,...>` only those tweaks (in every open run). Not reverted: the restore point, installed Windows updates, the default browser (set by hand), keep removed apps from coming back.
 <!-- profile:fedai:end -->
 
 Details: [docs/TWEAKS.md](docs/TWEAKS.md) (every tweak) · [docs/APPS.md](docs/APPS.md) (app catalog).
@@ -63,7 +63,7 @@ Details: [docs/TWEAKS.md](docs/TWEAKS.md) (every tweak) · [docs/APPS.md](docs/A
 
 ## Options
 
-`-DryRun` · `-Undo [-Session <id>] [-SkipFailed]` · `-Unattended` · `-Only` / `-Skip` · `-UpdatesOn` / `-UpdatesOff` ·
+`-DryRun` · `-Undo [-Only <id,...>] [-Session <id>] [-SkipFailed]` · `-Unattended` · `-Only` / `-Skip` · `-UpdatesOn` / `-UpdatesOff` ·
 `-ExportProfile <name>` · `-ExportLayout` · `-Version vX.Y.Z` · `-List` · `-AllowOtherUser`.
 Profiles are plain JSON (`profiles/`), loaded from a path or URL, with no personal data.
 

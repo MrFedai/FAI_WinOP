@@ -121,12 +121,13 @@ Profile (JSON)  ──►  Engine  ──►  Tweak (psd1 veri)  ──►  Acti
 
 ### 2.4 CLI
 ```
-install.ps1 [-Profile <ad|yol|url>] [-DryRun] [-Unattended] [-Undo [-Session <oturum>] [-SkipFailed]]
+install.ps1 [-Profile <ad|yol|url>] [-DryRun] [-Unattended] [-Undo [-Only <id,...>] [-Session <oturum>] [-SkipFailed]]
             [-Only <id,...>] [-Skip <id,...>] [-UpdatesOn] [-UpdatesOff]
             [-ExportProfile <ad|yol>] [-ExportLayout] [-Version <vX.Y.Z>] [-List]
 ```
 - `-Undo [<oturum>]` PowerShell'de hem anahtar hem isteğe bağlı değer olamaz → `-Undo` + `-Session <oturum>` (Faz 8).
 - `-Undo -SkipFailed`: geri alınamayan kayıtlar atlanır, oturum kapanır (v0.1.1); verilmezse yeniden `-Undo` yalnız kalanları dener.
+- `-Undo -Only <id,...>` (7.6): yalnız o tweak'lerin kayıtları, geri alınmamış bütün oturumlarda yeniden eskiye (`-Session` ile yalnız o oturum); oturumun kalanı açık kalır, bütün kayıtlar bitince kapanır. Kaydı olmayan kimlik atlandı, katalogda olmayan hata; `-Skip` / `-Profile` ile reddedilir.
 - `-Profile` yoksa etkileşimli menü (kategori → onay kutulu liste, risk renkleriyle).
 - `-ExportLayout`: mevcut görev çubuğu sabitlemeleri + Başlat düzeni + masaüstü simgeleri profile yazılır.
 

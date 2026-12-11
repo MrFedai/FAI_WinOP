@@ -23,6 +23,7 @@
     Without it, the session stays open and running -Undo again retries only the rest.
 .PARAMETER Only
     Only these tweaks (comma-separated). Without a profile, only these run; allows tool tweaks (Tool).
+    With -Undo: reverts only these tweaks' entries (all open sessions, or the one given with -Session).
 .PARAMETER Skip
     Tweak / app IDs to leave out of the profile (app: app.<id>).
 .PARAMETER UpdatesOn

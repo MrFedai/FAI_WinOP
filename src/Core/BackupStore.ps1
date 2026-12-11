@@ -4,7 +4,8 @@
 # Yazım atomik: aynı klasörde <kimlik>.json.tmp yazılıp diske boşaltılır, sonra File.Replace / Move ile yer değiştirir
 # (yarım yazılmış oturum dosyası kalmaz; Replace hedefin izinlerini korur, yeni dosya klasörün iznini devralır).
 # Geri alma kayıt başına işaretlenir (kayıtta UndoneAt): başarısız kayıt oturumu kilitlemez, yeniden denemede yalnız
-# kalanlar denenir. Atlanan (-SkipFailed) kayıtta UndoSkippedAt; oturum UndoneAt ile kapanır.
+# kalanlar denenir. Atlanan (-SkipFailed) kayıtta UndoSkippedAt; oturum UndoneAt ile kapanır. Seçili geri alma
+# (-Undo -Only) yalnız o tweak'lerin kayıtlarını işaretler; oturum bütün kayıtlar geri alınınca / atlanınca kapanır.
 
 class BackupSession {
     [string] $Id
@@ -77,12 +78,27 @@ class BackupSession {
 
     [bool] IsEntryUndone([int] $Index) { return [bool]$this.Entries[$Index]['UndoneAt'] }
 
-    # Geri alınamayan kayıtlar atlanır ve oturum kapatılır (tek yazım).
-    [void] CloseSkipping([int[]] $Indexes) {
+    # Kayıt bitti: geri alındı ya da (-SkipFailed) bilerek atlandı; yeniden -Undo denemez.
+    [bool] IsEntryDone([int] $Index) {
+        $e = $this.Entries[$Index]
+        return ([bool]$e['UndoneAt'] -or [bool]$e['UndoSkippedAt'])
+    }
+
+    # Bütün kayıtlar bitti mi (kayıtsız oturum da bitmiş sayılır).
+    [bool] AllEntriesDone() {
+        for ($i = 0; $i -lt $this.Entries.Count; $i++) { if (-not $this.IsEntryDone($i)) { return $false } }
+        return $true
+    }
+
+    # Geri alınamayan kayıtlar atlanır; bekleyen kayıt kalmadıysa oturum da kapanır (tek yazım).
+    # Döndürür: oturum kapandı mı (seçili geri almada diğer tweak'lerin kayıtları oturumu açık tutar).
+    [bool] SkipEntries([int[]] $Indexes) {
         $now = (Get-Date).ToString('s')
         foreach ($i in $Indexes) { $this.Entries[$i]['UndoSkippedAt'] = $now }
-        $this.UndoneAt = $now
+        $closed = $this.AllEntriesDone()
+        if ($closed) { $this.UndoneAt = $now }
         $this.Save()
+        return $closed
     }
 
     [bool] IsUndone() { return [bool]$this.UndoneAt }
@@ -157,21 +173,35 @@ class BackupStore {
     [BackupSession] GetLatest() {
         $ids = $this.ListSessionIds()
         for ($i = $ids.Count - 1; $i -ge 0; $i--) {
-            if ($null -ne $this.Security) {
-                $path = Join-Path $this.Root ($ids[$i] + '.json')
-                if (-not $this.Security.IsTrusted($path)) {
-                    $this.Warnings.Add("untrusted backup session skipped (owner is not SYSTEM / Administrators, or it is a link): $path")
-                    continue
-                }
-            }
-            $s = $null
-            try { $s = $this.Load($ids[$i]) }
-            catch {
-                $this.Warnings.Add("corrupt backup session skipped: $($_.Exception.Message)")
-                continue
-            }
-            if (-not $s.IsUndone()) { return $s }
+            $s = $this.TryLoadListed($ids[$i])
+            if ($null -ne $s -and -not $s.IsUndone()) { return $s }
         }
         return $null
+    }
+
+    # Geri alınmamış bütün oturumlar, yeniden eskiye (-Undo -Only); atlananlar GetLatest gibi Warnings'e.
+    [BackupSession[]] GetOpen() {
+        $open = New-Object System.Collections.ArrayList
+        $ids = $this.ListSessionIds()
+        for ($i = $ids.Count - 1; $i -ge 0; $i--) {
+            $s = $this.TryLoadListed($ids[$i])
+            if ($null -ne $s -and -not $s.IsUndone()) { [void]$open.Add($s) }
+        }
+        return [BackupSession[]]$open.ToArray()
+    }
+
+    # Listelenen oturum: güvenilmeyen ya da bozuksa uyarı yazılır, $null.
+    hidden [BackupSession] TryLoadListed([string] $Id) {
+        if ($null -ne $this.Security) {
+            $path = Join-Path $this.Root ($Id + '.json')
+            if (-not $this.Security.IsTrusted($path)) {
+                $this.Warnings.Add("untrusted backup session skipped (owner is not SYSTEM / Administrators, or it is a link): $path")
+                return $null
+            }
+        }
+        $s = $null
+        try { $s = $this.Load($Id) }
+        catch { $this.Warnings.Add("corrupt backup session skipped: $($_.Exception.Message)") }
+        return $s
     }
 }
