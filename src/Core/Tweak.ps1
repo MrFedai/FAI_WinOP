@@ -93,7 +93,7 @@ class Tweak {
     # Profilde uygulamalardan (apps) ÖNCE işlenir (ör. system.restore-point: her çalıştırmada ilk adım).
     [bool] $First = $false
     # Caution / Risk sorusu her çalıştırmada (bekleyen eylem varsa) sorulur: profil autoConfirm'i işlemez,
-    # -Unattended'da atlanır (ör. graphics.p0-state).
+    # -Unattended'da atlanır (ör. setup.updates-staged).
     [bool] $AlwaysConfirm = $false
     # Araç: profille otomatik çalışmaz (motor atlar); yalnız menüden / -Only ile (Engine.AllowTools).
     [bool] $Tool = $false

@@ -419,7 +419,7 @@ try {
     Step 'Faz 7 dry-run: sistem / güç / grafik / setup + games (gerçek sağlayıcılar)' {
         $catalog = Import-FaiTweakCatalog -Path (Join-Path $repoRoot 'tweaks')
         $faz7 = @('system.restore-point', 'system.timer-resolution', 'power.plan', 'setup.mmagent-off', 'setup.background-apps-off',
-            'setup.store-optimize', 'setup.edition-pro', 'graphics.nvidia-settings', 'graphics.amd-settings', 'graphics.p0-state', 'refresh.reboot-to-bios')
+            'setup.store-optimize', 'setup.edition-pro', 'graphics.nvidia-settings', 'graphics.amd-settings', 'refresh.reboot-to-bios')
         if ($inCi) { $faz7 += 'setup.updates-staged' }
         $faiProfile = [Profile]::FromHashtable(@{ name = 'faz7-dry'; tweaks = $faz7; games = @(@{ exe = 'fai-test.exe'; priority = 'High'; smtOff = $true; excludeCore0 = $true }) }, 'test')
         $ctx.DryRun = $true

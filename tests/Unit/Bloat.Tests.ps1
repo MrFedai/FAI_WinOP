@@ -122,9 +122,15 @@ Describe 'Motor: bloat.remove' {
     }
 
     It 'onay sorusunda l kaldırılacakları numaralı tablo olarak gösterir; ret hiçbir şey silmez' {
+        # bloat.remove Safe (soru yok); tablo Caution bir bloat tweak'inde çıkar: aynı listenin Caution kopyası.
+        $caution = $script:Catalog['bloat.remove'].WithParams(@{})
+        $caution.Risk = 'Caution'
+        $catalog = @{}
+        foreach ($k in $script:Catalog.Keys) { $catalog[$k] = $script:Catalog[$k] }
+        $catalog['bloat.remove'] = $caution
         $ctx = New-BloatContext -Answers @('l', 'H')
         $ctx.Appx.Seed([string[]]@('Microsoft.BingNews', 'Microsoft.Todos', 'Microsoft.WindowsStore'), [string[]]@())
-        $report = Invoke-FaiEngine (New-BloatProfile -Tweaks @('bloat.remove')) -Context $ctx -Catalog $script:Catalog
+        $report = Invoke-FaiEngine (New-BloatProfile -Tweaks @('bloat.remove')) -Context $ctx -Catalog $catalog
         $ctx.Prompt.Asked.Count | Should -Be 2 -Because 'l sonrası aynı soru yeniden sorulur'
         $ctx.Prompt.Asked[1]['Message'] | Should -Be ([string]$ctx.Prompt.Asked[0]['Message'])
         $msg = (@($ctx.Prompt.Screen | ForEach-Object { [string]$_['Text'] }) -join "`n")
@@ -136,8 +142,8 @@ Describe 'Motor: bloat.remove' {
         $ctx.Appx.WriteCount | Should -Be 0
     }
 
-    It 'onaylanınca yalnız listedekiler kalkar; geri alma provisioned kopyadan kaydeder' {
-        $ctx = New-BloatContext -Answers @('Y')
+    It 'Safe: soru sormadan yalnız listedekiler kalkar; geri alma provisioned kopyadan kaydeder' {
+        $ctx = New-BloatContext
         $ctx.Appx.Seed([string[]]@('Microsoft.BingNews', 'Microsoft.WindowsStore'), [string[]]@('Microsoft.BingNews', 'Microsoft.WindowsStore'))
         $report = Invoke-FaiEngine (New-BloatProfile -Tweaks @('bloat.remove')) -Context $ctx -Catalog $script:Catalog
         $report.HasFailures() | Should -BeFalse

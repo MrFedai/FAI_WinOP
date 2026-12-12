@@ -58,7 +58,8 @@ BeforeAll {
         $ctx.Registry.Seed("$script:GpuClass\0001", 'ProviderName', 'Intel Corporation', 'String')
         $ctx.Registry.Seed("$script:GpuClass\Configuration", 'Reset', 0, 'DWord')
         Initialize-Faz7BState -Ctx $ctx
-        $ctx.Prompt.Enqueue([string[]]@('Y', 'Y', 'Y', 'Y', 'Y', 'Y', 'Y', 'Y', 'Y', 'Y', 'Y', 'Y'))
+        # 'YES': Caution'da evet, Risk'te (setup.edition-pro) tam yazılması gereken yanıt.
+        $ctx.Prompt.Enqueue([string[]]@('YES', 'YES', 'YES', 'YES', 'YES', 'YES', 'YES', 'YES', 'YES', 'YES', 'YES', 'YES'))
         return $ctx
     }
 
@@ -165,12 +166,6 @@ Describe 'Katalog dry-run raporu' {
         foreach ($id in $script:ToolIds) { $script:DryReport.Find($id).Status | Should -Be 'Skipped' -Because $id }
     }
 
-    It 'P0 tweak''i yalnız NVIDIA sınıf anahtarına yazar, onay her çalıştırmada' {
-        $line = @($script:DryReport.Find('graphics.p0-state').Lines)[0]
-        $line | Should -Match 'will change 1 subkeys: 0000\]'
-        $script:DryReport.Find('graphics.p0-state').Reason | Should -Match 'confirm'
-    }
-
     It 'her tweak ÖNİZLEME ve en az bir okunabilir değişiklik satırı' {
         foreach ($id in @($script:Ids | Where-Object { $script:ToolIds -notcontains $_ })) {
             $item = $script:DryReport.Find($id)
@@ -207,10 +202,6 @@ Describe 'Katalog: uygula → geri al' {
         $r = Invoke-FaiEngine -Profile $profileAll -Context $ctx -Catalog $script:Catalog
         $r.HasFailures() | Should -BeFalse -Because ($r.Render())
         $r.Count('Applied') | Should -Be $script:RepeatIds.Count
-        $ctx.Registry.GetValue("$script:GpuClass\0000", 'DisableDynamicPstate') | Should -Be 1
-        $ctx.Registry.ValueExists("$script:GpuClass\0001", 'DisableDynamicPstate') | Should -BeFalse
-        $ctx.Registry.ValueExists("$script:GpuClass\Configuration", 'DisableDynamicPstate') | Should -BeFalse
-
         $ctx.Registry.GetValue("$script:NotifRoot\Logi.GHUB.Systray", 'Enabled') | Should -Be 0
         $ctx.Registry.GetValue("$script:NotifRoot\Discord.Discord", 'Enabled') | Should -Be 0
         $ctx.Registry.ValueExists("$script:NotifRoot\5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App", 'Enabled') | Should -BeFalse
@@ -253,7 +244,7 @@ Describe 'Katalog: uygula → geri al' {
         $u.HasFailures() | Should -BeFalse -Because ($u.Render())
     }
 
-    It 'sürüm Pro ise edition-pro atlanır; etkileşimsiz kipte hata verir' {
+    It 'sürüm Pro ise edition-pro atlanır; Risk: etkileşimsiz kipte autoConfirm olsa da uygulanmaz' {
         $ctx = New-SeededContext
         $ctx.SystemInfo.Edition = 'Pro'
         $r = Invoke-FaiEngine -Profile (New-CatalogProfile @('setup.edition-pro')) -Context $ctx -Catalog $script:Catalog
@@ -262,8 +253,8 @@ Describe 'Katalog: uygula → geri al' {
         $ctx2.Unattended = $true
         $p = [Profile]::FromHashtable(@{ name = 'u'; tweaks = @('setup.edition-pro'); autoConfirm = @('setup.edition-pro') }, 'test')
         $r2 = Invoke-FaiEngine -Profile $p -Context $ctx2 -Catalog $script:Catalog
-        $r2.Find('setup.edition-pro').Status | Should -Be 'Failed'
-        $r2.Find('setup.edition-pro').Reason | Should -Match 'Needs interaction'
+        $r2.Find('setup.edition-pro').Status | Should -Be 'Skipped'
+        $r2.Find('setup.edition-pro').Reason | Should -Match 'Risk is never applied'
     }
 
     It 'profil parametreleri: ses seviyesi ve bildirim istisnaları geçersiz kılınır' {

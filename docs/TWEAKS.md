@@ -12,25 +12,24 @@ Tweaks generated from the profile are not files in the catalog: `app.<id>` (prof
 | [`bloat.edge-remove`](#bloatedge-remove) | Remove Microsoft Edge (WebView2 stays) | ⚠ Caution | — | — |
 | [`bloat.persistence`](#bloatpersistence) | Block suggested and sponsored app installs | Safe | — | — |
 | [`bloat.provisioned`](#bloatprovisioned) | Remove provisioned bloatware copies | ⚠ Caution | — | — |
-| [`bloat.remove`](#bloatremove) | Remove unnecessary Store apps | ⚠ Caution | — | — |
+| [`bloat.remove`](#bloatremove) | Remove unnecessary Store apps | Safe | — | — |
 | [`graphics.amd-settings`](#graphicsamd-settings) | AMD: simplified Adrenalin and low latency | Safe | HasAmdGpu | — |
 | [`graphics.nvidia-settings`](#graphicsnvidia-settings) | NVIDIA: tray icon and legacy sharpening off | Safe | HasNvidia | — |
-| [`graphics.p0-state`](#graphicsp0-state) | NVIDIA: stay in the P0 power state | ⚠ Caution | HasNvidia | — |
-| [`power.plan`](#powerplan) | Power plan: high performance on AC, balanced on battery | Safe | — | `hibernateOnBatterySec`, `sleepOnBatterySec` |
+| [`power.plan`](#powerplan) | Power plan: high performance on AC, balanced on battery | ⚠ Caution | — | `hibernateOnBatterySec`, `sleepOnBatterySec` |
 | [`privacy.app-permissions`](#privacyapp-permissions) | Turn off app permissions (camera and microphone stay on) | Safe | — | — |
 | [`privacy.search-ads`](#privacysearch-ads) | Turn off search and Start ads | Safe | — | — |
 | [`privacy.telemetry`](#privacytelemetry) | Minimize telemetry | Safe | — | — |
 | [`refresh.reboot-to-bios`](#refreshreboot-to-bios) | Restart to UEFI (BIOS) settings | ⚠ Caution | — | `delay` |
 | [`setup.background-apps-off`](#setupbackground-apps-off) | Turn off background apps (except an exception list) | Safe | — | `exceptions` |
-| [`setup.default-browser`](#setupdefault-browser) | Default browser (via Settings) | ⚠ Caution | — | `appName`, `progId`, `scope` |
-| [`setup.edition-pro`](#setupedition-pro) | Windows Home → Pro upgrade (via Settings) | ⚠ Caution | Edition Core | — |
-| [`setup.mmagent-off`](#setupmmagent-off) | Turn off memory compression and prefetching | Safe | MinRamGB 16 | — |
+| [`setup.default-browser`](#setupdefault-browser) | Default browser (via Settings) | Safe | — | `appName`, `progId`, `scope` |
+| [`setup.edition-pro`](#setupedition-pro) | Windows Home → Pro upgrade (via Settings) | ⛔ Risk | Edition Core | — |
+| [`setup.mmagent-off`](#setupmmagent-off) | Turn off memory compression and prefetching | ⚠ Caution | MinRamGB 16 | — |
 | [`setup.store-optimize`](#setupstore-optimize) | Microsoft Store: automatic updates, video and personalization off | ⚠ Caution | — | — |
 | [`setup.updates-staged`](#setupupdates-staged) | Windows Update: install pending first, then pause | ⚠ Caution | — | `pauseDays` |
 | [`sound.startup-sound-off`](#soundstartup-sound-off) | Turn off the startup sound | Safe | — | — |
 | [`sound.volume`](#soundvolume) | Set the volume level | Safe | — | `level` |
 | [`system.restore-point`](#systemrestore-point) | System Restore point | Safe | — | `description` |
-| [`system.timer-resolution`](#systemtimer-resolution) | Timer resolution 0.5 ms | Safe | — | `resolution` |
+| [`system.timer-resolution`](#systemtimer-resolution) | Timer resolution 0.5 ms | ⚠ Caution | — | `resolution` |
 | [`ui.account-pictures-black`](#uiaccount-pictures-black) | Default account pictures black | Safe | — | — |
 | [`ui.copilot-off`](#uicopilot-off) | Turn off Copilot | Safe | — | — |
 | [`ui.explorer`](#uiexplorer) | File Explorer layout | Safe | — | — |
@@ -96,7 +95,7 @@ Changes (1):
 
 ### bloat.remove
 
-**Remove unnecessary Store apps** · Risk: ⚠ Caution
+**Remove unnecessary Store apps** · Risk: Safe
 
 Removes preinstalled Store apps from an explicit blocklist (no wildcards, each by package name) for the signed-in user. Before running, the installed ones are shown as a table and confirmation is requested. The protected list (src/Core/Bloat.ps1, Get-FaiBloatProtected) and the Appx names of the profile's apps (apps/catalog.json appxNames) are never removed: Store, winget (App Installer), Snipping Tool, WhatsApp, Claude, shell / system components, codecs, Photos, Paint, Notepad, Terminal, Calculator, Media Player, driver control panels, Xbox identity. Revert: while the provisioned copy stays on the machine the package is registered again; if bloat.provisioned also removed the provisioned copy, revert warns and the app is reinstalled from the Store.
 
@@ -188,27 +187,11 @@ Changes (3):
 - `Registry: HKLM:\SYSTEM\CurrentControlSet\Services\nvlddmkm\*\EnableGR535 = 0 (DWord) — only: FTS`
 - `Registry: HKLM:\SYSTEM\CurrentControlSet\Services\nvlddmkm\*\FTS\EnableGR535 = 0 (DWord) — only: Parameters`
 
-### graphics.p0-state
-
-**NVIDIA: stay in the P0 power state** · Risk: ⚠ Caution
-
-Turns off dynamic P-state switching on the NVIDIA GPU (DisableDynamicPstate=1): the card stays in the highest power state (P0) even when idle, which reduces latency spikes from clock drops. The value is written only to the display adapter class keys (0000, 0001…) whose provider is NVIDIA; Intel / AMD keys are not touched. On a laptop, battery life gets shorter and heat rises; for this reason confirmation is requested on every run (the profile's autoConfirm does not apply, and it is not applied with -Unattended). Takes effect when the driver is reloaded or after a restart. Note: the effect has not been measured on real hardware (Phase 9).
-
-Confirmation warning: The GPU stays at full power even when idle: on a laptop, battery life gets shorter and heat rises.
-
-Run: confirmation is asked on every run (autoConfirm does not apply, not applied in `-Unattended` mode)
-
-Condition: HasNvidia
-
-Changes (1):
-
-- `Registry: HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*\DisableDynamicPstate = 1 (DWord) — only: [0-9][0-9][0-9][0-9] — ProviderName: NVIDIA*`
-
 ## power
 
 ### power.plan
 
-**Power plan: high performance on AC, balanced on battery** · Risk: Safe
+**Power plan: high performance on AC, balanced on battery** · Risk: ⚠ Caution
 
 Copies the tool's own power plan (FAI\_WinOP, fixed GUID) from Balanced and makes it active; the existence of any plan is not assumed (if Balanced was deleted, a copy of the active plan is used). On AC: processor minimum / maximum state 100%, core parking off (minimum cores 100%), cooling active, USB selective suspend and PCIe link state power management off, disk never turns off, wireless adapter at maximum performance, no sleep or hibernate. On battery (DC): Balanced defaults stay; sleep (sleepOnBatterySec, default 900 s) and hibernate (hibernateOnBatterySec, default 10800 s) are explicitly on. On a laptop, hibernate (powercfg /hibernate on) is also enabled. Display and brightness are not touched. Revert returns to the previous active plan and deletes the tool's plan.
 
@@ -360,7 +343,7 @@ Changes (2):
 
 ### setup.default-browser
 
-**Default browser (via Settings)** · Risk: ⚠ Caution
+**Default browser (via Settings)** · Risk: Safe
 
 If the default browser for https is not appName, opens Settings \> Default apps for that app; the user clicks the "Set default" button, then the result is checked. Because of the Windows 11 UserChoice hash protection and the UCPD driver, there is no reliable programmatic way (docs/APPS.md). Not applied in non-interactive mode; revert is also done manually from the Settings page.
 
@@ -374,7 +357,7 @@ Changes (1):
 
 ### setup.edition-pro
 
-**Windows Home → Pro upgrade (via Settings)** · Risk: ⚠ Caution
+**Windows Home → Pro upgrade (via Settings)** · Risk: ⛔ Risk
 
 Home (Core) edition only: opens the Settings \> Activation page; the upgrade to Pro is done with the user's own product key ("Change product key") or with an upgrade bought from the Microsoft Store. The tool contains no key, enters no generic / KMS key and performs no activation bypass (no pirated activation). Windows restarts at the end of the upgrade; once the edition is Pro, the tweak condition is not met and it is skipped. Not applied in non-interactive mode; there is no revert.
 
@@ -388,7 +371,7 @@ Changes (1):
 
 ### setup.mmagent-off
 
-**Turn off memory compression and prefetching** · Risk: Safe
+**Turn off memory compression and prefetching** · Risk: ⚠ Caution
 
 In the memory manager (MMAgent), memory compression, application launch prefetching (prefetch) and application preloading (PreLaunch) are turned off; also PrefetchParameters\\EnablePrefetcher=0. For machines with plenty of RAM (at least 16 GB): the CPU time spent on compression and background disk reads go away. Page combining and OperationAPI are not touched. Memory compression takes effect after a restart. Get-MMAgent needs the SysMain service to be running. Cost: EnablePrefetcher=0 also turns off boot prefetching, so boot and first app launches may take longer; on an NVMe SSD the gain is small. On a machine with Hyper-V enabled, Windows may reject the prefetch change ("The request is not supported"). Not in the fedai profile (Phase 9: it was observed to lengthen boot).
 
@@ -474,7 +457,7 @@ Changes (1):
 
 ### system.timer-resolution
 
-**Timer resolution 0.5 ms** · Risk: Safe
+**Timer resolution 0.5 ms** · Risk: ⚠ Caution
 
 Installs the FAI\_TimerResolution service (src/Native/TimerResolution.cs, starts automatically at boot) and sets the system timer to 0.5 ms (5000 × 100 ns). On Windows 11, a resolution requested by a process affects only that process; for a system-wide effect GlobalTimerResolutionRequests=1 is required (Session Manager\\kernel). May slightly increase power consumption on battery. -Undo removes the service and deletes the value.
 

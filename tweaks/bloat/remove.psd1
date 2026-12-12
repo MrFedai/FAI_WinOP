@@ -3,7 +3,7 @@
     Title       = 'Remove unnecessary Store apps'
     Description = 'Removes preinstalled Store apps from an explicit blocklist (no wildcards, each by package name) for the signed-in user. Before running, the installed ones are shown as a table and confirmation is requested. The protected list (src/Core/Bloat.ps1, Get-FaiBloatProtected) and the Appx names of the profile''s apps (apps/catalog.json appxNames) are never removed: Store, winget (App Installer), Snipping Tool, WhatsApp, Claude, shell / system components, codecs, Photos, Paint, Notepad, Terminal, Calculator, Media Player, driver control panels, Xbox identity. Revert: while the provisioned copy stays on the machine the package is registered again; if bloat.provisioned also removed the provisioned copy, revert warns and the app is reinstalled from the Store.'
     Category    = 'bloat'
-    Risk        = 'Caution'
+    Risk        = 'Safe'
     Confirm     = 'The apps above will be removed (they can be reinstalled from the Store).'
     Actions     = @(
         @{ Type = 'Appx'; Name = 'Clipchamp.Clipchamp';                    Scope = 'User' }  # Clipchamp video düzenleyici

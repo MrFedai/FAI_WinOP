@@ -4,7 +4,7 @@
 #   {
 #     "name": "fedai", "description": "...",
 #     "tweaks": [ "sound.startup-sound-off", { "id": "sound.volume", "params": { "level": 15 } } ],
-#     "autoConfirm": [ "graphics.p0-state" ],     // -Unattended'da onaysız uygulanacak Caution tweak'ler
+#     "autoConfirm": [ "ui.notifications" ],      // -Unattended'da onaysız uygulanacak Caution tweak'ler
 #     "apps": [ "chrome", { "id": "telegram", "keepAutostart": true } ],   // apps/catalog.json kimlikleri
 #     "games": [], "layout": {}    // sonraki fazlar (eski "exceptions" alanı kabul edilir, yok sayılır)
 #   }
