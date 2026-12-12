@@ -69,7 +69,7 @@
       }
     },
     {
-      "id": "chrome", "name": "Google Chrome", "source": "winget", "packageId": "Google.Chrome",
+      "id": "chrome", "name": "Google Chrome", "source": "winget", "packageId": "Google.Chrome", "browser": true,
       "notes": "The default browser is a separate tweak: setup.default-browser.",
       "postInstall": {
         "removeAutostart": true, "startupRegistryNames": ["GoogleChromeAutoLaunch_*"],

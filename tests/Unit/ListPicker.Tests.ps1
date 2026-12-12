@@ -105,6 +105,25 @@ Describe 'ListPicker: tek seçim' {
         @($p.Items | Where-Object { $_.Checked }).Count | Should -Be 0
     }
 
+    It 'ReturnKeys: ek tuş listeyi Ok ile kapatır, Result.Key hangi tuş olduğunu söyler; devre dışı satırda çalışmaz' {
+        $p = New-Picker $false 3
+        $p.ReturnKeys = @('Space')
+        $r = $p.Show((New-Ui @('Down', 'Space')))
+        $r.Status | Should -Be 'Ok'
+        $r.Key | Should -Be 'Space'
+        $r.Id | Should -Be 'id2'
+        $r2 = $p.Show((New-Ui @('Enter')))
+        $r2.Key | Should -Be 'Enter'
+        $r3 = $p.Show((New-Ui @('Escape')))
+        $r3.Status | Should -Be 'Cancelled'
+        $r3.Key | Should -Be ''
+        $q = New-Picker $false 2
+        $q.ReturnKeys = @('Space')
+        foreach ($it in $q.Items) { $it.Disabled = $true }
+        $r4 = $q.Show((New-Ui @('Space', 'Escape')))
+        $r4.Status | Should -Be 'Cancelled'
+    }
+
     It 'KeepResultLine kapalıysa ekranda hiçbir şey kalmaz' {
         $p = New-Picker $false 3
         $p.KeepResultLine = $false

@@ -1,57 +1,64 @@
 ﻿# Etkileşimli menü (profil verilmeden çalıştırılınca). Girdi yalnız $Context.Prompt'tan gelir (testte FakePromptProvider).
 #
-# Tuşlu yol (7.8; Prompt.IsInteractive): iki düzey ListPicker. Ana ekran: 'Programs' (katalog uygulamaları), tweak
-# kategorileri ('Interface 7/9 ›': seçili / seçilebilir), 'Other actions ›' (profil varsayılanı, geri al, Windows Update),
-# en altta 'Done'. Enter bölüme girer; bölümde Space işaretler, Enter onaylar, Esc değişikliği geri alıp döner.
-# Koşulu tutmayan tweak gri, seçilemez (Note'ta koşul). Varsayılan işaretler: kayıtlı son seçim (7.9), yoksa / bozuksa
-# (uyarıyla) seçilen profil. Done: seçim kaydedilir (%LOCALAPPDATA%\FAI_WinOP\menu-selection.json, IFileProvider;
-# -DryRun'da yazılmaz), sonra Preview / Apply / Back; uygulanınca menü kapanır.
+# Tuşlu yol (7.8; Prompt.IsInteractive): iki düzey ListPicker. Ana ekran: en üstte üç durumlu '[x] ★ recommended (N)'
+# (hepsi [x] / bazısı [~] / hiçbiri [ ]; Space ya da Enter bütün ★ satırlarını işaretler / kaldırır), sonra 6 sekme
+# ('Programs' = uygulama kataloğu, ardından Get-FaiMenuGroup: 'Interface 7/9 ›' seçili / seçilebilir), 'Other actions ›'
+# (★ ya da profil varsayılanı, geri al, Windows Update), en altta 'Done'. Sekmede Enter girer, Space bütün sekmeyi
+# işaretler / kaldırır; bölümde ★ satırlar üstte, Space işaretler, Enter onaylar, Esc değişikliği geri alıp döner.
+# Koşulu tutmayan tweak gri, seçilemez (Note'ta koşul) ve ★ sayımına girmez. Varsayılan işaretler: kayıtlı son seçim
+# (7.9), yoksa / bozuksa (uyarıyla) ★ recommended (profiles/recommended.json). Done: bloat.edge-remove işaretliyken
+# işaretli ya da kurulu tarayıcı yoksa uyarı + onay (Test-FaiMenuEdgeGuard); seçim kaydedilir
+# (%LOCALAPPDATA%\FAI_WinOP\menu-selection.json, IFileProvider; -DryRun'da yazılmaz), sonra Preview / Apply / Back;
+# uygulanınca menü kapanır.
 #
 # Numaralı yol (etkileşimsiz: CI, yönlendirilmiş girdi): ReadLine. Seçim söz dizimi: '1 3 5', '1,3', '2-4'; 'a' hepsi
 # (all), 'n' hiçbiri (none), Enter tamam. Çalıştırmadan önce P (preview: dry-run) / A (apply) / B (back) sorulur;
 # önizleme sonrası aynı soru tekrar gelir. Boş yanıt ana menüde yeniden çizer; art arda çok boş yanıt (kapalı girdi)
 # menüyü kapatır. Bu yol kayıtlı seçimi okumaz / yazmaz.
 
-function Get-FaiCategoryLabel {
-    <# .SYNOPSIS  Kategori adı → başlık (bilinmeyen ad kendisi). Sıra: menüdeki sıra. #>
+function Get-FaiMenuGroup {
+    <#
+    .SYNOPSIS
+        Menü sekmeleri ('Programs'tan sonra, menüdeki sırayla): ad → @{ Label; Categories }. Tweak dosyalarındaki
+        Category değişmez; birleştirme yalnız menü gruplamasında (tuşlu ve numaralı menü, -List, -Status).
+    #>
     return [ordered]@{
-        setup    = 'Setup'
-        ui       = 'Interface'
-        bloat    = 'Bloatware'
-        privacy  = 'Privacy'
-        sound    = 'Sound'
-        power    = 'Power'
-        graphics = 'Graphics'
-        gaming   = 'Gaming'
-        system   = 'System'
-        refresh  = 'Tools'
+        ui       = @{ Label = 'Interface'; Categories = @('ui') }
+        cleanup  = @{ Label = 'Cleanup & privacy'; Categories = @('bloat', 'privacy') }
+        system   = @{ Label = 'System'; Categories = @('setup', 'system', 'power', 'sound') }
+        graphics = @{ Label = 'Graphics'; Categories = @('graphics', 'gaming') }
+        tools    = @{ Label = 'Tools'; Categories = @('refresh') }
     }
 }
 
 function Get-FaiMenuCategory {
     <#
     .SYNOPSIS
-        Katalogu kategorilere böler: @{ Name; Label; Tweaks (Id sıralı) } listesi, Get-FaiCategoryLabel sırasıyla;
-        bilinmeyen kategoriler sonda alfabetik.
+        Katalogu menü sekmelerine böler: @{ Name; Label; Tweaks } listesi, Get-FaiMenuGroup sırasıyla (boş sekme yok).
+        Sekme içinde kategori sırası, sonra Id; hiçbir sekmeye girmeyen kategori sonda kendi adıyla (alfabetik).
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)] [hashtable] $Catalog)
 
-    $labels = Get-FaiCategoryLabel
-    $groups = @{}
+    $byCat = @{}
     foreach ($t in @($Catalog.Values)) {
         $c = [string]$t.Category
-        if (-not $groups.ContainsKey($c)) { $groups[$c] = New-Object 'System.Collections.Generic.List[object]' }
-        $groups[$c].Add($t)
+        if (-not $byCat.ContainsKey($c)) { $byCat[$c] = New-Object 'System.Collections.Generic.List[object]' }
+        $byCat[$c].Add($t)
     }
-    $order = New-Object 'System.Collections.Generic.List[string]'
-    foreach ($k in $labels.Keys) { if ($groups.ContainsKey($k)) { $order.Add($k) } }
-    foreach ($k in @($groups.Keys | Sort-Object)) { if (-not $order.Contains($k)) { $order.Add($k) } }
+    $groups = Get-FaiMenuGroup
+    $used = New-Object 'System.Collections.Generic.HashSet[string]'
     $out = New-Object 'System.Collections.Generic.List[object]'
-    foreach ($k in $order) {
-        $label = $k
-        if ($labels.Contains($k)) { $label = $labels[$k] }
-        $out.Add(@{ Name = $k; Label = $label; Tweaks = @($groups[$k] | Sort-Object Id) })
+    foreach ($g in $groups.Keys) {
+        $list = New-Object 'System.Collections.Generic.List[object]'
+        foreach ($c in $groups[$g].Categories) {
+            [void]$used.Add($c)
+            if ($byCat.ContainsKey($c)) { foreach ($t in @($byCat[$c] | Sort-Object Id)) { $list.Add($t) } }
+        }
+        if ($list.Count -gt 0) { $out.Add(@{ Name = $g; Label = $groups[$g].Label; Tweaks = $list.ToArray() }) }
+    }
+    foreach ($c in @($byCat.Keys | Sort-Object)) {
+        if (-not $used.Contains($c)) { $out.Add(@{ Name = $c; Label = $c; Tweaks = @($byCat[$c] | Sort-Object Id) }) }
     }
     return , $out.ToArray()
 }
@@ -285,28 +292,47 @@ function Save-FaiMenuSelection {
     catch { $Context.Logger.Warn(('Menu selection could not be saved ({0}): {1}' -f $Path, $_.Exception.Message)) }
 }
 
+function Get-FaiMenuProfileId {
+    <# .SYNOPSIS  Profilin menü satır kimlikleri (tweak Id, uygulama 'app.<id>') → HashSet; profil $null ise boş küme. #>
+    [CmdletBinding()]
+    param([Profile] $FaiProfile)
+
+    $ids = New-Object 'System.Collections.Generic.HashSet[string]'
+    if ($null -ne $FaiProfile) {
+        foreach ($t in $FaiProfile.Tweaks) { [void]$ids.Add([string]$t['Id']) }
+        foreach ($a in $FaiProfile.Apps) { [void]$ids.Add('app.' + [string]$a['Id']) }
+    }
+    return , $ids
+}
+
 function New-FaiMenuSection {
     <#
     .SYNOPSIS
         Tuşlu menünün bölümleri: @{ Key; Label; Picker } listesi. 'programs' (uygulama kataloğu boş değilse; satır kimliği
-        'app.<id>'), sonra Get-FaiMenuCategory sırasıyla kategoriler. Koşulu tutmayan tweak Disabled, Note'ta koşul.
+        'app.<id>'), sonra Get-FaiMenuCategory sırasıyla sekmeler. Koşulu tutmayan tweak Disabled, Note'ta koşul.
+        Star (★ recommended satır kimlikleri) içindeki satırlar bölümün üstünde, başlıkları '★ ' ile.
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)] [ExecutionContext] $Context,
         [Parameter(Mandatory = $true)] [hashtable] $Catalog,
-        [hashtable] $AppCatalog = @{}
+        [hashtable] $AppCatalog = @{},
+        $Star = $null
     )
 
+    if ($null -eq $Star) { $Star = New-Object 'System.Collections.Generic.HashSet[string]' }
     $out = New-Object 'System.Collections.Generic.List[object]'
     if ($AppCatalog.Count -gt 0) {
         $p = [ListPicker]::new('Which programs?', $true)
         # Sayaç ana ekranda; bölümden çıkınca sonuç satırı birikmesin.
         $p.KeepResultLine = $false
-        foreach ($k in @($AppCatalog.Keys | Sort-Object)) {
+        $keys = @($AppCatalog.Keys | Sort-Object)
+        $keys = @(@($keys | Where-Object { $Star.Contains('app.' + $_) }) + @($keys | Where-Object { -not $Star.Contains('app.' + $_) }))
+        foreach ($k in $keys) {
             $app = $AppCatalog[$k]
             $name = [string]$app['name']
             if (-not $name) { $name = [string]$k }
+            if ($Star.Contains('app.' + $k)) { $name = '★ ' + $name }
             $it = $p.Add('app.' + $k, $name)
             $it.Note = [string]$app['source']
             $it.Detail = ('{0} package: {1}' -f $app['source'], $app['packageId'])
@@ -316,8 +342,11 @@ function New-FaiMenuSection {
     foreach ($c in (Get-FaiMenuCategory -Catalog $Catalog)) {
         $p = [ListPicker]::new($c.Label, $true)
         $p.KeepResultLine = $false
-        foreach ($t in $c.Tweaks) {
-            $it = $p.Add([string]$t.Id, [string]$t.Title)
+        $tweaks = @(@($c.Tweaks | Where-Object { $Star.Contains([string]$_.Id) }) + @($c.Tweaks | Where-Object { -not $Star.Contains([string]$_.Id) }))
+        foreach ($t in $tweaks) {
+            $title = [string]$t.Title
+            if ($Star.Contains([string]$t.Id)) { $title = '★ ' + $title }
+            $it = $p.Add([string]$t.Id, $title)
             $it.Detail = ('{0} ({1})' -f $t.Description, $t.Id)
             $it.Color = Get-FaiRiskColor $t.Risk
             $tags = @()
@@ -343,11 +372,7 @@ function Set-FaiMenuMark {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)] [object[]] $Sections, [Profile] $FaiProfile)
 
-    $ids = New-Object 'System.Collections.Generic.HashSet[string]'
-    if ($null -ne $FaiProfile) {
-        foreach ($t in $FaiProfile.Tweaks) { [void]$ids.Add([string]$t['Id']) }
-        foreach ($a in $FaiProfile.Apps) { [void]$ids.Add('app.' + [string]$a['Id']) }
-    }
+    $ids = Get-FaiMenuProfileId -FaiProfile $FaiProfile
     foreach ($s in $Sections) {
         foreach ($it in $s.Picker.Items) { $it.Checked = $ids.Contains($it.Id) }
     }
@@ -359,6 +384,95 @@ function Get-FaiMenuSectionLabel {
     $n = 0
     foreach ($it in $Section.Picker.Items) { if (-not $it.Disabled) { $n++ } }
     return ('{0} {1}/{2} ›' -f $Section.Label, $Section.Picker.SelectedCount(), $n)
+}
+
+function Get-FaiMenuStarState {
+    <#
+    .SYNOPSIS
+        ★ satırların durumu: @{ Count (seçilebilir ★ satır); Checked; State = 'All' | 'Some' | 'None' }.
+        Koşulu tutmayan (Disabled) ★ satır sayılmaz; seçilebilir ★ yoksa 'None'.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)] [object[]] $Sections, [Parameter(Mandatory = $true)] $Star)
+
+    $n = 0
+    $on = 0
+    foreach ($s in $Sections) {
+        foreach ($it in $s.Picker.Items) {
+            if ($it.Disabled -or -not $Star.Contains($it.Id)) { continue }
+            $n++
+            if ($it.Checked) { $on++ }
+        }
+    }
+    $state = 'Some'
+    if ($on -eq 0) { $state = 'None' }
+    elseif ($on -eq $n) { $state = 'All' }
+    return @{ Count = $n; Checked = $on; State = $state }
+}
+
+function Get-FaiMenuStarLabel {
+    <# .SYNOPSIS  Ana ekranın ★ satırı: '[x] ★ recommended (N)'; kutu hepsi [x] / bazısı [~] / hiçbiri [ ]. #>
+    param([Parameter(Mandatory = $true)] [hashtable] $State)
+    $box = '[ ]'
+    if ($State.State -eq 'All') { $box = '[x]' }
+    elseif ($State.State -eq 'Some') { $box = '[~]' }
+    return ('{0} ★ recommended ({1})' -f $box, $State.Count)
+}
+
+function Switch-FaiMenuStar {
+    <#
+    .SYNOPSIS
+        Üç durumlu ★ kutusu: hepsi işaretliyse bütün seçilebilir ★ satırları kaldırır, değilse (bazısı / hiçbiri) hepsini
+        işaretler. ★ dışı satırlara dokunmaz.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)] [object[]] $Sections, [Parameter(Mandatory = $true)] $Star)
+
+    $on = ((Get-FaiMenuStarState -Sections $Sections -Star $Star).State -ne 'All')
+    foreach ($s in $Sections) {
+        foreach ($it in $s.Picker.Items) {
+            if (-not $it.Disabled -and $Star.Contains($it.Id)) { $it.Checked = $on }
+        }
+    }
+}
+
+function Switch-FaiMenuSection {
+    <# .SYNOPSIS  Ana ekranda sekme satırında Space: bütün seçilebilir satırlar işaretliyse kaldırır, değilse işaretler. #>
+    param([Parameter(Mandatory = $true)] [hashtable] $Section)
+    $items = @($Section.Picker.Items | Where-Object { -not $_.Disabled })
+    $on = (@($items | Where-Object { -not $_.Checked }).Count -gt 0)
+    foreach ($it in $items) { $it.Checked = $on }
+}
+
+function Test-FaiMenuEdgeGuard {
+    <#
+    .SYNOPSIS
+        Edge koruması: profilde bloat.edge-remove varken katalogdaki tarayıcılardan ("browser": true) hiçbiri profilde
+        değilse ve hiçbiri kurulu değilse (IPackageProvider) sarı uyarı + onay (varsayılan hayır). Devam edilecekse $true.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)] [ExecutionContext] $Context,
+        [Parameter(Mandatory = $true)] [Profile] $FaiProfile,
+        [hashtable] $AppCatalog = @{}
+    )
+
+    $tweakIds = @($FaiProfile.Tweaks | ForEach-Object { [string]$_['Id'] })
+    if ($tweakIds -notcontains 'bloat.edge-remove') { return $true }
+    $appIds = @($FaiProfile.Apps | ForEach-Object { [string]$_['Id'] })
+    $browsers = @($AppCatalog.Keys | Sort-Object | Where-Object { $AppCatalog[$_].Contains('browser') -and [bool]$AppCatalog[$_]['browser'] })
+    foreach ($b in $browsers) { if ($appIds -contains $b) { return $true } }
+    foreach ($b in $browsers) {
+        $app = $AppCatalog[$b]
+        # Denetlenemezse kurulu sayılmaz: uyarı yine çıkar, karar kullanıcıda.
+        try { if ($Context.Packages.IsInstalled([string]$app['packageId'], [string]$app['source'])) { return $true } }
+        catch { $Context.Logger.Info(('{0}: could not check whether it is installed: {1}' -f $b, $_.Exception.Message)) }
+    }
+    $names = @($browsers | ForEach-Object { [string]$AppCatalog[$_]['name'] })
+    $hint = ''
+    if ($names.Count -gt 0) { $hint = ' (mark {0} in Programs)' -f ($names -join ' or ') }
+    $msg = 'Edge will be removed, but no other browser is marked or installed{0}. Remove Edge anyway?' -f $hint
+    return [bool]$Context.Prompt.Confirm($msg)
 }
 
 function New-FaiMenuRunProfile {
@@ -411,8 +525,9 @@ function Invoke-FaiMenuInteractive {
     .SYNOPSIS
         Tuşlu iki düzeyli menü (7.8 / 7.9). Esc ana ekranda menüyü kapatır; Done → Apply uygulayıp kapatır.
         Çıkış kodu: uygulanan işlerden biri hatalıysa 1, yoksa 0.
-    .PARAMETER DefaultProfile
-        Varsayılan işaretler (kayıtlı seçim yoksa); $null ise ilk gömülü profil (o da yoksa hiçbiri).
+    .PARAMETER Recommended
+        ★ recommended kümesi ve kayıtlı seçim yoksa varsayılan işaretler; $null ise gömülü 'recommended' profili
+        (o da yoksa ★ satırı çıkmaz, hiçbir şey işaretlenmez).
     .PARAMETER StatePath
         Son seçimin dosyası; boşsa okunmaz / yazılmaz.
     #>
@@ -421,7 +536,7 @@ function Invoke-FaiMenuInteractive {
         [Parameter(Mandatory = $true)] [ExecutionContext] $Context,
         [Parameter(Mandatory = $true)] [hashtable] $Catalog,
         [hashtable] $AppCatalog = @{},
-        [Profile] $DefaultProfile,
+        [Profile] $Recommended,
         [string] $StatePath = ''
     )
 
@@ -429,32 +544,41 @@ function Invoke-FaiMenuInteractive {
     $profileNames = @()
     # Ad dizisi tek nesne döner (return ,): @() ile sarılırsa ilk öğe dizinin kendisi olur, profil yüklenmez.
     try { $profileNames = Get-FaiEmbeddedProfileName } catch { $profileNames = @() }
-    if ($null -eq $DefaultProfile -and $profileNames.Count -gt 0) {
-        try { $DefaultProfile = Import-FaiEmbeddedProfile -Name $profileNames[0] }
-        catch { $Context.Logger.Warn(('Profile {0} could not be loaded, nothing is marked: {1}' -f $profileNames[0], $_.Exception.Message)) }
+    if ($null -eq $Recommended -and $profileNames -contains 'recommended') {
+        try { $Recommended = Import-FaiEmbeddedProfile -Name 'recommended' }
+        catch { $Context.Logger.Warn(('Profile recommended could not be loaded, nothing is marked: {0}' -f $_.Exception.Message)) }
     }
-    $base = $DefaultProfile
+    # 'Other actions' profilleri: ★ kendi satırında.
+    $otherProfiles = @($profileNames | Where-Object { $_ -ne 'recommended' })
+    $star = Get-FaiMenuProfileId -FaiProfile $Recommended
+    $base = $Recommended
     $source = 'nothing marked'
-    if ($null -ne $base) { $source = "profile '{0}'" -f $base.Name }
+    if ($null -ne $base) { $source = '★ recommended' }
     $saved = Read-FaiMenuSelection -Context $Context -Path $StatePath
     if ($null -ne $saved) {
         $base = $saved
         $source = 'your last selection'
     }
 
-    $sections = New-FaiMenuSection -Context $Context -Catalog $Catalog -AppCatalog $AppCatalog
+    $sections = New-FaiMenuSection -Context $Context -Catalog $Catalog -AppCatalog $AppCatalog -Star $star
     Set-FaiMenuMark -Sections $sections -FaiProfile $base
 
     $main = [ListPicker]::new('', $false)
     $main.KeepResultLine = $false
-    $main.Help = '↑↓ move · Enter open · i details · Esc exit'
+    $main.ReturnKeys = @('Space')
+    $main.Help = '↑↓ move · Space mark ★ / whole tab · Enter open · i details · Esc exit'
+    $rec = $null
+    if ($null -ne $Recommended) {
+        $rec = $main.Add('recommended', '')
+        $rec.Detail = 'Space or Enter marks / clears every ★ row (rows whose condition is not met are skipped). Each row can still be changed in its tab.'
+    }
     foreach ($s in $sections) {
         $it = $main.Add($s.Key, '')
         $it.Tag = $s
-        $it.Detail = 'Enter opens the list; Space marks, Enter confirms, Esc goes back without changes.'
+        $it.Detail = 'Enter opens the list; Space marks / clears the whole tab. In the list: Space marks, Enter confirms, Esc goes back without changes.'
     }
     $more = $main.Add('more', 'Other actions ›')
-    $more.Detail = 'Reset the marks to a profile, undo the last session, pause / resume Windows Update.'
+    $more.Detail = 'Reset the marks to ★ recommended or a profile, undo the last session, pause / resume Windows Update.'
     $done = $main.Add('done', 'Done')
     $done.Detail = 'Saves this selection for next time, then asks: preview or apply.'
 
@@ -466,14 +590,26 @@ function Invoke-FaiMenuInteractive {
                 $total += $it.Tag.Picker.SelectedCount()
             }
         }
+        if ($null -ne $rec) { $rec.Label = Get-FaiMenuStarLabel -State (Get-FaiMenuStarState -Sections $sections -Star $star) }
         $main.Title = 'FAI_WinOP — choose what to apply (defaults: {0})' -f $source
         $done.Note = '{0} selected' -f $total
         $r = $main.Show($ui)
         if ($r.Status -ne 'Ok') { return [int]$script:FaiMenuFailed }
 
+        if ($r.Id -eq 'recommended') {
+            Switch-FaiMenuStar -Sections $sections -Star $star
+            continue
+        }
+        $row = $main.Items[$r.Index]
+        if ($r.Key -eq 'Space') {
+            # Space yalnız ★ ve sekme satırlarında iş görür.
+            if ($null -ne $row.Tag) { Switch-FaiMenuSection -Section $row.Tag }
+            continue
+        }
         if ($r.Id -eq 'done') {
             if ($total -eq 0) { Write-Host 'Nothing selected.' -ForegroundColor Yellow; continue }
             $fp = New-FaiMenuRunProfile -Sections $sections -Base $base
+            if (-not (Test-FaiMenuEdgeGuard -Context $Context -FaiProfile $fp -AppCatalog $AppCatalog)) { continue }
             Save-FaiMenuSelection -Context $Context -Path $StatePath -FaiProfile $fp
             $applied = Invoke-FaiMenuRun -Context $Context -Title ('{0} selected' -f $total) -Action {
                 param($cx) Invoke-FaiEngine -FaiProfile $fp -Context $cx -Catalog $Catalog -AppCatalog $AppCatalog -AllowTools
@@ -483,13 +619,19 @@ function Invoke-FaiMenuInteractive {
         }
         if ($r.Id -eq 'more') {
             $mp = [ListPicker]::new('Other actions', $false)
-            foreach ($n in $profileNames) { [void]$mp.Add('profile:' + $n, ("Reset the marks to profile '{0}'" -f $n)) }
+            if ($null -ne $Recommended) { [void]$mp.Add('recommended', 'Reset the marks to ★ recommended') }
+            foreach ($n in $otherProfiles) { [void]$mp.Add('profile:' + $n, ("Reset the marks to profile '{0}'" -f $n)) }
             [void]$mp.Add('undo', 'Undo the last session')
             [void]$mp.Add('pause', 'Pause Windows Update for 365 days')
             [void]$mp.Add('resume', 'Resume Windows Update')
             $mr = $mp.Show($ui)
             if ($mr.Status -ne 'Ok') { continue }
-            if ($mr.Id -like 'profile:*') {
+            if ($mr.Id -eq 'recommended') {
+                $base = $Recommended
+                $source = '★ recommended'
+                Set-FaiMenuMark -Sections $sections -FaiProfile $base
+            }
+            elseif ($mr.Id -like 'profile:*') {
                 try {
                     $base = Import-FaiEmbeddedProfile -Name $mr.Id.Substring(8)
                     $source = "profile '{0}'" -f $base.Name
@@ -502,8 +644,7 @@ function Invoke-FaiMenuInteractive {
             elseif ($mr.Id -eq 'resume') { $null = Invoke-FaiMenuRun -Context $Context -Title 'Resume updates' -Action { param($cx) Invoke-FaiUpdatesSwitch -Context $cx -On } }
             continue
         }
-        $section = $main.Items[$r.Index].Tag
-        $null = $section.Picker.Show($ui)
+        $null = $row.Tag.Picker.Show($ui)
     }
 }
 
@@ -511,10 +652,11 @@ function Invoke-FaiMenu {
     <#
     .SYNOPSIS
         Tuşlu konsolda iki düzeyli liste (Invoke-FaiMenuInteractive). Etkileşimsizse numaralı ana menü: 1 profil ·
-        2 tweak seç ve çalıştır · 3 son oturumu geri al · 4 Windows Update · 5 araçlar · 0 çıkış.
+        2 tweak seç (sekmeler Get-FaiMenuGroup) ve çalıştır · 3 son oturumu geri al · 4 Windows Update · 5 araçlar ·
+        0 çıkış. Çalıştırmadan önce Edge koruması (Test-FaiMenuEdgeGuard) iki yolda da.
         Çıkış kodu: uygulanan işlerden biri hatalıysa 1, yoksa 0.
-    .PARAMETER DefaultProfile
-        Tuşlu yol: varsayılan işaretler (kayıtlı seçim yoksa); boşsa ilk gömülü profil.
+    .PARAMETER Recommended
+        Tuşlu yol: ★ recommended kümesi ve varsayılan işaretler (kayıtlı seçim yoksa); boşsa gömülü 'recommended'.
     .PARAMETER StatePath
         Tuşlu yol: son seçimin dosyası (boşsa okunmaz / yazılmaz). Cli: Get-FaiMenuStatePath.
     #>
@@ -523,13 +665,13 @@ function Invoke-FaiMenu {
         [Parameter(Mandatory = $true)] [ExecutionContext] $Context,
         [Parameter(Mandatory = $true)] [hashtable] $Catalog,
         [hashtable] $AppCatalog = @{},
-        [Profile] $DefaultProfile,
+        [Profile] $Recommended,
         [string] $StatePath = ''
     )
 
     $script:FaiMenuFailed = $false
     if ($Context.Prompt.IsInteractive()) {
-        return (Invoke-FaiMenuInteractive -Context $Context -Catalog $Catalog -AppCatalog $AppCatalog -DefaultProfile $DefaultProfile -StatePath $StatePath)
+        return (Invoke-FaiMenuInteractive -Context $Context -Catalog $Catalog -AppCatalog $AppCatalog -Recommended $Recommended -StatePath $StatePath)
     }
     $selected = New-Object 'System.Collections.Generic.HashSet[string]'
     $categories = Get-FaiMenuCategory -Catalog $Catalog
@@ -567,6 +709,7 @@ function Invoke-FaiMenu {
                 if (-not $spec) { break }
                 try { $fp = Resolve-FaiProfile -Spec $spec }
                 catch { Write-Host ('ERROR: {0}' -f $_.Exception.Message) -ForegroundColor Red; break }
+                if (-not (Test-FaiMenuEdgeGuard -Context $Context -FaiProfile $fp -AppCatalog $AppCatalog)) { break }
                 $null = Invoke-FaiMenuRun -Context $Context -Title ("Profile '{0}'" -f $fp.Name) -Action {
                     param($cx) Invoke-FaiEngine -FaiProfile $fp -Context $cx -Catalog $Catalog -AppCatalog $AppCatalog
                 }
@@ -586,6 +729,7 @@ function Invoke-FaiMenu {
                         if ($selected.Count -eq 0) { Write-Host 'No tweaks selected.' -ForegroundColor Yellow; continue }
                         $ids = @($selected | Sort-Object)
                         $fp = New-FaiSelectionProfile -Ids $ids -Catalog $Catalog -AppCatalog $AppCatalog
+                        if (-not (Test-FaiMenuEdgeGuard -Context $Context -FaiProfile $fp -AppCatalog $AppCatalog)) { continue }
                         $null = Invoke-FaiMenuRun -Context $Context -Title ('{0} tweaks' -f $ids.Count) -Action {
                             param($cx) Invoke-FaiEngine -FaiProfile $fp -Context $cx -Catalog $Catalog -AppCatalog $AppCatalog -AllowTools
                         }

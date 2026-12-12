@@ -475,10 +475,10 @@ Describe 'Menü' {
         { ConvertFrom-FaiSelection -Text 'x' -Count 5 } | Should -Throw '*Not understood*'
     }
 
-    It 'Get-FaiMenuCategory sabit sıra ve Türkçe başlık' {
+    It 'Get-FaiMenuCategory sabit sekme sırası ve başlık (kategoriler sekmelerde birleşir)' {
         $cats = Get-FaiMenuCategory -Catalog (New-TestCatalog)
-        @($cats | ForEach-Object { $_.Name }) | Should -Be @('ui', 'privacy', 'refresh')
-        $cats[0].Label | Should -Be 'Interface'
+        @($cats | ForEach-Object { $_.Name }) | Should -Be @('ui', 'cleanup', 'tools')
+        @($cats | ForEach-Object { $_.Label }) | Should -Be @('Interface', 'Cleanup & privacy', 'Tools')
         @($cats[0].Tweaks | ForEach-Object { $_.Id }) | Should -Be @('ui.alpha', 'ui.beta')
     }
 
@@ -507,9 +507,12 @@ Describe 'Menü' {
 
     It 'profil seçimi: numarayla gömülü profil (fedai) listelenir ve yüklenir' {
         # 1: profil · 1: ilk gömülü profil · b: geri (çalıştırmadan) · 0
+        # Gerçek uygulama kataloğu: fedai'de Chrome var, Edge koruması sormaz.
         $ctx = New-Env -Answers @('1', '1', 'b', '0')
-        $screen = Get-Screen { Invoke-FaiMenu -Context $ctx -Catalog (New-TestCatalog) }
+        $screen = Get-Screen { Invoke-FaiMenu -Context $ctx -Catalog (New-TestCatalog) -AppCatalog (Import-FaiEmbeddedAppCatalog) }
         $screen | Should -Contain '  1  fedai'
+        $screen | Should -Contain '  2  recommended'
+        @($ctx.Prompt.Asked | Where-Object { $_.Kind -eq 'Confirm' }).Count | Should -Be 0
         @($screen | Where-Object { $_ -like 'ERROR:*' }).Count | Should -Be 0
         @($ctx.Prompt.Asked | ForEach-Object { $_.Message }) | Should -Contain "Profile 'fedai' — P: preview, A: apply, B: back"
     }

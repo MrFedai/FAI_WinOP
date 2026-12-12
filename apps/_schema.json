@@ -20,6 +20,7 @@
           "source": { "enum": [ "winget", "msstore" ] },
           "packageId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9.\\-_+]*$", "description": "winget / Store ID (verified by tests/Integration/App-Ids.ps1)." },
           "notes": { "type": "string" },
+          "browser": { "type": "boolean", "description": "The app is a web browser. Menu: if bloat.edge-remove is marked, at least one browser must be marked or installed, otherwise the menu warns and asks before going on." },
           "appxNames": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9.\\-]*$" }, "description": "The app's Appx (MSIX) package names: as long as the app is in the profile, bloat.remove / bloat.persistence do not touch them." },
           "quietUninstall": {
             "type": "object",

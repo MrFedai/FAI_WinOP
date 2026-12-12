@@ -10,7 +10,7 @@
 # rapor, snapshot ve -Undo tweak'lerle aynı yoldan geçer.
 
 function Get-FaiAppIdPattern { return '^[a-z0-9]+(-[a-z0-9]+)*$' }
-function Get-FaiAppKey { return [string[]]@('id', 'name', 'source', 'packageId', 'notes', 'appxNames', 'quietUninstall', 'postInstall') }
+function Get-FaiAppKey { return [string[]]@('id', 'name', 'source', 'packageId', 'notes', 'browser', 'appxNames', 'quietUninstall', 'postInstall') }
 function Get-FaiAppPostInstallKey {
     return [string[]]@('removeAutostart', 'startupRegistryNames', 'startupFolderNames', 'startupTaskNames',
         'removeDesktopShortcut', 'desktopShortcutNames', 'flattenStartMenu', 'startMenuFolders')
@@ -55,6 +55,7 @@ function Get-FaiAppCatalogError {
             else { $packages[$app['packageId'].ToLowerInvariant()] = $true }
         }
         if ($app.Contains('notes') -and $app['notes'] -isnot [string]) { $errs.Add("${at}.notes: must be a string") }
+        if ($app.Contains('browser') -and $app['browser'] -isnot [bool]) { $errs.Add("${at}.browser: must be true / false") }
         if ($app.Contains('appxNames')) {
             $an = $app['appxNames']
             if ($an -is [string] -or $an -isnot [System.Collections.IEnumerable] -or @($an).Count -eq 0) { $errs.Add("${at}.appxNames: must be a non-empty list of package names") }

@@ -1,0 +1,41 @@
+{
+  "$schema": "./_schema.json",
+  "name": "recommended",
+  "description": "★ recommended: the default marks of the menu (first start, or 'Reset the marks to ★ recommended'). Black UI, simple taskbar, no bloatware or Edge, privacy, volume 15%, a few common programs. No personal layout; Caution tweaks are asked at the start of the run.",
+  "tweaks": [
+    "system.restore-point",
+    "ui.widgets-off",
+    "ui.copilot-off",
+    "ui.explorer",
+    "ui.taskbar",
+    "ui.notepad-settings",
+    "ui.visual-effects",
+    "ui.theme-black",
+    "ui.account-pictures-black",
+    "ui.lockscreen-black",
+    "ui.notifications",
+    "bloat.persistence",
+    "bloat.remove",
+    "bloat.provisioned",
+    "bloat.edge-remove",
+    "privacy.telemetry",
+    "privacy.search-ads",
+    "privacy.app-permissions",
+    "setup.background-apps-off",
+    "setup.store-optimize",
+    "setup.default-browser",
+    "sound.startup-sound-off",
+    { "id": "sound.volume", "params": { "level": 15 } },
+    "graphics.nvidia-settings",
+    "graphics.amd-settings"
+  ],
+  "autoConfirm": [],
+  "apps": [
+    "chrome",
+    "telegram",
+    "protonvpn",
+    "whatsapp",
+    "vscode",
+    "steam"
+  ]
+}

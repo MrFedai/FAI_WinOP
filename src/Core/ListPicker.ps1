@@ -4,6 +4,7 @@
 #   i ayrıntı aç/kapa, Enter onayla / gir, Esc geri (iptal). Girdi biterse ('') Esc sayılır (güvenli varsayılan).
 # Pencereden uzun liste kayar; kapanınca liste silinir, tek satır sonuç kalır (KeepResultLine).
 # Etkileşimli değilse (IsInteractive $false) hiçbir şey çizmez, Status = 'NotInteractive' döner: çağıran ReadLine'a düşer.
+# ReturnKeys: Enter gibi listeyi 'Ok' ile kapatan ek tuşlar (ör. ana ekranda Space); hangi tuşla kapandığı Result.Key'de.
 # Satır nesneleri (ListPickerItem) çağıranda kalır: aynı liste yeniden gösterilince işaretler korunur
 # (iptalde RevertOnCancel ise gösterim öncesine döner).
 
@@ -38,6 +39,8 @@ class ListPickerResult {
     # Çok seçim: işaretli ve devre dışı olmayan satırlar, liste sırasıyla.
     [string[]] $SelectedIds = @()
     [int[]] $SelectedIndexes = @()
+    # Listeyi kapatan tuş ('Enter' ya da ReturnKeys'ten biri); iptalde boş.
+    [string] $Key = ''
 }
 
 class ListPicker {
@@ -58,6 +61,10 @@ class ListPicker {
     [int] $MaxDetailLines = 4
     # Son çizimde görünen satır sayısı (PageUp / PageDown adımı buradan).
     [int] $LastViewport = 1
+    # Seçilebilir satırdayken listeyi 'Ok' ile kapatan ek tuşlar (HandleKey adlarıyla, ör. 'Space').
+    [string[]] $ReturnKeys = @()
+    # Listeyi son kapatan tuş (Result.Key).
+    [string] $LastKey = ''
 
     ListPicker() { }
     ListPicker([string] $Title, [bool] $Multi) {
@@ -157,6 +164,10 @@ class ListPicker {
 
     # Tuşu uygular: '' (sürüyor), 'Ok' ya da 'Cancelled'. PageSize: PageUp / PageDown adımı.
     [string] HandleKey([string] $Key, [int] $PageSize) {
+        if ($Key -and $this.ReturnKeys -ccontains $Key -and $this.IsSelectable($this.Cursor)) {
+            $this.LastKey = $Key
+            return 'Ok'
+        }
         switch -CaseSensitive ($Key) {
             'Up' { $this.Move(-1) }
             'Down' { $this.Move(1) }
@@ -175,7 +186,10 @@ class ListPicker {
             'i' { $this.ShowDetail = -not $this.ShowDetail }
             'Enter' {
                 # Tek seçimde seçilebilir satır yoksa Enter bir şey yapmaz (yalnız Esc çıkar).
-                if ($this.Multi -or $this.Cursor -ge 0) { return 'Ok' }
+                if ($this.Multi -or $this.Cursor -ge 0) {
+                    $this.LastKey = 'Enter'
+                    return 'Ok'
+                }
             }
             'Escape' { return 'Cancelled' }
             '' { return 'Cancelled' }
@@ -296,6 +310,7 @@ class ListPicker {
             return $result
         }
         $this.NormalizeCursor()
+        $this.LastKey = ''
         $before = New-Object 'System.Collections.Generic.List[bool]'
         foreach ($it in $this.Items) { $before.Add([bool]$it.Checked) }
 
@@ -321,6 +336,7 @@ class ListPicker {
             for ($i = 0; $i -lt $this.Items.Count; $i++) { $this.Items[$i].Checked = $before[$i] }
         }
         $result.Status = $status
+        if ($status -eq 'Ok') { $result.Key = $this.LastKey }
         $result.Index = $this.Cursor
         if ($this.Cursor -ge 0) { $result.Id = $this.Items[$this.Cursor].Id }
         if ($status -eq 'Ok' -and $this.Multi) {
