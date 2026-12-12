@@ -128,7 +128,8 @@ install.ps1 [-Profile <ad|yol|url>] [-DryRun] [-Unattended] [-Undo [-Only <id,..
 - `-Undo [<oturum>]` PowerShell'de hem anahtar hem isteğe bağlı değer olamaz → `-Undo` + `-Session <oturum>` (Faz 8).
 - `-Undo -SkipFailed`: geri alınamayan kayıtlar atlanır, oturum kapanır (v0.1.1); verilmezse yeniden `-Undo` yalnız kalanları dener.
 - `-Undo -Only <id,...>` (7.6): yalnız o tweak'lerin kayıtları, geri alınmamış bütün oturumlarda yeniden eskiye (`-Session` ile yalnız o oturum); oturumun kalanı açık kalır, bütün kayıtlar bitince kapanır. Kaydı olmayan kimlik atlandı, katalogda olmayan hata; `-Skip` / `-Profile` ile reddedilir.
-- `-Profile` yoksa etkileşimli menü (kategori → onay kutulu liste, risk renkleriyle).
+- `-Profile` yoksa etkileşimli menü: en üstte üç durumlu `★ recommended (N)`, sonra 6 sekme (Programs · Interface ·
+  Cleanup & privacy · System · Graphics · Tools) → onay kutulu liste, risk renkleriyle (ayrıntı: "Sonraki sürüm — ★ recommended").
 - `-ExportLayout`: mevcut görev çubuğu sabitlemeleri + Başlat düzeni + masaüstü simgeleri profile yazılır.
 
 ### 2.5 Repo yapısı
@@ -169,7 +170,7 @@ FAI_WinOP/
 ### 3.2 Tweak listesi
 **Setup**
 - ~~`setup.mmagent-off`~~ — katalogda kalır, profilden çıktı (Faz 9: açılış ön getirmesini kapatıyor, açılış uzuyor; Hyper-V'de prefetch değişikliği reddediliyor)
-- ~~`setup.edition-pro`~~ — makine artık Pro; katalogda isteğe bağlı `Caution` tweak olarak kalır (koşul `Edition=Core`), `fedai`'de yok
+- ~~`setup.edition-pro`~~ — makine artık Pro; katalogda isteğe bağlı `Risk` tweak olarak kalır (12.12.2026'dan beri; önce `Caution`) (koşul `Edition=Core`), `fedai`'de yok
 - ~~`setup.background-apps-off`~~ (**katalogda, profilde yok**) — istisna: **WhatsApp, Telegram**
 - ~~`setup.store-optimize`~~ (**katalogda, profilde yok**) — Store otomatik güncelleme/video/kişiselleştirme kapalı; Store uygulamaları `winget upgrade` ile güncellenir
 - ~~`setup.default-browser`~~ (**katalogda, profilde yok**) — varsayılan tarayıcı
@@ -187,7 +188,7 @@ Kurulum sonrası: otomatik başlatma kaldır (`keepAutostart` istisna listesi), 
 **Graphics**
 - ~~`graphics.nvidia-settings`~~ (**katalogda, profilde yok**) · koşul `HasNvidia`
 - ~~`graphics.amd-settings`~~ (**katalogda, profilde yok**) · koşul `HasAmdGpu`
-- ~~`graphics.p0-state`~~ (**katalogda, profilde yok**) · **Caution** — her çalıştırmada "⚠ dizüstünde pil ve ısı artar" uyarısıyla sorulur
+- ~~`graphics.p0-state`~~ — **katalogdan kalktı** (12.12.2026, ★ recommended işi)
 
 **UI**
 - `ui.theme-black` · `ui.account-pictures-black`
@@ -388,7 +389,7 @@ Her faz kendi başına bir ajan promptu olarak verilebilir. Bir faz **kabul krit
 
 **Faz 7 notları (uygulama kararları):**
 - Tweak alanları: `First` (apps'ten de önce: `system.restore-point`), `AlwaysConfirm` (profil autoConfirm işlemez,
-  -Unattended'da atlanır, bekleyen eylem varsa her çalıştırmada sorulur: `graphics.p0-state`), `Tool` (profille
+  -Unattended'da atlanır, bekleyen eylem varsa her çalıştırmada sorulur: `setup.updates-staged`; `graphics.p0-state` 12.12.2026'da kalktı), `Tool` (profille
   çalışmaz; `-AllowTools`, Faz 8 menü / -Only: `refresh.reboot-to-bios`). Eylem düzeyi koşul `When` (ör. hazırda
   bekletme yalnız `IsLaptop`); oturum kaydına girmez. `Defaults` (7.13): eylem türü → o türdeki her eyleme eklenen
   ortak alanlar, eylemdeki alan kazanır (`power.plan` plan GUID'i, `graphics.amd-settings` sınıf anahtarı + `Match`).
@@ -623,6 +624,22 @@ Kaynak: kullanıcı isteği 08.12.2026 ("eski işleri düzene sokacağız"); 28 
   `Script` / `Shortcut` / `Winget` türleri silindi (karar 0142). ✓ `5e89429`
 - [x] **7.14 Katalog denetimi** — çakışma + kullanıcı bağlamı; kilit ekranı görseli `shared\`. ✓ `6f5aa68`
 - [x] **7.15 `-Status`** — katalogdaki tweak'lerin makinedeki durumu (salt okunur). ✓ `6c47e72`
+
+### Sonraki sürüm — ★ recommended (dal `recommended-kutusu`)
+Kaynak: kullanıcı isteği 12.12.2026 (LinOP v4.2.0'daki gibi tek `★ recommended` kümesi; her satır ve renk tek tek onaylandı).
+- [x] **★ recommended** — tek kaynak `profiles/recommended.json` (25 tweak + 6 program; `sound.volume` 15; autoConfirm yok,
+  sarı satırlar koşu başında sorulur, `-Unattended`'da atlanır). Menü ilk açılışta ★ işaretli; kayıtlı seçim varsa o kazanır.
+  `fedai` kişisel profil olarak kalır (`-Profile fedai`, "Other actions"). `-Profile recommended` de çalışır.
+- [x] **Ana ekran** — en üstte üç durumlu `[x] / [~] / [ ] ★ recommended (N)`: Space ya da Enter bütün ★ satırlarını
+  işaretler / kaldırır, koşulu tutmayan ★ sayılmaz; sekme satırında Space bütün sekme. 6 sekme: Programs · Interface (ui) ·
+  Cleanup & privacy (bloat + privacy) · System (setup + system + power + sound) · Graphics (graphics + gaming) · Tools
+  (refresh) — yalnız menü gruplaması (`Get-FaiMenuGroup`), tweak `Category` aynı; numaralı menü, `-List`, `-Status` de.
+  Bölümde ★ satırlar üstte. "Other actions": `Reset the marks to ★ recommended` + profil satırları.
+- [x] **Risk renkleri** — Caution → Safe: `bloat.remove`, `setup.default-browser`; Safe → Caution: `setup.mmagent-off`,
+  `system.timer-resolution`, `power.plan`; Caution → Risk: `setup.edition-pro`. `graphics.p0-state` katalogdan kalktı.
+- [x] **Edge koruması** — Done'da (ve numaralı menüde) `bloat.edge-remove` varken işaretli ya da kurulu tarayıcı yoksa
+  sarı uyarı + onay (varsayılan hayır). Tarayıcı katalogda `"browser": true`; kurulu denetimi `IPackageProvider`.
+- Testler: `tests/Unit/Recommended.Tests.ps1` (★ listesi, risk atamaları, sekmeler, gerçek veri) + `Menu.Tests.ps1`.
 
 ### Sonra bak
 - Bundle imzası (Authenticode) ya da `actions/attest-build-provenance`; `get.ps1`'e gömülü sürüm özeti.

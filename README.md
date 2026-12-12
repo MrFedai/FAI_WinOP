@@ -27,11 +27,20 @@ Undo the last run:
 & ([scriptblock]::Create((irm https://github.com/MrFedai/FAI_WinOP/releases/latest/download/get.ps1))) -Undo
 ```
 
-Without `-Profile` an interactive menu opens: **Programs**, then one line per tweak category (`Interface 7/9 ›`
-shows selected / available), then **Done**. Arrow keys move, Enter opens a list, Space marks, Esc goes back.
-Tweaks that do not fit this PC (for example NVIDIA settings without an NVIDIA card) are grey and cannot be selected.
-The marks start from the `fedai` profile; your last selection is saved to `%LOCALAPPDATA%\FAI_WinOP\menu-selection.json`
-and used as the starting point next time. Without a key-capable console (redirected input) the numbered menu opens.
+Without `-Profile` an interactive menu opens. The first line is **★ recommended (N)**, a three-state box
+(`[x]` all, `[~]` some, `[ ]` none): Space or Enter marks or clears every ★ row. Below it are six tabs, each showing
+selected / available (`Interface 7/10 ›`): **Programs · Interface · Cleanup & privacy · System · Graphics · Tools**,
+then **Other actions** and **Done**. Arrow keys move, Enter opens a tab, Space on a tab marks or clears the whole tab,
+Esc goes back. Inside a tab the ★ rows are on top; Space marks, Enter confirms, Esc cancels. Colours follow the risk
+level: green Safe, yellow Caution (asked once at the start of the run), red Risk (type `YES`).
+Tweaks that do not fit this PC (for example NVIDIA settings without an NVIDIA card) are grey, cannot be selected and
+are not counted in ★.
+
+On the first start the ★ rows are marked (`profiles/recommended.json`, also usable as `-Profile recommended`). Your
+last selection is saved to `%LOCALAPPDATA%\FAI_WinOP\menu-selection.json` and used as the starting point next time;
+**Other actions** resets the marks to ★ recommended or to the personal `fedai` profile. If Edge removal is marked but no
+other browser is marked or installed, Done warns and asks before going on (default: no).
+Without a key-capable console (redirected input) the numbered menu opens.
 
 ## What the `fedai` profile does
 
