@@ -427,7 +427,8 @@ function Invoke-FaiMenuInteractive {
 
     $ui = $Context.Prompt
     $profileNames = @()
-    try { $profileNames = @(Get-FaiEmbeddedProfileName) } catch { $profileNames = @() }
+    # Ad dizisi tek nesne döner (return ,): @() ile sarılırsa ilk öğe dizinin kendisi olur, profil yüklenmez.
+    try { $profileNames = Get-FaiEmbeddedProfileName } catch { $profileNames = @() }
     if ($null -eq $DefaultProfile -and $profileNames.Count -gt 0) {
         try { $DefaultProfile = Import-FaiEmbeddedProfile -Name $profileNames[0] }
         catch { $Context.Logger.Warn(('Profile {0} could not be loaded, nothing is marked: {1}' -f $profileNames[0], $_.Exception.Message)) }
@@ -553,7 +554,7 @@ function Invoke-FaiMenu {
             '0' { return [int]$script:FaiMenuFailed }
             'q' { return [int]$script:FaiMenuFailed }
             '1' {
-                $names = @(Get-FaiEmbeddedProfileName)
+                $names = Get-FaiEmbeddedProfileName
                 Write-Host ''
                 for ($i = 0; $i -lt $names.Count; $i++) { Write-Host ('  {0}  {1}' -f ($i + 1), $names[$i]) }
                 Write-Host '  f  Enter a file path or https URL'

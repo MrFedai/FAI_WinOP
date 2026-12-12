@@ -84,6 +84,13 @@ Describe 'Tuşlu menü (7.8)' {
         $ctx.Files.WriteCount | Should -Be 0
     }
 
+    It 'profil verilmezse varsayılan işaretler ilk gömülü profilden (fedai)' {
+        $ctx = New-Ctx -Keys @('Escape')
+        Invoke-FaiMenu -Context $ctx -Catalog (New-TestCatalog) -AppCatalog (New-TestAppCatalog) -StatePath '' 6>$null | Should -Be 0
+        $ctx.Prompt.Frames[0][0] | Should -Be "FAI_WinOP — choose what to apply (defaults: profile 'fedai')"
+        @($ctx.Logger.Entries | Where-Object { $_.Level -eq 'WARN' }).Count | Should -Be 0
+    }
+
     It "Programs bölümü 'Which programs?' sorar; varsayılan işaretli uygulama [x]" {
         $ctx = New-Ctx -Keys @('Enter', 'Escape', 'Escape')
         Invoke-Menu $ctx | Should -Be 0

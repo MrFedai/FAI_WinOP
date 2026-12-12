@@ -505,6 +505,15 @@ Describe 'Menü' {
         $ctx.Registry.GetValue($script:Key, 'Gamma') | Should -Be 1
     }
 
+    It 'profil seçimi: numarayla gömülü profil (fedai) listelenir ve yüklenir' {
+        # 1: profil · 1: ilk gömülü profil · b: geri (çalıştırmadan) · 0
+        $ctx = New-Env -Answers @('1', '1', 'b', '0')
+        $screen = Get-Screen { Invoke-FaiMenu -Context $ctx -Catalog (New-TestCatalog) }
+        $screen | Should -Contain '  1  fedai'
+        @($screen | Where-Object { $_ -like 'ERROR:*' }).Count | Should -Be 0
+        @($ctx.Prompt.Asked | ForEach-Object { $_.Message }) | Should -Contain "Profile 'fedai' — P: preview, A: apply, B: back"
+    }
+
     It 'araçlar: Caution araç onayla uygulanır' {
         $ctx = New-Env -Answers @('5', '1', 'a', 'Y', '0')
         Invoke-Quiet { Invoke-FaiMenu -Context $ctx -Catalog (New-TestCatalog) } | Should -Be 0
