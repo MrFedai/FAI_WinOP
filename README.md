@@ -29,12 +29,14 @@ Undo the last run:
 
 Without `-Profile` an interactive menu opens. The first line is **★ recommended (N)**, a three-state box
 (`[x]` all, `[~]` some, `[ ]` none): Space or Enter marks or clears every ★ row. Below it are six tabs, each showing
-selected / available (`Interface 7/10 ›`): **Programs · Interface · Cleanup & privacy · System · Graphics · Tools**,
-then **Other actions** and **Done**. Arrow keys move, Enter opens a tab, Space on a tab marks or clears the whole tab,
-Esc goes back. Inside a tab the ★ rows are on top; Space marks, Enter confirms, Esc cancels. Colours follow the risk
+selected / available (`Interface 7/10 ›`): **Programs · Interface · Cleanup & privacy · System · Graphics**,
+then **Other actions** and **Done**. Arrow keys move, Enter opens a tab, Space on a tab marks or clears the whole tab.
+Esc does nothing on this screen; leave the program with Ctrl+C. Inside a tab the ★ rows are on top; Space marks,
+Enter confirms, Esc cancels and goes back. **Other actions** also lists the one-off tools (for example restart to
+UEFI / BIOS settings), each asked before it runs. Colours follow the risk
 level: green Safe, yellow Caution (asked once at the start of the run), red Risk (type `YES`).
-Tweaks that do not fit this PC (for example NVIDIA settings without an NVIDIA card) are grey, cannot be selected and
-are not counted in ★.
+Tweaks that do not fit this PC are grey, cannot be selected and are not counted in ★; the row says why
+(`needs an NVIDIA GPU`, `needs Windows Home (this is Pro)`).
 
 On the first start the ★ rows are marked (`profiles/recommended.json`, also usable as `-Profile recommended`). Your
 last selection is saved to `%LOCALAPPDATA%\FAI_WinOP\menu-selection.json` and used as the starting point next time;

@@ -1,9 +1,10 @@
 ﻿# Etkileşimli menü (profil verilmeden çalıştırılınca). Girdi yalnız $Context.Prompt'tan gelir (testte FakePromptProvider).
 #
 # Tuşlu yol (7.8; Prompt.IsInteractive): iki düzey ListPicker. Ana ekran: en üstte üç durumlu '[x] ★ recommended (N)'
-# (hepsi [x] / bazısı [~] / hiçbiri [ ]; Space ya da Enter bütün ★ satırlarını işaretler / kaldırır), sonra 6 sekme
-# ('Programs' = uygulama kataloğu, ardından Get-FaiMenuGroup: 'Interface 7/9 ›' seçili / seçilebilir), 'Other actions ›'
-# (★ ya da profil varsayılanı, geri al, Windows Update), en altta 'Done'. Sekmede Enter girer, Space bütün sekmeyi
+# (hepsi [x] / bazısı [~] / hiçbiri [ ]; Space ya da Enter bütün ★ satırlarını işaretler / kaldırır), sonra 5 sekme
+# ('Programs' = uygulama kataloğu, ardından Get-FaiMenuGroup: 'Interface 7/9 ›' seçili / seçilebilir; Tool tweakler
+# sekmede değil), 'Other actions ›' (★ ya da profil varsayılanı, geri al, Windows Update, araçlar: ör. BIOS'a yeniden
+# başlatma), en altta 'Done'. Ana ekranda Esc bir şey yapmaz; çıkış yalnız Ctrl+C (girdi biterse de kapanır). Sekmede Enter girer, Space bütün sekmeyi
 # işaretler / kaldırır; bölümde ★ satırlar üstte, Space işaretler, Enter onaylar, Esc değişikliği geri alıp döner.
 # Koşulu tutmayan tweak gri, seçilemez (Note'ta koşul) ve ★ sayımına girmez. Varsayılan işaretler: kayıtlı son seçim
 # (7.9), yoksa / bozuksa (uyarıyla) ★ recommended (profiles/recommended.json). Done: bloat.edge-remove işaretliyken
@@ -311,6 +312,7 @@ function New-FaiMenuSection {
         Tuşlu menünün bölümleri: @{ Key; Label; Picker } listesi. 'programs' (uygulama kataloğu boş değilse; satır kimliği
         'app.<id>'), sonra Get-FaiMenuCategory sırasıyla sekmeler. Koşulu tutmayan tweak Disabled, Note'ta koşul.
         Star (★ recommended satır kimlikleri) içindeki satırlar bölümün üstünde, başlıkları '★ ' ile.
+        Tool tweakler bölümlere girmez ('Other actions' listesinde ayrı satır); yalnız araçlardan oluşan sekme çıkmaz.
     #>
     [CmdletBinding()]
     param(
@@ -340,9 +342,11 @@ function New-FaiMenuSection {
         $out.Add(@{ Key = 'programs'; Label = 'Programs'; Picker = $p })
     }
     foreach ($c in (Get-FaiMenuCategory -Catalog $Catalog)) {
+        $rows = @($c.Tweaks | Where-Object { -not $_.Tool })
+        if ($rows.Count -eq 0) { continue }
         $p = [ListPicker]::new($c.Label, $true)
         $p.KeepResultLine = $false
-        $tweaks = @(@($c.Tweaks | Where-Object { $Star.Contains([string]$_.Id) }) + @($c.Tweaks | Where-Object { -not $Star.Contains([string]$_.Id) }))
+        $tweaks = @(@($rows | Where-Object { $Star.Contains([string]$_.Id) }) + @($rows | Where-Object { -not $Star.Contains([string]$_.Id) }))
         foreach ($t in $tweaks) {
             $title = [string]$t.Title
             if ($Star.Contains([string]$t.Id)) { $title = '★ ' + $title }
@@ -351,15 +355,14 @@ function New-FaiMenuSection {
             $it.Color = Get-FaiRiskColor $t.Risk
             $tags = @()
             if ($t.Risk -ne 'Safe') { $tags += $t.Risk }
-            if ($t.Tool) { $tags += 'tool' }
             if ($t.AlwaysConfirm) { $tags += 'asks every time' }
             $it.Note = $tags -join ', '
             $why = ''
             # Koşul okunamazsa satır açık kalır; motor çalışırken yine denetler.
-            try { $why = $t.FirstFailedCondition($Context.SystemInfo) } catch { $why = '' }
+            try { $why = $t.FirstFailedConditionNote($Context.SystemInfo) } catch { $why = '' }
             if ($why) {
                 $it.Disabled = $true
-                $it.Note = 'condition not met: ' + $why
+                $it.Note = $why
             }
         }
         $out.Add(@{ Key = 'cat.' + $c.Name; Label = $c.Label; Picker = $p })
@@ -523,7 +526,8 @@ function New-FaiMenuRunProfile {
 function Invoke-FaiMenuInteractive {
     <#
     .SYNOPSIS
-        Tuşlu iki düzeyli menü (7.8 / 7.9). Esc ana ekranda menüyü kapatır; Done → Apply uygulayıp kapatır.
+        Tuşlu iki düzeyli menü (7.8 / 7.9). Ana ekranda Esc hiçbir şey yapmaz (çıkış yalnız Ctrl+C; girdi biterse menü
+        kapanır); alt listede Esc geri döner. Done → Apply uygulayıp kapatır.
         Çıkış kodu: uygulanan işlerden biri hatalıysa 1, yoksa 0.
     .PARAMETER Recommended
         ★ recommended kümesi ve kayıtlı seçim yoksa varsayılan işaretler; $null ise gömülü 'recommended' profili
@@ -566,7 +570,9 @@ function Invoke-FaiMenuInteractive {
     $main = [ListPicker]::new('', $false)
     $main.KeepResultLine = $false
     $main.ReturnKeys = @('Space')
-    $main.Help = '↑↓ move · Space mark ★ / whole tab · Enter open · i details · Esc exit'
+    # Çıkış yalnız Ctrl+C (konsolun varsayılanı; ListPicker.Show finally'si imleci geri getirir). Esc ana ekranda sessiz.
+    $main.IgnoreEscape = $true
+    $main.Help = '↑↓ move · Space mark ★ / whole tab · Enter open · i details · Ctrl+C exit'
     $rec = $null
     if ($null -ne $Recommended) {
         $rec = $main.Add('recommended', '')
@@ -578,7 +584,9 @@ function Invoke-FaiMenuInteractive {
         $it.Detail = 'Enter opens the list; Space marks / clears the whole tab. In the list: Space marks, Enter confirms, Esc goes back without changes.'
     }
     $more = $main.Add('more', 'Other actions ›')
-    $more.Detail = 'Reset the marks to ★ recommended or a profile, undo the last session, pause / resume Windows Update.'
+    $more.Detail = 'Reset the marks to ★ recommended or a profile, undo the last session, pause / resume Windows Update, run a tool.'
+    # Tool tweakler (ör. BIOS'a yeniden başlatma) sekme satırı olmaz; burada başlığıyla çalıştırılır.
+    $toolTweaks = @($Catalog.Values | Where-Object { $_.Tool } | Sort-Object Id)
     $done = $main.Add('done', 'Done')
     $done.Detail = 'Saves this selection for next time, then asks: preview or apply.'
 
@@ -594,7 +602,11 @@ function Invoke-FaiMenuInteractive {
         $main.Title = 'FAI_WinOP — choose what to apply (defaults: {0})' -f $source
         $done.Note = '{0} selected' -f $total
         $r = $main.Show($ui)
-        if ($r.Status -ne 'Ok') { return [int]$script:FaiMenuFailed }
+        if ($r.Status -ne 'Ok') {
+            # Esc ana ekranda yok sayılır; yalnız girdi bitişi (ya da etkileşimsiz) menüyü kapatır.
+            if ($r.InputEnded -or $r.Status -ne 'Cancelled') { return [int]$script:FaiMenuFailed }
+            continue
+        }
 
         if ($r.Id -eq 'recommended') {
             Switch-FaiMenuStar -Sections $sections -Star $star
@@ -624,6 +636,14 @@ function Invoke-FaiMenuInteractive {
             [void]$mp.Add('undo', 'Undo the last session')
             [void]$mp.Add('pause', 'Pause Windows Update for 365 days')
             [void]$mp.Add('resume', 'Resume Windows Update')
+            foreach ($tt in $toolTweaks) {
+                $ti = $mp.Add('tool:' + [string]$tt.Id, [string]$tt.Title)
+                $ti.Detail = ('{0} ({1})' -f $tt.Description, $tt.Id)
+                $ti.Color = Get-FaiRiskColor $tt.Risk
+                $why = ''
+                try { $why = $tt.FirstFailedConditionNote($Context.SystemInfo) } catch { $why = '' }
+                if ($why) { $ti.Disabled = $true; $ti.Note = $why }
+            }
             $mr = $mp.Show($ui)
             if ($mr.Status -ne 'Ok') { continue }
             if ($mr.Id -eq 'recommended') {
@@ -638,6 +658,13 @@ function Invoke-FaiMenuInteractive {
                     Set-FaiMenuMark -Sections $sections -FaiProfile $base
                 }
                 catch { Write-Host ('ERROR: {0}' -f $_.Exception.Message) -ForegroundColor Red }
+            }
+            elseif ($mr.Id -like 'tool:*') {
+                $toolId = $mr.Id.Substring(5)
+                $tp = New-FaiSelectionProfile -Ids @($toolId) -Catalog $Catalog -Name 'tool'
+                $null = Invoke-FaiMenuRun -Context $Context -Title ([string]$Catalog[$toolId].Title) -Action {
+                    param($cx) Invoke-FaiEngine -FaiProfile $tp -Context $cx -Catalog $Catalog -AllowTools
+                }
             }
             elseif ($mr.Id -eq 'undo') { Invoke-FaiMenuUndo -Context $Context -Catalog $Catalog -AppCatalog $AppCatalog }
             elseif ($mr.Id -eq 'pause') { $null = Invoke-FaiMenuRun -Context $Context -Title 'Pause updates' -Action { param($cx) Invoke-FaiUpdatesSwitch -Context $cx -Off } }

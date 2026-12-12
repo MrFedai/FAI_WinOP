@@ -8,7 +8,8 @@
     parametrelerle çağırır. Sorular, menü, Y/n / YES onayları, PARTIAL okuma ve rapor gerçekteki gibi akar;
     bütün "yazma"lar bellekteki Fake sağlayıcılara gider. Yedek (BackupStore) geçici klasörde, sonunda silinir.
     Fake sistem temiz Windows 11 görünümüyle başlar (Initialize-FakeShellState); geri kalanı boş, durum okuması
-    "uygulanmamış" görür.
+    "uygulanmamış" görür. Simüle edilen PC bütün koşulları tutar (NVIDIA + AMD GPU, Windows Home): menüde gri satır
+    kalmaz; gerçek makinede koşulu tutmayan satır gri olur.
 
 .EXAMPLE
     pwsh -NoProfile -File tools/Try-Flow.ps1                      # menü (tuşlu liste)
@@ -50,7 +51,12 @@ try {
     $tryCtx = New-FakeContext -BackupRoot $tryBackup
     Initialize-FakeShellState -Ctx $tryCtx
     $tryCtx.Prompt = [WindowsPromptProvider]::new()
+    # Bütün koşulları tutan makine: her menü satırı görünür ve seçilebilir (NVIDIA + AMD + Home).
+    $tryCtx.SystemInfo.Nvidia = $true
+    $tryCtx.SystemInfo.Amd = $true
+    $tryCtx.SystemInfo.Edition = 'Core'
     Write-Host 'SIMULATION: Fake providers, nothing is written to Windows or to this machine.' -ForegroundColor Magenta
+    Write-Host 'Simulated PC: NVIDIA + AMD GPU, Windows Home, so every menu row is available (a real PC greys out rows it does not match). Exit: Ctrl+C.' -ForegroundColor Magenta
     $tryCode = Invoke-FaiCli -Bound $tryBound -Context $tryCtx
     Write-Host ''
     Write-Host ('SIMULATION done: exit code {0}, fake writes {1}.' -f $tryCode, (Get-FakeWriteCount $tryCtx)) -ForegroundColor Magenta

@@ -1,7 +1,8 @@
 ﻿# Ortak liste bileşeni (tuşla gezinme): tek seçim (bölüm listesi: Enter girer) ve çok seçim (Space işaretler,
 # Enter onaylar). Ekrana yazma ve tuş okuma yalnız IPromptProvider'dan (testte FakePromptProvider kuyruğu / ekran kaydı).
 #   ↑↓ gezin (devre dışı satır atlanır), PageUp/PageDown/Home/End, Space işaretle (çok seçim), a hepsi, n hiçbiri,
-#   i ayrıntı aç/kapa, Enter onayla / gir, Esc geri (iptal). Girdi biterse ('') Esc sayılır (güvenli varsayılan).
+#   i ayrıntı aç/kapa, Enter onayla / gir, Esc geri (iptal). Girdi biterse ('') iptal sayılır (güvenli varsayılan); Result.InputEnded Esc'ten ayırır.
+#   IgnoreEscape: Esc hiçbir şey yapmaz (ana ekran; çıkış yalnız Ctrl+C), girdi bitişi yine kapatır.
 # Pencereden uzun liste kayar; kapanınca liste silinir, tek satır sonuç kalır (KeepResultLine).
 # Etkileşimli değilse (IsInteractive $false) hiçbir şey çizmez, Status = 'NotInteractive' döner: çağıran ReadLine'a düşer.
 # ReturnKeys: Enter gibi listeyi 'Ok' ile kapatan ek tuşlar (ör. ana ekranda Space); hangi tuşla kapandığı Result.Key'de.
@@ -41,6 +42,8 @@ class ListPickerResult {
     [int[]] $SelectedIndexes = @()
     # Listeyi kapatan tuş ('Enter' ya da ReturnKeys'ten biri); iptalde boş.
     [string] $Key = ''
+    # Girdi bitti (EOF / boş tuş): Status 'Cancelled' ama kullanıcı Esc'e basmadı. Çağıran bunu kapanma nedeni sayar.
+    [bool] $InputEnded = $false
 }
 
 class ListPicker {
@@ -65,6 +68,10 @@ class ListPicker {
     [string[]] $ReturnKeys = @()
     # Listeyi son kapatan tuş (Result.Key).
     [string] $LastKey = ''
+    # $true ise Esc listeyi kapatmaz, hiçbir şey yapmaz (ana ekran: çıkış yalnız Ctrl+C). Girdi bitişi yine kapatır.
+    [bool] $IgnoreEscape = $false
+    # Son kapanış girdi bitişinden mi (Result.InputEnded).
+    [bool] $LastInputEnded = $false
 
     ListPicker() { }
     ListPicker([string] $Title, [bool] $Multi) {
@@ -191,8 +198,8 @@ class ListPicker {
                     return 'Ok'
                 }
             }
-            'Escape' { return 'Cancelled' }
-            '' { return 'Cancelled' }
+            'Escape' { if (-not $this.IgnoreEscape) { return 'Cancelled' } }
+            '' { $this.LastInputEnded = $true; return 'Cancelled' }
         }
         return ''
     }
@@ -311,6 +318,7 @@ class ListPicker {
         }
         $this.NormalizeCursor()
         $this.LastKey = ''
+        $this.LastInputEnded = $false
         $before = New-Object 'System.Collections.Generic.List[bool]'
         foreach ($it in $this.Items) { $before.Add([bool]$it.Checked) }
 
@@ -336,6 +344,7 @@ class ListPicker {
             for ($i = 0; $i -lt $this.Items.Count; $i++) { $this.Items[$i].Checked = $before[$i] }
         }
         $result.Status = $status
+        $result.InputEnded = $this.LastInputEnded
         if ($status -eq 'Ok') { $result.Key = $this.LastKey }
         $result.Index = $this.Cursor
         if ($this.Cursor -ge 0) { $result.Id = $this.Items[$this.Cursor].Id }

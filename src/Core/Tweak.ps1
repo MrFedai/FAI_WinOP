@@ -191,4 +191,12 @@ class Tweak {
         }
         return ''
     }
+
+    # Menü için: sağlanmayan ilk koşulun anlaşılır metni ('needs Windows Home (this is Pro)'); hepsi sağlanıyorsa boş.
+    [string] FirstFailedConditionNote([ISystemInfoProvider] $Sys) {
+        foreach ($c in $this.Conditions) {
+            if (-not $c.Test($Sys)) { return $c.Explain($Sys) }
+        }
+        return ''
+    }
 }

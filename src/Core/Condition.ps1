@@ -101,6 +101,29 @@ class Condition {
         return $result
     }
 
+    # Koşul sağlanmadığında kullanıcıya gösterilen metin: gerekeni ve olanı söyler ('needs Windows Home (this is Pro)').
+    [string] Explain([ISystemInfoProvider] $Sys) {
+        switch ($this.Name) {
+            'IsLaptop' { if ($this.Negate) { return 'not for laptops' }; return 'needs a laptop' }
+            'HasNvidia' { if ($this.Negate) { return 'not for PCs with an NVIDIA GPU' }; return 'needs an NVIDIA GPU' }
+            'HasAmdGpu' { if ($this.Negate) { return 'not for PCs with an AMD GPU' }; return 'needs an AMD GPU' }
+            'HasIntelGpu' { if ($this.Negate) { return 'not for PCs with an Intel GPU' }; return 'needs an Intel GPU' }
+            'Edition' {
+                $want = @(@($this.Value) | ForEach-Object { [Condition]::EditionName([string]$_) })
+                return ('needs Windows {0} (this is {1})' -f ($want -join ' or '), [Condition]::EditionName($Sys.GetEdition()))
+            }
+            'MinBuild' { return ('needs Windows build {0} or newer (this is {1})' -f $this.Value, $Sys.GetBuild()) }
+            'MinRamGB' { return ('needs at least {0} GB RAM (this PC has {1} GB)' -f $this.Value, [Math]::Round($Sys.GetRamGB(), 1)) }
+        }
+        return $this.Describe()
+    }
+
+    # Sürüm kodunu (Core = Home) menü metnine uygun ada çevirir.
+    static [string] EditionName([string] $Edition) {
+        if ([string]::Equals($Edition, 'Core', [System.StringComparison]::OrdinalIgnoreCase)) { return 'Home' }
+        return $Edition
+    }
+
     [string] Describe() {
         $text = $this.Name
         if ($null -ne $this.Value) { $text = '{0} {1}' -f $this.Name, (@($this.Value) -join '/') }

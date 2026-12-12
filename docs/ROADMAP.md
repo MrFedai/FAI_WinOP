@@ -128,8 +128,8 @@ install.ps1 [-Profile <ad|yol|url>] [-DryRun] [-Unattended] [-Undo [-Only <id,..
 - `-Undo [<oturum>]` PowerShell'de hem anahtar hem isteğe bağlı değer olamaz → `-Undo` + `-Session <oturum>` (Faz 8).
 - `-Undo -SkipFailed`: geri alınamayan kayıtlar atlanır, oturum kapanır (v0.1.1); verilmezse yeniden `-Undo` yalnız kalanları dener.
 - `-Undo -Only <id,...>` (7.6): yalnız o tweak'lerin kayıtları, geri alınmamış bütün oturumlarda yeniden eskiye (`-Session` ile yalnız o oturum); oturumun kalanı açık kalır, bütün kayıtlar bitince kapanır. Kaydı olmayan kimlik atlandı, katalogda olmayan hata; `-Skip` / `-Profile` ile reddedilir.
-- `-Profile` yoksa etkileşimli menü: en üstte üç durumlu `★ recommended (N)`, sonra 6 sekme (Programs · Interface ·
-  Cleanup & privacy · System · Graphics · Tools) → onay kutulu liste, risk renkleriyle (ayrıntı: "Sonraki sürüm — ★ recommended").
+- `-Profile` yoksa etkileşimli menü: en üstte üç durumlu `★ recommended (N)`, sonra 5 sekme (Programs · Interface ·
+  Cleanup & privacy · System · Graphics) → onay kutulu liste, risk renkleriyle (ayrıntı: "Sonraki sürüm — ★ recommended").
 - `-ExportLayout`: mevcut görev çubuğu sabitlemeleri + Başlat düzeni + masaüstü simgeleri profile yazılır.
 
 ### 2.5 Repo yapısı
@@ -631,10 +631,16 @@ Kaynak: kullanıcı isteği 12.12.2026 (LinOP v4.2.0'daki gibi tek `★ recommen
   sarı satırlar koşu başında sorulur, `-Unattended`'da atlanır). Menü ilk açılışta ★ işaretli; kayıtlı seçim varsa o kazanır.
   `fedai` kişisel profil olarak kalır (`-Profile fedai`, "Other actions"). `-Profile recommended` de çalışır.
 - [x] **Ana ekran** — en üstte üç durumlu `[x] / [~] / [ ] ★ recommended (N)`: Space ya da Enter bütün ★ satırlarını
-  işaretler / kaldırır, koşulu tutmayan ★ sayılmaz; sekme satırında Space bütün sekme. 6 sekme: Programs · Interface (ui) ·
-  Cleanup & privacy (bloat + privacy) · System (setup + system + power + sound) · Graphics (graphics + gaming) · Tools
-  (refresh) — yalnız menü gruplaması (`Get-FaiMenuGroup`), tweak `Category` aynı; numaralı menü, `-List`, `-Status` de.
-  Bölümde ★ satırlar üstte. "Other actions": `Reset the marks to ★ recommended` + profil satırları.
+  işaretler / kaldırır, koşulu tutmayan ★ sayılmaz; sekme satırında Space bütün sekme. 5 sekme: Programs · Interface (ui) ·
+  Cleanup & privacy (bloat + privacy) · System (setup + system + power + sound) · Graphics (graphics + gaming) —
+  yalnız menü gruplaması (`Get-FaiMenuGroup`), tweak `Category` aynı; numaralı menü, `-List`, `-Status` de (orada
+  Tools = refresh kalır). `Tool = $true` tweakler (ör. `refresh.reboot-to-bios`) tuşlu menüde sekme satırı olmaz:
+  "Other actions" listesinde başlığıyla durur, Preview / Apply / Back ile çalışır (`-AllowTools`).
+  Bölümde ★ satırlar üstte. "Other actions": `Reset the marks to ★ recommended` + profil satırları + araçlar.
+- [x] **Esc / çıkış** — ana ekranda Esc hiçbir şey yapmaz, çıkış yalnız Ctrl+C (`ListPicker.IgnoreEscape`; girdi bitişi
+  — EOF / boş tuş — menüyü yine kapatır, `Result.InputEnded` Esc'ten ayırır); alt listede Esc geri döner. Koşul notu
+  gerekeni ve olanı söyler (`Condition.Explain`: `needs Windows Home (this is Pro)`, `needs an NVIDIA GPU`).
+  `tools/Try-Flow.ps1` simülasyonu NVIDIA + AMD + Home makine sayar (bütün satırlar seçilebilir).
 - [x] **Risk renkleri** — Caution → Safe: `bloat.remove`, `setup.default-browser`; Safe → Caution: `setup.mmagent-off`,
   `system.timer-resolution`, `power.plan`; Caution → Risk: `setup.edition-pro`. `graphics.p0-state` katalogdan kalktı.
 - [x] **Edge koruması** — Done'da (ve numaralı menüde) `bloat.edge-remove` varken işaretli ya da kurulu tarayıcı yoksa

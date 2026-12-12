@@ -97,6 +97,29 @@ Describe 'ListPicker: tek seçim' {
         $r.Status | Should -Be 'Cancelled'
     }
 
+    It 'Esc ile girdi bitişi ayrılır: Esc → InputEnded yok, girdi sonu → InputEnded' {
+        $r = (New-Picker $false 3).Show((New-Ui @('Escape')))
+        $r.Status | Should -Be 'Cancelled'
+        $r.InputEnded | Should -BeFalse
+        $r = (New-Picker $false 3).Show((New-Ui @('Down')))
+        $r.Status | Should -Be 'Cancelled'
+        $r.InputEnded | Should -BeTrue
+    }
+
+    It 'IgnoreEscape: Esc listeyi kapatmaz (menü sürer), girdi bitince kapanır' {
+        $p = New-Picker $false 3
+        $p.IgnoreEscape = $true
+        $u = New-Ui @('Escape', 'Down', 'Escape', 'Enter')
+        $r = $p.Show($u)
+        $r.Status | Should -Be 'Ok'
+        $r.Id | Should -Be 'id2'
+        $p2 = New-Picker $false 3
+        $p2.IgnoreEscape = $true
+        $r2 = $p2.Show((New-Ui @('Escape', 'Escape')))
+        $r2.Status | Should -Be 'Cancelled'
+        $r2.InputEnded | Should -BeTrue
+    }
+
     It 'Space / a / n tek seçimde bir şey işaretlemez' {
         $p = New-Picker $false 3
         $r = $p.Show((New-Ui @('Space', 'a', 'Enter')))

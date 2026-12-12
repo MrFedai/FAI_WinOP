@@ -88,7 +88,7 @@ Describe 'Risk düzeyleri (renk)' {
 }
 
 Describe 'Menü sekmeleri (gerçek katalog)' {
-    It '6 sekme sırayla: Programs · Interface · Cleanup & privacy · System · Graphics · Tools' {
+    It 'ana ekranda 5 sekme sırayla: Programs · Interface · Cleanup & privacy · System · Graphics (Tools sekmesi yok)' {
         $cats = Get-FaiMenuCategory -Catalog $script:Catalog
         @($cats | ForEach-Object { $_.Label }) | Should -Be @('Interface', 'Cleanup & privacy', 'System', 'Graphics', 'Tools')
         $byName = @{}
@@ -100,13 +100,13 @@ Describe 'Menü sekmeleri (gerçek katalog)' {
         $byName['tools'] | Should -Be @('refresh')
 
         $ctx = New-FakeContext -BackupRoot (Join-Path $TestDrive 'tabs')
-        $ctx.Prompt.EnqueueKeys(@('Escape'))
+        $ctx.Prompt.EnqueueKeys(@('Escape'))   # ana ekranda Esc yok sayılır; kuyruk bitince (girdi sonu) menü kapanır
         Invoke-FaiMenu -Context $ctx -Catalog $script:Catalog -AppCatalog $script:AppCatalog -StatePath '' 6>$null | Should -Be 0
         $f = $ctx.Prompt.Frames[0]
         $f[0] | Should -Be 'FAI_WinOP — choose what to apply (defaults: ★ recommended)'
         $f[1] | Should -Match '^> \[x\] ★ recommended \(\d+\)$'
-        @($f[2..7] | ForEach-Object { ($_.Substring(2) -replace ' \d+/\d+ ›$', '') }) | Should -Be @('Programs', 'Interface', 'Cleanup & privacy', 'System', 'Graphics', 'Tools')
+        @($f[2..6] | ForEach-Object { ($_.Substring(2) -replace ' \d+/\d+ ›$', '') }) | Should -Be @('Programs', 'Interface', 'Cleanup & privacy', 'System', 'Graphics')
         $f[2] | Should -Be '  Programs 6/12 ›'
-        $f[8] | Should -Be '  Other actions ›'
+        $f[7] | Should -Be '  Other actions ›'
     }
 }

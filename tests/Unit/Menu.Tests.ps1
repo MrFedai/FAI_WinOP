@@ -132,7 +132,7 @@ Describe 'Tuşlu menü (7.8)' {
         $ctx = New-Ctx -Keys @('End', 'Up', 'Up', 'Enter', 'Space', 'Enter', 'Escape')
         Invoke-Menu $ctx | Should -Be 0
         $screen = $ctx.Prompt.Frames[4]
-        $screen[1] | Should -Be '  [-] ★ Title graphics.nv  — condition not met: HasNvidia'
+        $screen[1] | Should -Be '  [-] ★ Title graphics.nv  — needs an NVIDIA GPU'
         $line = @($ctx.Prompt.ScreenLog | Where-Object { $_.Op -eq 'Write' -and $_.Text -like '*graphics.nv*' })[0]
         $line['Color'] | Should -Be 'DarkGray'
         # Space işaretlemedi: sayaç hâlâ 0/0, ★ hâlâ hepsi (2).
@@ -197,7 +197,7 @@ Describe '★ recommended kutusu' {
             'Down', 'Down', 'Enter', 'Down', 'Space', 'Enter', 'Up', 'Up',  # Interface: beta (★ dışı) işaretlenir
             'Enter',                                                      # ★: hepsi → hiçbiri
             'Down', 'Down', 'Enter', 'Up', 'Space', 'Enter', 'Up', 'Up',  # Interface: ★ alpha → bazısı
-            'Space', 'Space', 'Escape')                                   # bazısı → hepsi → hiçbiri
+            'Space', 'Space')                                             # bazısı → hepsi → hiçbiri; kuyruk bitince menü kapanır
         Invoke-Menu $ctx | Should -Be 0
         $main = @($ctx.Prompt.Frames | Where-Object { $_[0] -like 'FAI_WinOP*' })
         $rows = @($main | ForEach-Object { $_[1].Substring(2) })
@@ -222,7 +222,7 @@ Describe '★ recommended kutusu' {
         # ★ iki kez: hiçbiri → hepsi; Graphics'te gri ★ satır işaretsiz.
         $ctx.Prompt.Frames[2][1] | Should -Be '> [x] ★ recommended (2)'
         $graphics = @($ctx.Prompt.Frames | Where-Object { $_[0] -like 'Graphics*' })[0]
-        $graphics[1] | Should -Be '  [-] ★ Title graphics.nv  — condition not met: HasNvidia'
+        $graphics[1] | Should -Be '  [-] ★ Title graphics.nv  — needs an NVIDIA GPU'
         $ctx.Prompt.Frames[5][5] | Should -Be '> Graphics 0/0 ›'
     }
 
@@ -384,5 +384,76 @@ Describe 'Son seçim hatırlanır (7.9)' {
         $ctx.Files.WriteCount | Should -Be 0
         @($ctx.Logger.Entries | Where-Object { $_.Level -eq 'WARN' }).Count | Should -Be 0
         $ctx.Registry.GetValue($script:Key, 'Beta') | Should -Be 1
+    }
+}
+
+Describe 'Ana ekranda Esc, Other actions araçları, koşul metni' {
+    BeforeAll {
+        function New-ToolCatalog {
+            $c = New-TestCatalog
+            $d = @{
+                Id = 'refresh.tool-x'; Title = 'Tool X'; Description = 'a tool'; Category = 'refresh'; Risk = 'Caution'; Tool = $true
+                Actions = @(@{ Type = 'Registry'; Path = $script:Key; Name = 'ToolX'; Value = 1; Kind = 'DWord' })
+            }
+            $t = [Tweak]::FromHashtable($d, 'test')
+            $c[$t.Id] = $t
+            return $c
+        }
+        function Invoke-ToolMenu([object] $Ctx) {
+            return (Invoke-FaiMenu -Context $Ctx -Catalog (New-ToolCatalog) -AppCatalog (New-TestAppCatalog) -Recommended (New-BaseProfile) -StatePath '' 6>$null)
+        }
+    }
+
+    It 'ana ekranda Esc menüyü kapatmaz; yardım satırı Ctrl+C der; girdi bitince kapanır' {
+        $ctx = New-Ctx -Keys @('Escape', 'Escape', 'Down', 'Escape')
+        Invoke-Menu $ctx | Should -Be 0
+        $ctx.Prompt.Keys.Count | Should -Be 0
+        $ctx.Prompt.KeysRead.Count | Should -Be 5   # 4 tuş + girdi sonu ('')
+        $ctx.Prompt.Frames[0][-1] | Should -Match 'Ctrl\+C exit'
+        $ctx.Prompt.Frames[0][-1] | Should -Not -Match 'Esc'
+        $ctx.Prompt.CursorVisible | Should -BeTrue
+    }
+
+    It 'girdi hemen biterse menü kapanır (sonsuz döngü yok)' {
+        $ctx = New-Ctx -Keys @()
+        $ctx.Prompt.Interactive = $true
+        Invoke-Menu $ctx | Should -Be 0
+    }
+
+    It 'alt listede Esc ana ekrana döner, ana ekran sürer' {
+        $ctx = New-Ctx -Keys @('Down', 'Enter', 'Escape', 'Escape')
+        Invoke-Menu $ctx | Should -Be 0
+        $main = @($ctx.Prompt.Frames | Where-Object { $_[0] -like 'FAI_WinOP*' })
+        $main.Count | Should -BeGreaterThan 2   # alt listeden dönüşte ana ekran yeniden çizildi
+        $sub = @($ctx.Prompt.Frames | Where-Object { $_[0] -like 'Which programs?*' })
+        $sub.Count | Should -BeGreaterThan 0
+        $sub[0][-1] | Should -Match 'Esc back'
+    }
+
+    It 'Tool tweak sekmede yok (5 sekme), Other actions listesinde başlığıyla var ve çalıştırılabilir' {
+        # Other actions → son satır (Tool X) → Enter; Apply sorusunda 'Down' + Enter (Apply).
+        $ctx = New-Ctx -Keys @('End', 'Up', 'Enter', 'End', 'Enter', 'Down', 'Enter')
+        Invoke-ToolMenu $ctx | Should -Be 0
+        $main = $ctx.Prompt.Frames[0]
+        @($main | Where-Object { $_ -match 'Tools|Tool X' }).Count | Should -Be 0
+        $more = @($ctx.Prompt.Frames | Where-Object { $_[0] -like 'Other actions*' })[0]
+        @($more | Where-Object { $_ -match 'Tool X' }).Count | Should -Be 1
+        (Get-ItemPropertyValue -Path $script:Key -Name 'ToolX' -ErrorAction SilentlyContinue) | Should -BeNullOrEmpty
+        $ctx.Registry.WriteCount | Should -BeGreaterThan 0
+    }
+
+    It 'koşul notu gerekeni ve olanı söyler' {
+        $sys = [FakeSystemInfoProvider]::new()
+        $sys.Edition = 'Pro'
+        $t = New-T -Id 'ui.home' -Conditions @(@{ Edition = 'Core' })
+        $t.FirstFailedConditionNote($sys) | Should -Be 'needs Windows Home (this is Pro)'
+        (New-T -Id 'g.nv' -Conditions @('HasNvidia')).FirstFailedConditionNote($sys) | Should -Be 'needs an NVIDIA GPU'
+        (New-T -Id 'g.amd' -Conditions @('HasAmdGpu')).FirstFailedConditionNote($sys) | Should -Be 'needs an AMD GPU'
+        (New-T -Id 'g.lap' -Conditions @('IsLaptop')).FirstFailedConditionNote($sys) | Should -Be 'needs a laptop'
+        $sys.Laptop = $true
+        (New-T -Id 'g.dt' -Conditions @(@{ Not = 'IsLaptop' })).FirstFailedConditionNote($sys) | Should -Be 'not for laptops'
+        (New-T -Id 'g.b' -Conditions @(@{ MinBuild = 30000 })).FirstFailedConditionNote($sys) | Should -Be 'needs Windows build 30000 or newer (this is 26100)'
+        (New-T -Id 'g.r' -Conditions @(@{ MinRamGB = 64 })).FirstFailedConditionNote($sys) | Should -Be 'needs at least 64 GB RAM (this PC has 32 GB)'
+        (New-T -Id 'g.ok' -Conditions @(@{ Edition = 'Pro' })).FirstFailedConditionNote($sys) | Should -Be ''
     }
 }
