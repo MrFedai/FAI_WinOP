@@ -84,7 +84,7 @@ Describe 'Risk düzeyleri (renk)' {
 
     It 'graphics.p0-state katalogda, profillerde ve tweak belgesinde yok' {
         $script:Catalog.ContainsKey('graphics.p0-state') | Should -BeFalse
-        foreach ($f in @('profiles/recommended.json', 'profiles/fedai.json', 'docs/TWEAKS.md', 'README.md')) {
+        foreach ($f in @('profiles/recommended.json', 'profiles/fedai.json', 'docs/TWEAKS.md', 'docs/MENU.md', 'docs/PROFILES.md', 'README.md')) {
             (Get-Content -LiteralPath (Join-Path $script:FaiRepoRoot $f) -Raw) | Should -Not -Match 'p0-state' -Because $f
         }
     }

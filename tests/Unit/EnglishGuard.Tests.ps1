@@ -1,7 +1,7 @@
 ﻿#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5.0' }
 # v0.2.0 bekçisi (5.5): kullanıcıya görünen metin İngilizce kalsın. Kod dosyalarında yalnız dize belirteçleri
 # (tek / çift tırnak, here-string, çıplak argüman) taranır; yorumlar ve yorum tabanlı yardım bloğu taranmaz.
-# Veri ve belge dosyaları (JSON, README, docs/TWEAKS.md, docs/APPS.md) tümüyle taranır. Testler kapsam dışı.
+# Veri ve belge dosyaları (JSON, README, docs/ altındaki İngilizce belgeler) tümüyle taranır. Testler kapsam dışı.
 
 BeforeAll {
     $script:RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -50,11 +50,12 @@ Describe 'Kullanıcıya görünen metin İngilizce (bekçi)' {
         $hits -join [Environment]::NewLine | Should -BeNullOrEmpty
     }
 
-    It 'veri ve belgeler (JSON, README, TWEAKS.md, APPS.md): Türkçe harf yok' {
+    It 'veri ve belgeler (JSON, README, İngilizce docs): Türkçe harf yok' {
         $files = @(
             @(Get-ChildItem -Path (Join-Path $RepoRoot 'apps') -File -Filter '*.json')
             @(Get-ChildItem -Path (Join-Path $RepoRoot 'profiles') -File -Filter '*.json')
-            @(Get-Item (Join-Path $RepoRoot 'README.md'), (Join-Path $RepoRoot 'docs/TWEAKS.md'), (Join-Path $RepoRoot 'docs/APPS.md'))
+            @(Get-Item (Join-Path $RepoRoot 'README.md'))
+            @(@('TWEAKS', 'APPS', 'MENU', 'PROFILES', 'DEVELOPMENT') | ForEach-Object { Get-Item (Join-Path $RepoRoot "docs/$_.md") })
         )
         $hits = New-Object 'System.Collections.Generic.List[string]'
         foreach ($f in $files) {
