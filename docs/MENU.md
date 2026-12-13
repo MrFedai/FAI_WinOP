@@ -15,11 +15,12 @@ then **Other actions** and **Done**. Nothing runs until you choose **Done**.
 
 Without a key-capable console (redirected input) the numbered menu opens.
 
-## Other actions and Per-game settings
+## Other actions
 
-**Other actions** also lists the one-off tools (for example restart to UEFI / BIOS settings), each asked before it runs.
-**Per-game settings** (in Other actions) adds a game by its file name (`game.exe`) with a CPU priority and core options
-(SMT off, keep off core 0); the list is saved with your selection and Done applies it.
+**Other actions** lists: undo the last session, pause Windows Update for 365 days, resume Windows Update, and the
+one-off tools (for example restart to UEFI / BIOS settings), each asked before it runs.
+To get the ★ marks back, use the three-state `★ recommended` row on the main screen. The menu has no game list: per-game
+settings come only from a profile file (`-Profile`, see [PROFILES.md](PROFILES.md)); a `games` list in a saved selection is ignored.
 
 ## Colours and grey rows
 
@@ -31,7 +32,7 @@ Tweaks that do not fit this PC are grey, cannot be selected and are not counted 
 
 On the first start the ★ rows are marked (`profiles/recommended.json`, also usable as `-Profile recommended`). Your
 last selection is saved to `%LOCALAPPDATA%\FAI_WinOP\menu-selection.json` and used as the starting point next time;
-**Other actions** resets the marks to ★ recommended or to the personal `fedai` profile.
+the `★ recommended` row on the main screen marks / clears the ★ rows. A personal profile such as `fedai` is applied only with `-Profile fedai`.
 
 If Edge removal is marked but no other browser is marked or installed, Done warns and asks before going on (default: no).
 

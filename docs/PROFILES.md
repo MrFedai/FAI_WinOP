@@ -2,6 +2,7 @@
 
 Profiles are plain JSON (`profiles/`), loaded from a path or URL, with no personal data.
 `recommended` is the default (the ★ rows of the menu); `fedai` is a personal profile.
+Per-game settings (the `games` list: exe name, priority, SMT / core 0) come only from a profile file via `-Profile`; the menu has no game list.
 
 Apply the recommended set without the menu (PowerShell **as administrator**):
 
