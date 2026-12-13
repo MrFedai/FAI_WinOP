@@ -675,6 +675,23 @@ doğrulanamayan konmadı. Birim testleri 661 + menü yeşil. Windows doğrulamas
 - [x] **8.8 `graphics.intel-settings`** — eklenmedi: DPST / PSR `FeatureTestControl` bitleri belgesiz ve platforma göre
   değişiyor; Intel kayıt ayarları + IGCL "Adaylar"da.
 
+### v0.4.1 — menüde işaretlemek onaydır
+- [x] Tuşlu menüden `Apply` sonrası Caution soruları yeniden sorulmaz (işaretli her tweak çalıştırma profilinde
+  `autoConfirm`); Risk (`YES`) ve "asks every time" tweak'leri sormayı sürdürür. `-Profile` / `-Only` / `-Unattended` aynı.
+  `graphics.nvidia-settings` (tepsi simgesi + eski keskinleştirme) katalogdan kalktı. ✓ `2e79bf3`
+
+### v0.4.2 — NVIDIA Denetim Masası + ekran kartı ayarları
+Kaynak: kullanıcı isteği 13.12.2026 (iki ekran görüntüsü: NVIDIA "Manage 3D settings", AMD "Oyun → Ekran Kartları";
+"dizüstü / masaüstü fark etmeksizin yüksek performans"). Birim testleri 673 yeşil, lint temiz. Gerçek kart denemesi kullanıcıda.
+- [x] **`graphics.nvidia-control-panel`** (yeşil, ★, `HasNvidia`) — NVIDIA Denetim Masası Store'dan winget ile kurulur
+  (`setup.store-optimize` otomatik indirmeyi kapatınca DCH sürücünün paneli kendiliğinden gelmiyor; kuruluysa dokunulmaz).
+  Bloat koruması testte sabit: `NVIDIACorp.NVIDIAControlPanel` korunur, bloat ad listelerinde NVIDIA yok. ✓ `bfc01c2`
+- [x] **`graphics.nvidia-performance`** — güç yönetimi en yüksek performans artık dizüstünde de (pilde de geçerli);
+  OpenGL GDI uyumluluğu = performans (`OGL_CPL_GDI_COMPATIBILITY_ID` 0x2072C5A3 = 0, NVIDIA/nvapi başlığından). ✓ `404152a`
+- [x] **`graphics.amd-settings`** — dikey eşitleme "uygulama belirtmediyse kapalı" (zorla kapalı değil), mozaikleme
+  "AMD için en iyileştirilmiş" (uygulama ayarı ezilmez); Anti-Lag açık ve doku süzme performans kalır. AMD kayıt değerleri
+  güncel Adrenalin'de hâlâ doğrulanmadı. ✓ `404152a`
+
 ### Sonra bak
 - Bundle imzası (Authenticode) ya da `actions/attest-build-provenance`; `get.ps1`'e gömülü sürüm özeti.
 - `store-optimize` yerine zamanlanmış `winget upgrade`; `power.plan` prizde ısı / fan (dizüstü).
