@@ -326,6 +326,29 @@ Describe 'Faz 7 (B) tweak''leri' {
         $ctx.MemoryAgent.Features['PageCombining'] | Should -BeTrue
     }
 
+    It 'NVIDIA Denetim Masası: HasNvidia yoksa atlanır; varsa -DryRun Store kurulumunu gösterir, kuruluysa yeniden kurmaz' {
+        $id = 'graphics.nvidia-control-panel'
+
+        $none = New-FakeContext -BackupRoot (Join-Path $TestDrive 'nvcp-none')
+        $r = Invoke-FaiEngine -Profile (New-CatalogProfile @($id)) -Context $none -Catalog $script:Catalog
+        $r.Find($id).Status | Should -Be 'Skipped'
+        $none.Packages.Packages.Count | Should -Be 0
+
+        $dry = New-FakeContext -BackupRoot (Join-Path $TestDrive 'nvcp-dry') -DryRun
+        $dry.SystemInfo.Nvidia = $true
+        $r = Invoke-FaiEngine -Profile (New-CatalogProfile @($id)) -Context $dry -Catalog $script:Catalog
+        (@($r.Find($id).Lines) -join ' ') | Should -Match 'msstore.*9NF8H0H7WMLT.*will be installed'
+        Get-FakeWriteCount $dry | Should -Be 0
+
+        $ctx = New-FakeContext -BackupRoot (Join-Path $TestDrive 'nvcp')
+        $ctx.SystemInfo.Nvidia = $true
+        $r = Invoke-FaiEngine -Profile (New-CatalogProfile @($id)) -Context $ctx -Catalog $script:Catalog
+        $r.Find($id).Status | Should -Be 'Applied' -Because ($r.Render())
+        $ctx.Packages.IsInstalled('9NF8H0H7WMLT', 'msstore') | Should -BeTrue
+        $r = Invoke-FaiEngine -Profile (New-CatalogProfile @($id)) -Context $ctx -Catalog $script:Catalog
+        $r.Find($id).Status | Should -Be 'UpToDate' -Because ($r.Render())
+    }
+
     It 'az RAM''de mmagent atlanır' {
         $ctx = New-FakeContext -BackupRoot (Join-Path $TestDrive 'nofts')
         $ctx.SystemInfo.RamGB = 8

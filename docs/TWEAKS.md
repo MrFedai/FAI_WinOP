@@ -17,6 +17,7 @@ Tweaks generated from the profile are not files in the catalog: `app.<id>` (prof
 | [`gaming.windows`](#gamingwindows) | Windows gaming: Game Mode on, Game Bar recording off | Safe | — | — |
 | [`graphics.amd-settings`](#graphicsamd-settings) | AMD: simplified Adrenalin and low latency | ⚠ Caution | HasAmdGpu | — |
 | [`graphics.hags`](#graphicshags) | Hardware-accelerated GPU scheduling on | ⚠ Caution | — | — |
+| [`graphics.nvidia-control-panel`](#graphicsnvidia-control-panel) | NVIDIA Control Panel: install from Microsoft Store | Safe | HasNvidia | — |
 | [`graphics.nvidia-performance`](#graphicsnvidia-performance) | NVIDIA Control Panel: performance settings (global profile) | ⚠ Caution | HasNvidia | — |
 | [`power.plan`](#powerplan) | Power plan: high performance on AC, balanced on battery | ⚠ Caution | — | `hibernateOnBatterySec`, `sleepOnBatterySec` |
 | [`privacy.app-permissions`](#privacyapp-permissions) | Turn off app permissions (camera and microphone stay on) | Safe | — | — |
@@ -219,6 +220,18 @@ Confirmation warning: Hardware-accelerated GPU scheduling will be turned on (res
 Changes (1):
 
 - `Registry: HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers\HwSchMode = 2 (DWord)`
+
+### graphics.nvidia-control-panel
+
+**NVIDIA Control Panel: install from Microsoft Store** · Risk: Safe
+
+Installs NVIDIA Control Panel (Microsoft Store package NVIDIACorp.NVIDIAControlPanel) with winget. Needed because with automatic Store downloads off (setup.store-optimize) the panel of a DCH driver does not arrive on its own. An installed panel is left as it is. Neither NVIDIA App nor GeForce Experience is installed.
+
+Condition: HasNvidia
+
+Changes (1):
+
+- `App (msstore): 9NF8H0H7WMLT is installed`
 
 ### graphics.nvidia-performance
 

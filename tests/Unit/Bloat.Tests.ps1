@@ -59,6 +59,16 @@ Describe 'Kara liste ve korunan liste' {
         Test-FaiAppxProtected -Name 'Microsoft.BingNews' -Patterns $script:Protected | Should -BeFalse
     }
 
+    It 'NVIDIA Denetim Masası korunur ve bloat ad listelerinde NVIDIA yok' {
+        Test-FaiAppxProtected -Name 'NVIDIACorp.NVIDIAControlPanel' -Patterns $script:Protected | Should -BeTrue
+        foreach ($file in @('remove.psd1', 'provisioned.psd1')) {
+            $raw = Get-Content -LiteralPath (Join-Path $script:FaiRepoRoot "tweaks/bloat/$file") -Raw
+            $names = @((& ([scriptblock]::Create($raw))).Actions | ForEach-Object { $_['Names'] })
+            $names.Count | Should -BeGreaterThan 20 -Because $file
+            @($names | Where-Object { $_ -like '*NVIDIA*' }).Count | Should -Be 0 -Because $file
+        }
+    }
+
     It 'bloat.provisioned ad listesi bloat.remove ile birebir aynı' {
         [string[]]@($script:CleanupDef['Names']) | Should -Be $script:BlackList
     }
