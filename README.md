@@ -9,16 +9,22 @@ Every change is snapshotted and can be undone.
 
 Open PowerShell **as administrator**.
 
-Preview (changes nothing):
+Menu (★ recommended rows are already marked; nothing runs until you choose **Done**):
 
 ```powershell
-& ([scriptblock]::Create((irm https://github.com/MrFedai/FAI_WinOP/releases/latest/download/get.ps1))) -Profile fedai -DryRun
+& ([scriptblock]::Create((irm https://github.com/MrFedai/FAI_WinOP/releases/latest/download/get.ps1)))
 ```
 
-Run:
+Preview the recommended set without the menu (changes nothing):
 
 ```powershell
-& ([scriptblock]::Create((irm https://github.com/MrFedai/FAI_WinOP/releases/latest/download/get.ps1))) -Profile fedai
+& ([scriptblock]::Create((irm https://github.com/MrFedai/FAI_WinOP/releases/latest/download/get.ps1))) -Profile recommended -DryRun
+```
+
+Apply the recommended set without the menu:
+
+```powershell
+& ([scriptblock]::Create((irm https://github.com/MrFedai/FAI_WinOP/releases/latest/download/get.ps1))) -Profile recommended
 ```
 
 Undo the last run:
