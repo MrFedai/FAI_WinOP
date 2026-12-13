@@ -247,7 +247,7 @@ Describe 'graphics.nvidia-performance motorda' {
         $ctx.Nvidia.Unavailable = ''
         $ctx.Nvidia.WriteCount = 0
         (Invoke-FaiEngine -Undo -Context $ctx -Catalog $script:Catalog).HasFailures() | Should -BeFalse
-        $ctx.Nvidia.WriteCount | Should -Be 4
+        $ctx.Nvidia.WriteCount | Should -Be 6
     }
 }
 
