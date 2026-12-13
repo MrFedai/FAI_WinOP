@@ -59,7 +59,7 @@ BeforeAll {
         $ctx.Registry.Seed("$script:GpuClass\Configuration", 'Reset', 0, 'DWord')
         Initialize-Faz7BState -Ctx $ctx
         # 'YES': Caution'da evet, Risk'te (setup.edition-pro) tam yazılması gereken yanıt.
-        $ctx.Prompt.Enqueue([string[]]@('YES', 'YES', 'YES', 'YES', 'YES', 'YES', 'YES', 'YES', 'YES', 'YES', 'YES', 'YES'))
+        $ctx.Prompt.Enqueue([string[]]@('YES', 'YES', 'YES', 'YES', 'YES', 'YES', 'YES', 'YES', 'YES', 'YES', 'YES', 'YES', 'YES'))
         return $ctx
     }
 
