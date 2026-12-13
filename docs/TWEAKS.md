@@ -13,10 +13,8 @@ Tweaks generated from the profile are not files in the catalog: `app.<id>` (prof
 | [`bloat.persistence`](#bloatpersistence) | Block suggested and sponsored app installs | Safe | — | — |
 | [`bloat.provisioned`](#bloatprovisioned) | Remove provisioned bloatware copies | ⚠ Caution | — | — |
 | [`bloat.remove`](#bloatremove) | Remove unnecessary Store apps | Safe | — | — |
-| [`gaming.mouse-accel-off`](#gamingmouse-accel-off) | Mouse: enhance pointer precision off | ⚠ Caution | — | — |
 | [`gaming.windows`](#gamingwindows) | Windows gaming: Game Mode on, Game Bar recording off | Safe | — | — |
 | [`graphics.amd-settings`](#graphicsamd-settings) | AMD: simplified Adrenalin and low latency | ⚠ Caution | HasAmdGpu | — |
-| [`graphics.hags`](#graphicshags) | Hardware-accelerated GPU scheduling on | ⚠ Caution | — | — |
 | [`graphics.nvidia-control-panel`](#graphicsnvidia-control-panel) | NVIDIA Control Panel: install from Microsoft Store | Safe | HasNvidia | — |
 | [`graphics.nvidia-performance`](#graphicsnvidia-performance) | NVIDIA Control Panel: performance settings (global profile) | ⚠ Caution | HasNvidia | — |
 | [`power.plan`](#powerplan) | Power plan: high performance on AC, balanced on battery | ⚠ Caution | — | `hibernateOnBatterySec`, `sleepOnBatterySec` |
@@ -154,20 +152,6 @@ Changes (44):
 
 ## gaming
 
-### gaming.mouse-accel-off
-
-**Mouse: enhance pointer precision off** · Risk: ⚠ Caution
-
-Turns off "Enhance pointer precision" (mouse acceleration): MouseSpeed, MouseThreshold1 and MouseThreshold2 are 0. The mouse feels different, which is a personal preference. Sign out and back in may be needed for it to take effect.
-
-Confirmation warning: Mouse acceleration will be turned off. The pointer will feel different; sign out and back in if it does not apply.
-
-Changes (3):
-
-- `Registry: HKCU:\Control Panel\Mouse\MouseSpeed = 0 (String)`
-- `Registry: HKCU:\Control Panel\Mouse\MouseThreshold1 = 0 (String)`
-- `Registry: HKCU:\Control Panel\Mouse\MouseThreshold2 = 0 (String)`
-
 ### gaming.windows
 
 **Windows gaming: Game Mode on, Game Bar recording off** · Risk: Safe
@@ -208,18 +192,6 @@ Changes (11):
 - `Registry: HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*\UMD\Tessellation_OPTION = 48,0 (Binary) — only: [0-9][0-9][0-9][0-9] — ProviderName: Advanced Micro Devices* / AMD* / ATI*`
 - `Registry: HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*\power_v1\abmlevel = 0,0,0,0 (Binary) — only: [0-9][0-9][0-9][0-9] — ProviderName: Advanced Micro Devices* / AMD* / ATI*`
 
-### graphics.hags
-
-**Hardware-accelerated GPU scheduling on** · Risk: ⚠ Caution
-
-Turns on hardware-accelerated GPU scheduling (HAGS): GraphicsDrivers HwSchMode = 2. Restart required. Takes effect only with a supported GPU and driver; on an unsupported one the value is ignored. Can lower latency in some games, but some drivers or games stutter and VR can have problems. Undo: -Undo -Only graphics.hags.
-
-Confirmation warning: Hardware-accelerated GPU scheduling will be turned on (restart required). Some drivers or games may stutter and VR may have problems. To turn it off again: -Undo -Only graphics.hags
-
-Changes (1):
-
-- `Registry: HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers\HwSchMode = 2 (DWord)`
-
 ### graphics.nvidia-control-panel
 
 **NVIDIA Control Panel: install from Microsoft Store** · Risk: Safe
@@ -236,14 +208,16 @@ Changes (1):
 
 **NVIDIA Control Panel: performance settings (global profile)** · Risk: ⚠ Caution
 
-NVIDIA Control Panel 3D settings, written with NVIDIA's own signed nvapi64.dll that comes with the driver (nothing is downloaded) to the global (base) profile of the driver settings database; application / game profiles are not touched. Power management mode = Prefer maximum performance (on laptops too: the driver database has no AC / battery split, so it also applies on battery and battery life may get shorter); Low Latency Mode = On (Maximum pre-rendered frames = 1; not Ultra); Texture filtering - Quality = High performance; OpenGL GDI compatibility = Prefer performance. Vertical sync and Max Frame Rate are not touched. The shader cache size is not set (its setting id could not be verified against NVIDIA's header). Before writing, each setting's previous state is backed up (user value, NVIDIA preset or not set); after writing it is read back (Partial if it does not stick). -Undo writes a previous user value back, otherwise deletes the setting so the driver default / preset returns. If nvapi64.dll is missing, not validly signed, cannot be started or the driver is too old, the tweak is skipped with the reason. Not verified on real NVIDIA hardware: see docs/NVIDIA-TEST.md.
+NVIDIA Control Panel 3D settings, written with NVIDIA's own signed nvapi64.dll that comes with the driver (nothing is downloaded) to the global (base) profile of the driver settings database; application / game profiles are not touched. Power management mode = Prefer maximum performance (on laptops too: the driver database has no AC / battery split, so it also applies on battery and battery life may get shorter); Low Latency Mode = Ultra (three settings are written: the panel state, the Ultra Low Latency switch and Maximum pre-rendered frames = 1; the first two ids are not in NVIDIA's public header); Texture filtering - Quality = High performance; OpenGL GDI compatibility = Prefer performance. Vertical sync and Max Frame Rate are not touched. The shader cache size is not set (its setting id could not be verified against NVIDIA's header). Before writing, each setting's previous state is backed up (user value, NVIDIA preset or not set); after writing it is read back (Partial if it does not stick). -Undo writes a previous user value back, otherwise deletes the setting so the driver default / preset returns. If nvapi64.dll is missing, not validly signed, cannot be started or the driver is too old, the tweak is skipped with the reason. Not verified on real NVIDIA hardware: see docs/NVIDIA-TEST.md.
 
 Condition: HasNvidia
 
-Changes (4):
+Changes (6):
 
 - `NVIDIA global profile: Power management mode = Prefer maximum performance (1) [setting 0x1057EB71]`
-- `NVIDIA global profile: Low Latency Mode (Maximum pre-rendered frames) = On (1) [setting 0x007BA09E]`
+- `NVIDIA global profile: Low Latency Mode (panel state) = Ultra (2) [setting 0x0005F543]`
+- `NVIDIA global profile: Ultra Low Latency = On (1) [setting 0x10835000]`
+- `NVIDIA global profile: Maximum pre-rendered frames (Ultra) = 1 (1) [setting 0x007BA09E]`
 - `NVIDIA global profile: Texture filtering - Quality = High performance (20) [setting 0x00CE2691]`
 - `NVIDIA global profile: OpenGL GDI compatibility = Prefer performance (0) [setting 0x2072C5A3]`
 
