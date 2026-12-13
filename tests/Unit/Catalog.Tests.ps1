@@ -310,9 +310,9 @@ Describe 'power.plan (Faz 7 kabulü)' {
 }
 
 Describe 'Faz 7 (B) tweak''leri' {
-    It 'AMD ayarları yalnız AMD bağdaştırıcısına; NVIDIA FTS yalnız var olan anahtara; arka plan istisnası; Store alt anahtarı' {
+    It 'AMD ayarları yalnız AMD bağdaştırıcısına; arka plan istisnası; Store alt anahtarı' {
         $ctx = New-SeededContext
-        $ids = @('graphics.amd-settings', 'graphics.nvidia-settings', 'setup.background-apps-off', 'setup.store-optimize', 'setup.mmagent-off')
+        $ids = @('graphics.amd-settings', 'setup.background-apps-off', 'setup.store-optimize', 'setup.mmagent-off')
         $r = Invoke-FaiEngine -Profile (New-CatalogProfile $ids) -Context $ctx -Catalog $script:Catalog
         $r.HasFailures() | Should -BeFalse -Because ($r.Render())
         $ctx.Registry.GetValue("$script:GpuClass\0002", 'KMD_DeLagEnabled') | Should -Be 1
@@ -320,20 +320,17 @@ Describe 'Faz 7 (B) tweak''leri' {
         ([byte[]]$ctx.Registry.GetValue("$script:GpuClass\0002\UMD", 'VSyncControl')) | Should -Be @(0x30, 0x00)
         ([byte[]]$ctx.Registry.GetValue("$script:GpuClass\0002\power_v1", 'abmlevel')) | Should -Be @(0, 0, 0, 0)
         $ctx.Registry.KeyExists("$script:GpuClass\0001\UMD") | Should -BeFalse
-        $ctx.Registry.GetValue('HKLM:\SYSTEM\CurrentControlSet\Services\nvlddmkm\Parameters\FTS', 'EnableGR535') | Should -Be 0
         @($ctx.Registry.GetValue('HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy', 'LetAppsRunInBackground_ForceAllowTheseApps')) | Should -Be @('5319275A.WhatsAppDesktop_cv1g1gvanyjgm')
         $ctx.AppSettings.GetValue('Microsoft.WindowsStore_8wekyb3d8bbwe', 'PersistentSettings\PersonalizationEnabled') | Should -Not -BeNullOrEmpty
         $ctx.MemoryAgent.Features['MemoryCompression'] | Should -BeFalse
         $ctx.MemoryAgent.Features['PageCombining'] | Should -BeTrue
     }
 
-    It 'NVIDIA sürücüsü yoksa (FTS anahtarı yok) hata yok, anahtar oluşturulmaz; az RAM''de mmagent atlanır' {
+    It 'az RAM''de mmagent atlanır' {
         $ctx = New-FakeContext -BackupRoot (Join-Path $TestDrive 'nofts')
-        $ctx.SystemInfo.Nvidia = $true
         $ctx.SystemInfo.RamGB = 8
-        $r = Invoke-FaiEngine -Profile (New-CatalogProfile @('graphics.nvidia-settings', 'setup.mmagent-off')) -Context $ctx -Catalog $script:Catalog
+        $r = Invoke-FaiEngine -Profile (New-CatalogProfile @('setup.mmagent-off')) -Context $ctx -Catalog $script:Catalog
         $r.HasFailures() | Should -BeFalse -Because ($r.Render())
-        $ctx.Registry.KeyExists('HKLM:\SYSTEM\CurrentControlSet\Services\nvlddmkm') | Should -BeFalse
         $r.Find('setup.mmagent-off').Status | Should -Be 'Skipped'
     }
 }

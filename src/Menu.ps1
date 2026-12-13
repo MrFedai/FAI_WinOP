@@ -261,14 +261,19 @@ function Save-FaiMenuSelection {
         Menü seçimini (Profile) profil biçiminde IFileProvider ile yazar: ad 'menu-selection', parametreler,
         keepAutostart ve oyun listesi ('games', boşsa yazılmaz) korunur. Biçim / doğrulama Export-FaiProfile ile ortak (ConvertTo-FaiProfileJson). Yol boşsa ya da
         -DryRun'da yazmaz; yazılamazsa uyarır (menü sürer).
+        autoConfirm yalnız Base'de de olanlar yazılır: menüdeki onay o koşuya aittir, kayıt '-Profile ... -Unattended'
+        ile kullanılırsa Caution tweak'ler onaylanmış sayılmaz.
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)] [ExecutionContext] $Context,
         [string] $Path = '',
-        [Parameter(Mandatory = $true)] [Profile] $FaiProfile
+        [Parameter(Mandatory = $true)] [Profile] $FaiProfile,
+        [Profile] $Base
     )
     if (-not $Path -or $Context.DryRun) { return }
+    $keptAuto = @()
+    if ($null -ne $Base) { $keptAuto = @($FaiProfile.AutoConfirm | Where-Object { $Base.AutoConfirm -contains $_ }) }
     $tweaks = New-Object 'System.Collections.Generic.List[object]'
     foreach ($t in $FaiProfile.Tweaks) {
         $params = $t['Params']
@@ -284,7 +289,7 @@ function Save-FaiMenuSelection {
         name        = 'menu-selection'
         description = 'Last selection made in the FAI_WinOP menu (saved automatically).'
         tweaks      = $tweaks.ToArray()
-        autoConfirm = @($FaiProfile.AutoConfirm)
+        autoConfirm = @($keptAuto)
         apps        = $apps.ToArray()
     }
     $games = Copy-FaiMenuGame -Games $FaiProfile.Games
@@ -485,7 +490,8 @@ function New-FaiMenuRunProfile {
     <#
     .SYNOPSIS
         Tuşlu menünün seçiminden çalıştırılacak profil ('selection'): işaretli, seçilebilir satırlar bölüm sırasıyla.
-        Base (varsayılanların geldiği profil) içindeki parametreler, keepAutostart ve autoConfirm korunur.
+        Base (varsayılanların geldiği profil) içindeki parametreler ve keepAutostart korunur.
+        Menüde işaretlemek onaydır: seçilen her tweak AutoConfirm'e girer (Caution sorulmaz; Risk ve AlwaysConfirm yine sorulur).
         Games: menüde düzenlenen oyun listesi (profil biçimi); boş değilse motor gaming.per-game tweak'ini üretir.
     #>
     [CmdletBinding()]
@@ -493,11 +499,9 @@ function New-FaiMenuRunProfile {
 
     $baseTweaks = @{}
     $baseApps = @{}
-    $baseAuto = @()
     if ($null -ne $Base) {
         foreach ($t in $Base.Tweaks) { $baseTweaks[[string]$t['Id']] = $t }
         foreach ($a in $Base.Apps) { $baseApps[[string]$a['Id']] = $a }
-        $baseAuto = @($Base.AutoConfirm)
     }
     $tweaks = New-Object 'System.Collections.Generic.List[hashtable]'
     $apps = New-Object 'System.Collections.Generic.List[hashtable]'
@@ -515,7 +519,7 @@ function New-FaiMenuRunProfile {
                 $params = @{}
                 if ($baseTweaks.ContainsKey($it.Id) -and $null -ne $baseTweaks[$it.Id]['Params']) { $params = $baseTweaks[$it.Id]['Params'] }
                 $tweaks.Add(@{ Id = $it.Id; Params = $params })
-                if ($baseAuto -contains $it.Id) { $auto.Add($it.Id) }
+                $auto.Add($it.Id)
             }
         }
     }
@@ -784,7 +788,7 @@ function Invoke-FaiMenuInteractive {
             if ($total -eq 0 -and $games.Count -eq 0) { Write-Host 'Nothing selected.' -ForegroundColor Yellow; continue }
             $fp = New-FaiMenuRunProfile -Sections $sections -Base $base -Games $games.ToArray()
             if (-not (Test-FaiMenuEdgeGuard -Context $Context -FaiProfile $fp -AppCatalog $AppCatalog)) { continue }
-            Save-FaiMenuSelection -Context $Context -Path $StatePath -FaiProfile $fp
+            Save-FaiMenuSelection -Context $Context -Path $StatePath -FaiProfile $fp -Base $base
             $applied = Invoke-FaiMenuRun -Context $Context -Title ('{0} selected' -f $total) -Action {
                 param($cx) Invoke-FaiEngine -FaiProfile $fp -Context $cx -Catalog $Catalog -AppCatalog $AppCatalog -AllowTools
             }

@@ -18,7 +18,6 @@ Tweaks generated from the profile are not files in the catalog: `app.<id>` (prof
 | [`graphics.amd-settings`](#graphicsamd-settings) | AMD: simplified Adrenalin and low latency | ⚠ Caution | HasAmdGpu | — |
 | [`graphics.hags`](#graphicshags) | Hardware-accelerated GPU scheduling on | ⚠ Caution | — | — |
 | [`graphics.nvidia-performance`](#graphicsnvidia-performance) | NVIDIA Control Panel: performance settings (global profile) | ⚠ Caution | HasNvidia | — |
-| [`graphics.nvidia-settings`](#graphicsnvidia-settings) | NVIDIA: tray icon and legacy sharpening off | ⚠ Caution | HasNvidia | — |
 | [`power.plan`](#powerplan) | Power plan: high performance on AC, balanced on battery | ⚠ Caution | — | `hibernateOnBatterySec`, `sleepOnBatterySec` |
 | [`privacy.app-permissions`](#privacyapp-permissions) | Turn off app permissions (camera and microphone stay on) | Safe | — | — |
 | [`privacy.search-ads`](#privacysearch-ads) | Turn off search and Start ads | Safe | — | — |
@@ -234,22 +233,6 @@ Changes (3):
 - `NVIDIA global profile: Power management mode = Prefer maximum performance (1) [setting 0x1057EB71]`
 - `NVIDIA global profile: Low Latency Mode (Maximum pre-rendered frames) = On (1) [setting 0x007BA09E]`
 - `NVIDIA global profile: Texture filtering - Quality = High performance (20) [setting 0x00CE2691]`
-
-### graphics.nvidia-settings
-
-**NVIDIA: tray icon and legacy sharpening off** · Risk: ⚠ Caution
-
-NVIDIA settings that can be made with the registry alone: the NVIDIA tray icon does not start at sign-in (NvTray\\StartOnLogin=0) and the legacy image sharpening scaler is turned off (nvlddmkm FTS\\EnableGR535=0; written only if the FTS key created by the driver exists). Control Panel settings (low latency, power management, vertical sync, texture filtering…) live in the NVIDIA DRS database; since no unsigned third-party tool (Profile Inspector) is used, they are outside this tweak's scope (later, via NVAPI). Not verified on real NVIDIA hardware.
-
-Confirmation warning: NVIDIA tray icon will no longer start at sign-in and legacy image sharpening will be turned off. Control Panel settings are not touched.
-
-Condition: HasNvidia
-
-Changes (3):
-
-- `Registry: HKCU:\Software\NVIDIA Corporation\NvTray\StartOnLogin = 0 (DWord)`
-- `Registry: HKLM:\SYSTEM\CurrentControlSet\Services\nvlddmkm\*\EnableGR535 = 0 (DWord) — only: FTS`
-- `Registry: HKLM:\SYSTEM\CurrentControlSet\Services\nvlddmkm\*\FTS\EnableGR535 = 0 (DWord) — only: Parameters`
 
 ## power
 

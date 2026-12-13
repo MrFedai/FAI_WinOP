@@ -250,6 +250,59 @@ Describe '★ recommended kutusu' {
     }
 }
 
+Describe 'Menüde işaretlemek onaydır' {
+    BeforeAll {
+        function New-RiskCatalog {
+            $c = @{}
+            foreach ($d in @(
+                    @{ Id = 'ui.caut'; Risk = 'Caution'; Name = 'Caut' },
+                    @{ Id = 'ui.risk'; Risk = 'Risk'; Name = 'Danger' },
+                    @{ Id = 'ui.every'; Risk = 'Caution'; Name = 'Every'; AlwaysConfirm = $true }
+                )) {
+                $h = @{
+                    Id = $d.Id; Title = "Title $($d.Id)"; Description = 'test'; Category = 'ui'; Risk = $d.Risk; Confirm = 'sure?'
+                    Actions = @(@{ Type = 'Registry'; Path = $script:Key; Name = $d.Name; Value = 1; Kind = 'DWord' })
+                }
+                if ($d.AlwaysConfirm) { $h['AlwaysConfirm'] = $true }
+                $c[$d.Id] = [Tweak]::FromHashtable($h, 'test')
+            }
+            return $c
+        }
+
+        function Invoke-RiskMenu([object] $Ctx, [string[]] $Tweaks) {
+            $rec = [Profile]::FromHashtable(@{ name = 'recommended'; tweaks = @($Tweaks) }, 'test')
+            return (Invoke-FaiMenu -Context $Ctx -Catalog (New-RiskCatalog) -Recommended $rec -StatePath $script:State 6>$null)
+        }
+    }
+
+    It 'işaretli Caution AutoConfirm''e girer, işaretsiz girmez' {
+        $ctx = New-Ctx
+        $sections = New-FaiMenuSection -Context $ctx -Catalog (New-RiskCatalog) -AppCatalog @{} -Star (Get-FaiMenuProfileId)
+        Set-FaiMenuMark -Sections $sections -FaiProfile ([Profile]::FromHashtable(@{ name = 'x'; tweaks = @('ui.caut') }, 'test'))
+        $p = New-FaiMenuRunProfile -Sections $sections
+        @($p.AutoConfirm) | Should -Be @('ui.caut')
+    }
+
+    It 'Apply: Caution sorulmaz, soru açıklaması basılmaz, kayda autoConfirm sızmaz' {
+        $ctx = New-Ctx -Keys @('End', 'Enter', 'Down', 'Enter')
+        Invoke-RiskMenu $ctx -Tweaks @('ui.caut') | Should -Be 0
+        $ctx.Prompt.Asked.Count | Should -Be 0
+        @($ctx.Prompt.Screen | Where-Object { $_['Text'] -match 'Questions first' }).Count | Should -Be 0
+        $ctx.Registry.GetValue($script:Key, 'Caut') | Should -Be 1
+        @((Get-SavedData $ctx)['autoConfirm']).Count | Should -Be 0
+    }
+
+    It 'Risk ve AlwaysConfirm menüden de sorulur' {
+        $ctx = New-Ctx -Keys @('End', 'Enter', 'Down', 'Enter') -Answers @('YES', 'YES')
+        Invoke-RiskMenu $ctx -Tweaks @('ui.caut', 'ui.risk', 'ui.every') | Should -Be 0
+        $asked = @($ctx.Prompt.Asked | ForEach-Object { $_['Message'] })
+        $asked.Count | Should -Be 2
+        ($asked -join "`n") | Should -Match 'Title ui\.risk'
+        ($asked -join "`n") | Should -Match 'Title ui\.every'
+        ($asked -join "`n") | Should -Not -Match 'Title ui\.caut'
+    }
+}
+
 Describe 'Edge koruması' {
     It 'tarayıcı işaretliyse uyarı yok, uygulanır' {
         $ctx = New-Ctx -Keys @('End', 'Enter', 'Down', 'Enter')

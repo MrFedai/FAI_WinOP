@@ -23,7 +23,7 @@ Without a key-capable console (redirected input) the numbered menu opens.
 
 ## Colours and grey rows
 
-Colours follow the risk level: green Safe, yellow Caution (asked once at the start of the run), red Risk (type `YES`).
+Colours follow the risk level: green Safe, yellow Caution (marking it is the confirmation), red Risk (type `YES`).
 Tweaks that do not fit this PC are grey, cannot be selected and are not counted in ★; the row says why
 (`needs an NVIDIA GPU`, `needs Windows Home (this is Pro)`).
 
@@ -37,9 +37,11 @@ If Edge removal is marked but no other browser is marked or installed, Done warn
 
 ## Questions before the run
 
-All questions come first, one line each (`<Title>: apply? [Y/n]`; `i` = details, `l` = package list for bloat), then
-everything runs without stopping. `Caution` tweaks take `Y` / Enter, `Risk` tweaks ask you to type `YES`;
-`Risk` never runs with `-Unattended`. With redirected input an empty answer means no.
+Marking a row in the key menu is the confirmation: `Caution` tweaks are not asked again. Only `Risk` tweaks (type `YES`)
+and rows marked *asks every time* are still asked. With `-Profile` / `-Only` (and the
+numbered menu), `Caution` tweaks are asked too
+(`<Title>: apply? [Y/n]`; `i` = details, `l` = package list for bloat). All questions come first, then everything runs
+without stopping. `Risk` never runs with `-Unattended`. With redirected input an empty answer means no.
 
 ## Command-line options
 

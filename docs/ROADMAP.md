@@ -100,7 +100,7 @@ Profile (JSON)  ──►  Engine  ──►  Tweak (psd1 veri)  ──►  Acti
 - `Profile` — tweak id listesi, parametre geçersiz kılmaları, `apps[]`, `games[]`, `layout`, `exceptions`
 - `ExecutionContext` — sağlayıcılar, `DryRun`, `Unattended`, logger, backup oturumu, sistem bilgisi
 - `Condition` — `IsLaptop`, `HasNvidia`, `HasAmdGpu`, `HasIntelGpu`, `Edition`, `MinBuild`, `MinRamGB`
-- `RiskPolicy` — `Safe` doğrudan · `Caution` ⚠ uyarı + E/H · `Risk` kırmızı uyarı + "EVET" yaz; `-Unattended` modda `Risk` asla uygulanmaz, `Caution` profilde `autoConfirm` yoksa atlanır
+- `RiskPolicy` — `Safe` doğrudan · `Caution` ⚠ uyarı + E/H · `Risk` kırmızı uyarı + "EVET" yaz; `-Unattended` modda `Risk` asla uygulanmaz, `Caution` profilde `autoConfirm` yoksa atlanır. Tuşlu menüde işaretlemek onaydır: `Caution` sorulmaz (`Risk` ve her seferinde onay isteyenler sorulur)
 
 ### 2.3 Tweak dosyası örneği
 ```powershell
@@ -186,7 +186,7 @@ Claude · Telegram · WhatsApp (msstore) · Discord · Steam · TradingView · O
 Kurulum sonrası: otomatik başlatma kaldır (`keepAutostart` istisna listesi), Başlat kısayollarını düzleştir, **masaüstü kısayolu oluşturma / oluşanları sil**.
 
 **Graphics**
-- ~~`graphics.nvidia-settings`~~ (**katalogda, profilde yok**) · koşul `HasNvidia`
+- ~~`graphics.nvidia-settings`~~ — **katalogdan kalktı** (13.12.2026)
 - ~~`graphics.amd-settings`~~ (**katalogda, profilde yok**) · koşul `HasAmdGpu`
 - ~~`graphics.p0-state`~~ — **katalogdan kalktı** (12.12.2026, ★ recommended işi)
 
@@ -409,8 +409,7 @@ Her faz kendi başına bir ajan promptu olarak verilebilir. Bir faz **kabul krit
   PersistentSettings\PersonalizationEnabled). `setup.mmagent-off` (≥16 GB): bellek sıkıştırma, uygulama prefetch / ön
   yükleme kapalı + `EnablePrefetcher=0`.
 - `setup.edition-pro`: anahtar içermez; Ayarlar → Etkinleştirme açılır, kullanıcı kendi anahtarını girer.
-- `graphics.nvidia-settings` yalnız kayıt defteri (NvTray, EnableGR535 — anahtar varsa). Panel ayarları (düşük gecikme,
-  güç yönetimi, V-Sync) DRS veritabanında: imzasız Profile Inspector kullanılmaz → NVAPI ile sonra (gerçek donanım).
+- `graphics.nvidia-settings` (NvTray, EnableGR535) 13.12.2026'da katalogdan kalktı (kullanıcı menüde istemedi).
   v0.4.0 (8.5): `graphics.nvidia-performance` (Caution, ★ dışı) — `NvidiaDrs` eylemi, `INvidiaSettingsProvider`
   (`src/Native/NvidiaDrs.cs`: System32'deki imzalı `nvapi64.dll`, `nvapi_QueryInterface`), yalnız genel profil; eski
   durum (kullanıcı / ön ayar / yok) yedekte, `-Undo` kullanıcı değerini yazar ya da ayarı siler. NvAPI yoksa motor eylemi
@@ -625,7 +624,7 @@ Kaynak: kullanıcı isteği 08.12.2026 ("eski işleri düzene sokacağız"); 28 
 - [x] **7.8 + 7.9 İki düzeyli tuşlu menü** — Programs / kategoriler (`Interface 7/9 ›`) / Other actions / Done; uymayan tweak gri;
   son seçim `%LOCALAPPDATA%\FAI_WinOP\menu-selection.json`; tuş okunamıyorsa numaralı menü. ✓ `e15df3b`
 - [x] **7.10 Sorular başta ve kısa** — plan → bütün onaylar art arda (`<Title>: apply? [Y/n]`, `i` ayrıntı, bloat'ta `l` liste,
-  ⛔ `YES`) → kesintisiz uygulama; `DefaultBrowser` sona. Enter yalnız gerçek konsolda evet. ✓ `00133b1`
+  ⛔ `YES`; tuşlu menüde işaretli `Caution` sorulmaz, kayda yalnız profildeki `autoConfirm` yazılır) → kesintisiz uygulama; `DefaultBrowser` sona. Enter yalnız gerçek konsolda evet. ✓ `00133b1`
 - [x] **7.11 Kısa çıktı** — ekranda tweak başına tek satır, ayrıntı günlükte, `-Verbose`. ✓ `e5b12c4`
 - [x] **7.12 Uygulama sonrası doğrulama** — Apply'dan sonra Test; tutmayan tweak `PARTIAL` (hata sayılmaz; yeniden başlatma
   isteyen eylemler muaf). ✓ `38a5f47`
@@ -666,8 +665,8 @@ doğrulanamayan konmadı. Birim testleri 661 + menü yeşil. Windows doğrulamas
 - [x] **8.2 `graphics.hags`** (sarı, ★ dışı) — `HwSchMode` = 2, yeniden başlatma ister; koşulsuz (güvenilir salt okunur
   destek işareti yok). ✓ `6a1d3cf`
 - [x] **8.3 `gaming.mouse-accel-off`** (sarı, ★ dışı) — işaretçi hassasiyetini artır kapalı. ✓ `05e4436`
-- [x] **8.4 NVIDIA / AMD ayarları sarı** — `graphics.nvidia-settings`, `graphics.amd-settings` Caution + onay metni, ★'da
-  kalır. AMD değerleri güncel Adrenalin'e karşı doğrulanamadı (silinmedi; liste kullanıcıda). ✓ `05e4436`
+- [x] **8.4 NVIDIA / AMD ayarları sarı** — `graphics.nvidia-settings` (sonradan kalktı), `graphics.amd-settings` Caution + onay metni,
+  ★'da kalır. AMD değerleri güncel Adrenalin'e karşı doğrulanamadı (silinmedi; liste kullanıcıda). ✓ `05e4436`
 - [x] **8.5 `graphics.nvidia-performance`** (sarı, ★ dışı) — NVIDIA Denetim Masası genel profili NvAPI DRS ile: güç
   yönetimi en yüksek performans (dizüstünde atlanır), düşük gecikme Açık, doku süzme yüksek performans; V-Sync / kare hızı
   sınırına dokunulmaz; shader önbellek boyutu konmadı ("sınırsız" başlıkta tanımsız). Gerçek kart: `docs/NVIDIA-TEST.md`. ✓ `a397e47`
