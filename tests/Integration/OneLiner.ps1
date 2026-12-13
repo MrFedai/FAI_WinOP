@@ -6,7 +6,7 @@
 .DESCRIPTION
     dist/install.ps1 + .sha256 + src/Bootstrap/get.ps1 yerel HTTP sunucusundan (python -m http.server, 127.0.0.1)
     iki klasörde sunulur:
-      good/  özgün dosyalar            → çıkış 0, 'SHA-256 verified', rapor 'PREVIEW'
+      good/  özgün dosyalar            → her profil (-ProfileName, varsayılan fedai + recommended) için çıkış 0, 'SHA-256 verified', rapor 'PREVIEW'
       bad/   install.ps1'e satır eklenmiş (özet aynı) → çıkış ≠ 0, 'BASARISIZ', eklenen satır ÇALIŞMAMIŞ
     Ayrıca: çalışan kopya yönetici-yalnız klasörde yeniden doğrulanır; https / localhost dışı FAI_WINOP_BASEURL reddedilir.
     Tek satır kullanıcınınkiyle aynıdır; yalnız FAI_WINOP_BASEURL yerel sunucuyu gösterir. Yönetici (CI runner) ister.
@@ -17,7 +17,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string] $ProfileName = 'fedai',
+    [string[]] $ProfileName = @('fedai', 'recommended'),
     [int] $Port = 8765
 )
 
@@ -66,18 +66,19 @@ try {
     if (-not $ready) { throw 'yerel HTTP sunucusu açılmadı' }
     Write-Host ("Yerel sunucu: {0} → {1}" -f $base, $serve)
 
-    function Invoke-OneLiner([string] $Sub, [string] $BaseUrl) {
+    function Invoke-OneLiner([string] $Sub, [string] $BaseUrl, [string] $Prof = $ProfileName[0]) {
         # 5.1: Stop + 2>&1 yerel komutun stderr satırını sonlandırıcı hataya çevirir.
         $ErrorActionPreference = 'Continue'
         if ($BaseUrl) { $env:FAI_WINOP_BASEURL = $BaseUrl } else { $env:FAI_WINOP_BASEURL = "$base/$Sub" }
-        $cmd = "& ([scriptblock]::Create((irm '$base/$Sub/get.ps1'))) -Profile $ProfileName -DryRun; exit `$LASTEXITCODE"
+        $cmd = "& ([scriptblock]::Create((irm '$base/$Sub/get.ps1'))) -Profile $Prof -DryRun; exit `$LASTEXITCODE"
         Write-Host ("  > {0}" -f $cmd)
         $out = & powershell.exe -NoProfile -Command $cmd 2>&1 | Out-String
         return @{ Code = $LASTEXITCODE; Output = $out }
     }
 
-    Step "Tek satır -Profile $ProfileName -DryRun (özet doğru)" {
-        $r = Invoke-OneLiner 'good'
+    foreach ($prof in $ProfileName) {
+    Step "Tek satır -Profile $prof -DryRun (özet doğru)" {
+        $r = Invoke-OneLiner 'good' '' $prof
         Write-Host $r.Output
         if ($r.Code -ne 0) { throw "çıkış kodu $($r.Code)" }
         if ($r.Output -notmatch 'SHA-256 verified') { throw 'doğrulama satırı yok' }
@@ -89,6 +90,7 @@ try {
         if ($r.Output -notmatch 'PREVIEW|dry-run') { throw 'dry-run raporu yok' }
         $sum = ($r.Output -split "`r?`n" | Where-Object { $_ -match 'Summary:' } | Select-Object -Last 1)
         "($sum)"
+    }
     }
 
     Step 'Kurcalanmış install.ps1 (özet tutmaz) → çalıştırılmaz' {

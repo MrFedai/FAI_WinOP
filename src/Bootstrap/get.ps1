@@ -1,7 +1,7 @@
 # FAI_WinOP onyukleyici (get.ps1): install.ps1 ve install.ps1.sha256'yi indirir, SHA-256 dogrular, sonra calistirir.
 # Dogrulama basarisizsa install.ps1 silinir ve CALISTIRILMAZ (hata ile durur).
 #
-#   & ([scriptblock]::Create((irm https://github.com/MrFedai/FAI_WinOP/releases/latest/download/get.ps1))) -Profile fedai -DryRun
+#   & ([scriptblock]::Create((irm https://github.com/MrFedai/FAI_WinOP/releases/latest/download/get.ps1))) -Profile recommended -DryRun
 #
 # Butun argumanlar install.ps1'e aynen gecer. Yonetici degilse yeni pencerede yonetici olarak (UAC) devam eder.
 # Bu dosya BILEREK yalniz ASCII ve BOM'suz: Windows PowerShell 5.1 irm charset'siz yaniti ISO-8859-1 cozer.

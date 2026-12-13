@@ -4,11 +4,11 @@
 
 .DESCRIPTION
     Recommended install (SHA-256 verified, in an administrator PowerShell):
-        & ([scriptblock]::Create((irm https://github.com/MrFedai/FAI_WinOP/releases/latest/download/get.ps1))) -Profile fedai -DryRun
+        & ([scriptblock]::Create((irm https://github.com/MrFedai/FAI_WinOP/releases/latest/download/get.ps1))) -Profile recommended -DryRun
     If not run as administrator, it elevates itself (UAC). This file is built by build/Bundle.ps1; source: src/Entry.ps1.
 
 .PARAMETER FaiProfile
-    -Profile: embedded profile name (fedai), a .json path or an https URL. If omitted, the menu opens.
+    -Profile: embedded profile name (recommended, fedai), a .json path or an https URL. If omitted, the menu opens.
 .PARAMETER DryRun
     Preview: nothing changes, no questions are asked.
 .PARAMETER Unattended
@@ -52,7 +52,7 @@
     -DryRun goes through the same check.
 
 .EXAMPLE
-    .\install.ps1 -Profile fedai -DryRun
+    .\install.ps1 -Profile recommended -DryRun
 .EXAMPLE
     .\install.ps1 -Status
 .EXAMPLE

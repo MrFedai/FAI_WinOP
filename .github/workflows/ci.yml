@@ -121,7 +121,7 @@ jobs:
           Invoke-Pester -Configuration $c
 
       # Faz 8 kabulü: temiz runner'da tek satır (get.ps1 → SHA-256 → install.ps1) -DryRun uçtan uca; özet tutmazsa durur.
-      - name: Tek satır komut (-Profile fedai -DryRun) + kurcalanmış özet
+      - name: Tek satır komut (-Profile fedai / recommended -DryRun) + kurcalanmış özet
         run: |
           .\tests\Integration\OneLiner.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
