@@ -132,10 +132,10 @@ namespace FaiWinOP.Native
                     deleteSetting = Fn<DeleteSettingFn>(IdDeleteProfileSetting);
                     string missing = Missing();
                     if (missing != null) { return "NVIDIA driver too old: " + missing + " not available"; }
-                    // Oturum açılıp genel profil bulunabiliyor mu (salt okunur).
-                    IntPtr profile;
-                    IntPtr session = OpenSession(out profile);
-                    destroySession(session);
+                    // Salt okunur deneme: oturum, genel profil ve NVDRS_SETTING_V1 düzeni bu sürücüde tutuyor mu (yapı sürümü
+                    // reddedilirse ya da yanıttaki kimlik tutmazsa hiçbir şey yazılmadan atlanır).
+                    string probe = Probe();
+                    if (probe != null) { return probe; }
                     ready = true;
                     return "";
                 }
@@ -239,6 +239,29 @@ namespace FaiWinOP.Native
             IntPtr p = queryInterface(id);
             if (p == IntPtr.Zero) { return null; }
             return Marshal.GetDelegateForFunctionPointer(p, typeof(T)) as T;
+        }
+
+        // Güç yönetimi ayarını (PREFERRED_PSTATE_ID, her sürücüde var) okur; sorun yoksa null, varsa neden.
+        private static string Probe()
+        {
+            const uint probeId = 0x1057EB71;
+            IntPtr profile;
+            IntPtr session = OpenSession(out profile);
+            IntPtr buffer = NewSetting();
+            try
+            {
+                int st = getSetting(session, profile, probeId, buffer);
+                if (st == StatusSettingNotFound) { return null; }
+                if (st != StatusOk) { return "NvAPI_DRS_GetSetting failed: " + Describe(st); }
+                uint gotId = (uint)Marshal.ReadInt32(buffer, OffSettingId);
+                if (gotId != probeId) { return string.Format("unexpected NVDRS_SETTING layout (setting 0x{0:X8} read as 0x{1:X8})", probeId, gotId); }
+                return null;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+                destroySession(session);
+            }
         }
 
         private static string Missing()
