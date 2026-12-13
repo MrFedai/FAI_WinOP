@@ -225,6 +225,7 @@ class RegistryAction : ActionBase {
         if ($this.IsAbsent()) { return ('Registry: {0} is deleted' -f $this.Target()) }
         $v = $this.WantValue()
         $shown =(@($v) | ForEach-Object { [string]$_ }) -join ','
+        if ($this.Definition.Contains('Part')) { return ('Registry: {0} part {1} = {2} (String)' -f $this.Target(), $this.Definition['Part'], $shown) }
         return ('Registry: {0} = {1} ({2})' -f $this.Target(), $shown, $this.Definition['Kind'])
     }
 

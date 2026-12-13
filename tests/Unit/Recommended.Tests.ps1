@@ -97,7 +97,7 @@ Describe 'Menü sekmeleri (gerçek katalog)' {
         $byName['ui'] | Should -Be @('ui')
         $byName['cleanup'] | Should -Be @('bloat', 'privacy')
         $byName['system'] | Should -Be @('setup', 'system', 'power', 'sound')
-        $byName['graphics'] | Should -Be @('graphics')
+        $byName['graphics'] | Should -Be @('graphics', 'gaming')
         $byName['tools'] | Should -Be @('refresh')
 
         $ctx = New-FakeContext -BackupRoot (Join-Path $TestDrive 'tabs')

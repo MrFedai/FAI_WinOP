@@ -13,8 +13,10 @@ Tweaks generated from the profile are not files in the catalog: `app.<id>` (prof
 | [`bloat.persistence`](#bloatpersistence) | Block suggested and sponsored app installs | Safe | — | — |
 | [`bloat.provisioned`](#bloatprovisioned) | Remove provisioned bloatware copies | ⚠ Caution | — | — |
 | [`bloat.remove`](#bloatremove) | Remove unnecessary Store apps | Safe | — | — |
-| [`graphics.amd-settings`](#graphicsamd-settings) | AMD: simplified Adrenalin and low latency | Safe | HasAmdGpu | — |
-| [`graphics.nvidia-settings`](#graphicsnvidia-settings) | NVIDIA: tray icon and legacy sharpening off | Safe | HasNvidia | — |
+| [`gaming.mouse-accel-off`](#gamingmouse-accel-off) | Mouse: enhance pointer precision off | ⚠ Caution | — | — |
+| [`gaming.windows`](#gamingwindows) | Windows gaming: Game Mode on, Game Bar recording off | Safe | — | — |
+| [`graphics.amd-settings`](#graphicsamd-settings) | AMD: simplified Adrenalin and low latency | ⚠ Caution | HasAmdGpu | — |
+| [`graphics.nvidia-settings`](#graphicsnvidia-settings) | NVIDIA: tray icon and legacy sharpening off | ⚠ Caution | HasNvidia | — |
 | [`power.plan`](#powerplan) | Power plan: high performance on AC, balanced on battery | ⚠ Caution | — | `hibernateOnBatterySec`, `sleepOnBatterySec` |
 | [`privacy.app-permissions`](#privacyapp-permissions) | Turn off app permissions (camera and microphone stay on) | Safe | — | — |
 | [`privacy.search-ads`](#privacysearch-ads) | Turn off search and Start ads | Safe | — | — |
@@ -148,13 +150,45 @@ Changes (44):
 - `Appx: king.com.CandyCrushSaga is removed (user)`
 - `Appx: king.com.CandyCrushSodaSaga is removed (user)`
 
+## gaming
+
+### gaming.mouse-accel-off
+
+**Mouse: enhance pointer precision off** · Risk: ⚠ Caution
+
+Turns off "Enhance pointer precision" (mouse acceleration): MouseSpeed, MouseThreshold1 and MouseThreshold2 are 0. The mouse feels different, which is a personal preference. Sign out and back in may be needed for it to take effect.
+
+Confirmation warning: Mouse acceleration will be turned off. The pointer will feel different; sign out and back in if it does not apply.
+
+Changes (3):
+
+- `Registry: HKCU:\Control Panel\Mouse\MouseSpeed = 0 (String)`
+- `Registry: HKCU:\Control Panel\Mouse\MouseThreshold1 = 0 (String)`
+- `Registry: HKCU:\Control Panel\Mouse\MouseThreshold2 = 0 (String)`
+
+### gaming.windows
+
+**Windows gaming: Game Mode on, Game Bar recording off** · Risk: Safe
+
+Game Mode is on (GameBar AutoGameModeEnabled / AllowAutoGameMode = 1). Game Bar background recording and capture are off (GameDVR\_Enabled = 0, AppCaptureEnabled = 0), and optimizations for windowed games are on (SwapEffectUpgradeEnable=1 inside DirectXUserGlobalSettings; the other fields of that value are kept). Side effect: Game Bar clips and background recording no longer work.
+
+Changes (5):
+
+- `Registry: HKCU:\Software\Microsoft\GameBar\AutoGameModeEnabled = 1 (DWord)`
+- `Registry: HKCU:\Software\Microsoft\GameBar\AllowAutoGameMode = 1 (DWord)`
+- `Registry: HKCU:\System\GameConfigStore\GameDVR_Enabled = 0 (DWord)`
+- `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR\AppCaptureEnabled = 0 (DWord)`
+- `Registry: HKCU:\Software\Microsoft\DirectX\UserGpuPreferences\DirectXUserGlobalSettings part SwapEffectUpgradeEnable = 1 (String)`
+
 ## graphics
 
 ### graphics.amd-settings
 
-**AMD: simplified Adrenalin and low latency** · Risk: Safe
+**AMD: simplified Adrenalin and low latency** · Risk: ⚠ Caution
 
 AMD Software (Adrenalin) settings, registry only: automatic updates, system tray, web content, animations, notification bubbles and in-game overlay are off. In the class key of the display adapter whose provider is AMD, Radeon Anti-Lag is on (KMD\_DeLagEnabled=1); under UMD, vertical sync is always off, texture filtering quality is performance, and tessellation overrides the application setting; under power\_v1, Vari-Bright (abmlevel) is off. UMD values are UTF-16 text digits (e.g. 30 00 = "0"). Values were taken from the Ultimate reference and not verified on real AMD hardware; a driver update may reset some of them.
+
+Confirmation warning: AMD Software settings will change: vertical sync is forced off (screen tearing is possible) and automatic updates are off. A driver update may reset these values.
 
 Condition: HasAmdGpu
 
@@ -175,9 +209,11 @@ Changes (12):
 
 ### graphics.nvidia-settings
 
-**NVIDIA: tray icon and legacy sharpening off** · Risk: Safe
+**NVIDIA: tray icon and legacy sharpening off** · Risk: ⚠ Caution
 
 NVIDIA settings that can be made with the registry alone: the NVIDIA tray icon does not start at sign-in (NvTray\\StartOnLogin=0) and the legacy image sharpening scaler is turned off (nvlddmkm FTS\\EnableGR535=0; written only if the FTS key created by the driver exists). Control Panel settings (low latency, power management, vertical sync, texture filtering…) live in the NVIDIA DRS database; since no unsigned third-party tool (Profile Inspector) is used, they are outside this tweak's scope (later, via NVAPI). Not verified on real NVIDIA hardware.
+
+Confirmation warning: NVIDIA tray icon will no longer start at sign-in and legacy image sharpening will be turned off. Control Panel settings are not touched.
 
 Condition: HasNvidia
 
