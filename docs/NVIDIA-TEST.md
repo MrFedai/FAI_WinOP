@@ -9,9 +9,10 @@ denenmedi.** Aşağıdaki sıra bir kez baştan sona yürütülür, sonuç (ekra
 
 | Ayar (Denetim Masası) | Kimlik (`NvApiDriverSettings.h`) | Yeni değer | Not |
 |---|---|---|---|
-| Güç yönetimi modu | `PREFERRED_PSTATE_ID` 0x1057EB71 | 1 = En yüksek performansı tercih et | **Dizüstünde yazılmaz** (DRS'te pil / priz ayrımı yok) |
+| Güç yönetimi modu | `PREFERRED_PSTATE_ID` 0x1057EB71 | 1 = En yüksek performansı tercih et | Dizüstünde de yazılır, pilde de geçerli (pil süresi kısalabilir) |
 | Düşük gecikme modu | `PRERENDERLIMIT_ID` 0x007BA09E | 1 = Açık (önceden işlenen en çok 1 kare) | Ultra değil |
 | Doku süzme - Kalite | `QUALITY_ENHANCEMENTS_ID` 0x00CE2691 | 20 = Yüksek performans | Görüntü denetimi aşağıda |
+| OpenGL GDI uyumluluğu | `OGL_CPL_GDI_COMPATIBILITY_ID` 0x2072C5A3 | 0 = Performansı tercih et | |
 
 Dokunulmayanlar: Dikey eşitleme (V-Sync), En yüksek kare hızı, gölgelendirici önbellek boyutu (kimliği doğrulanamadı).
 
@@ -27,7 +28,7 @@ Dokunulmayanlar: Dikey eşitleme (V-Sync), En yüksek kare hızı, gölgelendiri
    ```
 
    Yayından sonra: `& ([scriptblock]::Create((irm https://github.com/MrFedai/FAI_WinOP/releases/latest/download/get.ps1)))`
-3. Denetim Masası > 3B ayarları yönet > **Genel Ayarlar**: şu anki üç değeri not edin (ya da ekran görüntüsü). Genel ön
+3. Denetim Masası > 3B ayarları yönet > **Genel Ayarlar**: şu anki dört değeri not edin (ya da ekran görüntüsü). Genel ön
    ayar açılır listesi "Temel profil" (Base Profile) değilse not edin: araç yalnız temel profili değiştirir.
 
 ## Sıra
@@ -39,7 +40,7 @@ Dokunulmayanlar: Dikey eşitleme (V-Sync), En yüksek kare hızı, gölgelendiri
    ```
 
    Beklenen: `PREVIEW`, her ayar için bir satır, sonunda `[eski → yeni]`: `not set (driver default) → 1`,
-   `0 (NVIDIA preset) → 20` ya da `3 (user setting) → 1` gibi. Dizüstünde 2 satır (güç yönetimi yok).
+   `0 (NVIDIA preset) → 20` ya da `3 (user setting) → 1` gibi. Masaüstünde de dizüstünde de 4 satır.
    `SKIPPED` + `Not available on this machine: ...` görünürse nedeni bildirin, devam etmeyin.
    Eski değerler 3. adımda not ettiklerinizle uyuşmalı (ör. Denetim Masası "Kapalı" diyorsa düşük gecikme `not set` ya da 0).
 
@@ -53,10 +54,11 @@ Dokunulmayanlar: Dikey eşitleme (V-Sync), En yüksek kare hızı, gölgelendiri
    okunamadı).
 
 3. **Denetim Masası'nda bakın:** açın > Genel Ayarlar.
-   - Güç yönetimi modu: En yüksek performansı tercih et (dizüstünde değişmemiş olmalı)
+   - Güç yönetimi modu: En yüksek performansı tercih et (dizüstünde de)
    - Düşük gecikme modu: Açık. **Kapalı görünürse bildirin**: Denetim Masası bu satırı ayrı bir gösterim ayarından okuyor
      olabilir (o ayarın kimliği NVIDIA'nın açık başlığında yok, eklenmedi); asıl ayar "önceden işlenen kare = 1" yazılmıştır.
    - Doku süzme - Kalite: Yüksek performans
+   - OpenGL GDI uyumluluğu: Performansı tercih et
    - Bir oyun profilini (Program Ayarları) açıp değişmediğine bakın.
 
 4. **Görüntü denetimi (doku süzme):** bir oyunda yere / duvara eğik bakan ince dokulara bakın (kumlanma, titreme,

@@ -1,7 +1,7 @@
 ﻿#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5.0' }
 # 8.5 graphics.nvidia-performance: NvidiaDrs eylemi (NVIDIA DRS genel profili) Fake sağlayıcıyla: şema, uygula → geri
 # oku, geri al (kullanıcı ayarı → eski değer; ön ayar / kayıtlı değil → silme), geri okuma tutmazsa Partial, -DryRun
-# yazmaz, NvAPI yok → atlandı + neden (hata değil), dizüstünde güç yönetimi atlanır. Ayrıca gömülü native kaynak.
+# yazmaz, NvAPI yok → atlandı + neden (hata değil), dizüstünde de güç yönetimi yazılır. Ayrıca gömülü native kaynak.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Load-Fakes.ps1')
@@ -9,6 +9,7 @@ BeforeAll {
     $script:PState = 0x1057EB71
     $script:PreRender = 0x007BA09E
     $script:Texture = 0x00CE2691
+    $script:Gdi = 0x2072C5A3
     $script:Catalog = Import-FaiTweakCatalog -Path (Join-Path $script:FaiRepoRoot 'tweaks')
     $script:TweakId = 'graphics.nvidia-performance'
 
@@ -56,20 +57,19 @@ Describe 'NvidiaDrsAction: şema' {
         $a.Describe() | Should -Be 'NVIDIA global profile: Neg = All (4294967295) [setting 0xFFFFFFF6]'
     }
 
-    It 'tweak dosyası: Caution, HasNvidia, üç ayar, V-Sync / kare hızı sınırı yok, güç yönetimi dizüstünde değil' {
+    It 'tweak dosyası: Caution, HasNvidia, dört ayar, V-Sync / kare hızı sınırı yok, koşullu eylem yok' {
         $t = $script:Catalog[$script:TweakId]
         $t | Should -Not -BeNullOrEmpty
         $t.Risk | Should -Be 'Caution'
         $t.Category | Should -Be 'graphics'
         @($t.Conditions | ForEach-Object { $_.Describe() }) | Should -Be @('HasNvidia')
         $ids = @($t.Actions | ForEach-Object { $_.SettingId() })
-        $ids | Should -Be @(0x1057EB71, 0x007BA09E, 0x00CE2691)
-        @($t.Actions | ForEach-Object { $_.Target() }) | Should -Be @(1, 1, 20)
+        $ids | Should -Be @(0x1057EB71, 0x007BA09E, 0x00CE2691, 0x2072C5A3)
+        @($t.Actions | ForEach-Object { $_.Target() }) | Should -Be @(1, 1, 20, 0)
         # V-Sync (VSYNCMODE 0x00A879CF) ve en yüksek kare hızı (FRL_FPS 0x10835002) yazılmaz.
         $ids | Should -Not -Contain 0x00A879CF
         $ids | Should -Not -Contain 0x10835002
-        $t.Actions[0].When.Describe() | Should -Match 'IsLaptop'
-        $t.Actions[1].When | Should -BeNullOrEmpty
+        @($t.Actions | Where-Object { $_.When }) | Should -BeNullOrEmpty
     }
 }
 
@@ -138,7 +138,7 @@ Describe 'NvidiaDrsAction: uygula / geri al (Fake)' {
 }
 
 Describe 'graphics.nvidia-performance motorda' {
-    It 'masaüstü: üç ayar yazılır; ikinci çalıştırma ZATEN UYGUN; -Undo başlangıç durumunu birebir getirir' {
+    It 'masaüstü: dört ayar yazılır; ikinci çalıştırma ZATEN UYGUN; -Undo başlangıç durumunu birebir getirir' {
         $ctx = New-Ctx
         $ctx.Nvidia.Seed($script:PreRender, 3, $false)
         $ctx.Nvidia.Seed($script:Texture, 0, $true)
@@ -149,6 +149,7 @@ Describe 'graphics.nvidia-performance motorda' {
         $ctx.Nvidia.GetSetting($script:PState)['Value'] | Should -Be 1
         $ctx.Nvidia.GetSetting($script:PreRender)['Value'] | Should -Be 1
         $ctx.Nvidia.GetSetting($script:Texture)['Value'] | Should -Be 20
+        $ctx.Nvidia.GetSetting($script:Gdi)['Value'] | Should -Be 0
 
         (Run $ctx).Find($script:TweakId).Status | Should -Be 'UpToDate'
 
@@ -156,17 +157,17 @@ Describe 'graphics.nvidia-performance motorda' {
         $u.HasFailures() | Should -BeFalse -Because ($u.Render())
         @($ctx.Nvidia.Dump()) -join "`n" | Should -Be $before
         # Kayıtlı olmayan güç yönetimi silindi, kullanıcı ayarı (3) yazıldı, ön ayar silinerek döndü.
-        @($ctx.Nvidia.WriteLog | Select-Object -Last 3) | Should -Be @('Delete 0x00CE2691', 'Set 0x007BA09E = 3', 'Delete 0x1057EB71')
+        @($ctx.Nvidia.WriteLog | Select-Object -Last 4) | Should -Be @('Delete 0x2072C5A3', 'Delete 0x00CE2691', 'Set 0x007BA09E = 3', 'Delete 0x1057EB71')
     }
 
-    It 'dizüstü: güç yönetimi ayarı atlanır (DRS''te pil / priz ayrımı yok), diğerleri yazılır' {
+    It 'dizüstü: güç yönetimi dahil dört ayar yazılır' {
         $ctx = New-Ctx -Laptop
         $r = Run $ctx
         $r.Find($script:TweakId).Status | Should -Be 'Applied' -Because ($r.Render())
-        $ctx.Nvidia.GetSetting($script:PState)['Present'] | Should -BeFalse
-        @($ctx.Nvidia.WriteLog) | Should -Not -Contain 'Set 0x1057EB71 = 1'
+        $ctx.Nvidia.GetSetting($script:PState)['Value'] | Should -Be 1
+        @($ctx.Nvidia.WriteLog) | Should -Contain 'Set 0x1057EB71 = 1'
         $ctx.Nvidia.GetSetting($script:PreRender)['Value'] | Should -Be 1
-        @($r.Find($script:TweakId).Lines) | Should -HaveCount 2
+        @($r.Find($script:TweakId).Lines) | Should -HaveCount 4
     }
 
     It 'geri okuma tutmazsa (sürücü yazmayı tutmadı) Partial + neden; kalan ayarlar yazılır' {
@@ -186,7 +187,7 @@ Describe 'graphics.nvidia-performance motorda' {
         $r = Run $ctx
         $item = $r.Find($script:TweakId)
         $item.Status | Should -Be 'Planned'
-        @($item.Lines) | Should -HaveCount 3
+        @($item.Lines) | Should -HaveCount 4
         @($item.Lines)[0] | Should -Match 'Power management mode = Prefer maximum performance \(1\) \[setting 0x1057EB71\] \[not set \(driver default\) → 1\]'
         @($item.Lines)[1] | Should -Match '\[3 \(user setting\) → 1\]'
         $ctx.Nvidia.WriteCount | Should -Be 0
@@ -236,7 +237,7 @@ Describe 'graphics.nvidia-performance motorda' {
         $ctx.Nvidia.Unavailable = ''
         $ctx.Nvidia.WriteCount = 0
         (Invoke-FaiEngine -Undo -Context $ctx -Catalog $script:Catalog).HasFailures() | Should -BeFalse
-        $ctx.Nvidia.WriteCount | Should -Be 3
+        $ctx.Nvidia.WriteCount | Should -Be 4
     }
 }
 

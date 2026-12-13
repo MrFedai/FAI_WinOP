@@ -188,13 +188,13 @@ Changes (5):
 
 **AMD: simplified Adrenalin and low latency** · Risk: ⚠ Caution
 
-AMD Software (Adrenalin) settings, registry only: automatic updates, system tray, web content, animations, notification bubbles and in-game overlay are off. In the class key of the display adapter whose provider is AMD, Radeon Anti-Lag is on (KMD\_DeLagEnabled=1); under UMD, vertical sync is always off, texture filtering quality is performance, and tessellation overrides the application setting; under power\_v1, Vari-Bright (abmlevel) is off. UMD values are UTF-16 text digits (e.g. 30 00 = "0"). Values were taken from the Ultimate reference and not verified on real AMD hardware; a driver update may reset some of them.
+AMD Software (Adrenalin) settings, registry only: automatic updates, system tray, web content, animations, notification bubbles and in-game overlay are off. In the class key of the display adapter whose provider is AMD, Radeon Anti-Lag is on (KMD\_DeLagEnabled=1); under UMD, vertical sync is off unless the application specifies it, texture filtering quality is performance, and tessellation mode is AMD optimized; under power\_v1, Vari-Bright (abmlevel) is off. UMD values are UTF-16 text digits (e.g. 30 00 = "0"). Values were taken from the Ultimate reference and not verified on real AMD hardware; a driver update may reset some of them.
 
-Confirmation warning: AMD Software settings will change: vertical sync is forced off (screen tearing is possible) and automatic updates are off. A driver update may reset these values.
+Confirmation warning: AMD Software settings will change: Anti-Lag is on, texture filtering quality is performance, vertical sync is off unless the application specifies it, tessellation is AMD optimized and automatic updates are off. A driver update may reset these values.
 
 Condition: HasAmdGpu
 
-Changes (12):
+Changes (11):
 
 - `Registry: HKCU:\Software\AMD\CN\AutoUpdate = 0 (DWord)`
 - `Registry: HKCU:\Software\AMD\CN\SystemTray = false (String)`
@@ -203,10 +203,9 @@ Changes (12):
 - `Registry: HKCU:\Software\AMD\CN\CN_Hide_Toast_Notification = true (String)`
 - `Registry: HKCU:\Software\AMD\DVR\ShowRSOverlay = false (String)`
 - `Registry: HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*\KMD_DeLagEnabled = 1 (DWord) — only: [0-9][0-9][0-9][0-9] — ProviderName: Advanced Micro Devices* / AMD* / ATI*`
-- `Registry: HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*\UMD\VSyncControl = 48,0 (Binary) — only: [0-9][0-9][0-9][0-9] — ProviderName: Advanced Micro Devices* / AMD* / ATI*`
+- `Registry: HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*\UMD\VSyncControl = 49,0 (Binary) — only: [0-9][0-9][0-9][0-9] — ProviderName: Advanced Micro Devices* / AMD* / ATI*`
 - `Registry: HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*\UMD\TFQ = 50,0 (Binary) — only: [0-9][0-9][0-9][0-9] — ProviderName: Advanced Micro Devices* / AMD* / ATI*`
-- `Registry: HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*\UMD\Tessellation = 49,0 (Binary) — only: [0-9][0-9][0-9][0-9] — ProviderName: Advanced Micro Devices* / AMD* / ATI*`
-- `Registry: HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*\UMD\Tessellation_OPTION = 50,0 (Binary) — only: [0-9][0-9][0-9][0-9] — ProviderName: Advanced Micro Devices* / AMD* / ATI*`
+- `Registry: HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*\UMD\Tessellation_OPTION = 48,0 (Binary) — only: [0-9][0-9][0-9][0-9] — ProviderName: Advanced Micro Devices* / AMD* / ATI*`
 - `Registry: HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*\power_v1\abmlevel = 0,0,0,0 (Binary) — only: [0-9][0-9][0-9][0-9] — ProviderName: Advanced Micro Devices* / AMD* / ATI*`
 
 ### graphics.hags
@@ -237,15 +236,16 @@ Changes (1):
 
 **NVIDIA Control Panel: performance settings (global profile)** · Risk: ⚠ Caution
 
-NVIDIA Control Panel 3D settings, written with NVIDIA's own signed nvapi64.dll that comes with the driver (nothing is downloaded) to the global (base) profile of the driver settings database; application / game profiles are not touched. Power management mode = Prefer maximum performance (desktop only: the driver database has no AC / battery split, so on a laptop this one setting is skipped and the GPU keeps saving power on battery); Low Latency Mode = On (Maximum pre-rendered frames = 1; not Ultra); Texture filtering - Quality = High performance. Vertical sync and Max Frame Rate are not touched. The shader cache size is not set (its setting id could not be verified against NVIDIA's header). Before writing, each setting's previous state is backed up (user value, NVIDIA preset or not set); after writing it is read back (Partial if it does not stick). -Undo writes a previous user value back, otherwise deletes the setting so the driver default / preset returns. If nvapi64.dll is missing, not validly signed, cannot be started or the driver is too old, the tweak is skipped with the reason. Not verified on real NVIDIA hardware: see docs/NVIDIA-TEST.md.
+NVIDIA Control Panel 3D settings, written with NVIDIA's own signed nvapi64.dll that comes with the driver (nothing is downloaded) to the global (base) profile of the driver settings database; application / game profiles are not touched. Power management mode = Prefer maximum performance (on laptops too: the driver database has no AC / battery split, so it also applies on battery and battery life may get shorter); Low Latency Mode = On (Maximum pre-rendered frames = 1; not Ultra); Texture filtering - Quality = High performance; OpenGL GDI compatibility = Prefer performance. Vertical sync and Max Frame Rate are not touched. The shader cache size is not set (its setting id could not be verified against NVIDIA's header). Before writing, each setting's previous state is backed up (user value, NVIDIA preset or not set); after writing it is read back (Partial if it does not stick). -Undo writes a previous user value back, otherwise deletes the setting so the driver default / preset returns. If nvapi64.dll is missing, not validly signed, cannot be started or the driver is too old, the tweak is skipped with the reason. Not verified on real NVIDIA hardware: see docs/NVIDIA-TEST.md.
 
 Condition: HasNvidia
 
-Changes (3):
+Changes (4):
 
 - `NVIDIA global profile: Power management mode = Prefer maximum performance (1) [setting 0x1057EB71]`
 - `NVIDIA global profile: Low Latency Mode (Maximum pre-rendered frames) = On (1) [setting 0x007BA09E]`
 - `NVIDIA global profile: Texture filtering - Quality = High performance (20) [setting 0x00CE2691]`
+- `NVIDIA global profile: OpenGL GDI compatibility = Prefer performance (0) [setting 0x2072C5A3]`
 
 ## power
 

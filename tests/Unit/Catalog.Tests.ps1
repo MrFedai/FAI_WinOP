@@ -317,7 +317,10 @@ Describe 'Faz 7 (B) tweak''leri' {
         $r.HasFailures() | Should -BeFalse -Because ($r.Render())
         $ctx.Registry.GetValue("$script:GpuClass\0002", 'KMD_DeLagEnabled') | Should -Be 1
         $ctx.Registry.ValueExists("$script:GpuClass\0000", 'KMD_DeLagEnabled') | Should -BeFalse
-        ([byte[]]$ctx.Registry.GetValue("$script:GpuClass\0002\UMD", 'VSyncControl')) | Should -Be @(0x30, 0x00)
+        ([byte[]]$ctx.Registry.GetValue("$script:GpuClass\0002\UMD", 'VSyncControl')) | Should -Be @(0x31, 0x00)
+        ([byte[]]$ctx.Registry.GetValue("$script:GpuClass\0002\UMD", 'Tessellation_OPTION')) | Should -Be @(0x30, 0x00)
+        $ctx.Registry.ValueExists("$script:GpuClass\0002\UMD", 'Tessellation') | Should -BeFalse
+        ([byte[]]$ctx.Registry.GetValue("$script:GpuClass\0002\UMD", 'TFQ')) | Should -Be @(0x32, 0x00)
         ([byte[]]$ctx.Registry.GetValue("$script:GpuClass\0002\power_v1", 'abmlevel')) | Should -Be @(0, 0, 0, 0)
         $ctx.Registry.KeyExists("$script:GpuClass\0001\UMD") | Should -BeFalse
         @($ctx.Registry.GetValue('HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy', 'LetAppsRunInBackground_ForceAllowTheseApps')) | Should -Be @('5319275A.WhatsAppDesktop_cv1g1gvanyjgm')
