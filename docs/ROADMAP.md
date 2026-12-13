@@ -129,7 +129,7 @@ install.ps1 [-Profile <ad|yol|url>] [-DryRun] [-Unattended] [-Undo [-Only <id,..
 - `-Undo -SkipFailed`: geri alınamayan kayıtlar atlanır, oturum kapanır (v0.1.1); verilmezse yeniden `-Undo` yalnız kalanları dener.
 - `-Undo -Only <id,...>` (7.6): yalnız o tweak'lerin kayıtları, geri alınmamış bütün oturumlarda yeniden eskiye (`-Session` ile yalnız o oturum); oturumun kalanı açık kalır, bütün kayıtlar bitince kapanır. Kaydı olmayan kimlik atlandı, katalogda olmayan hata; `-Skip` / `-Profile` ile reddedilir.
 - `-Profile` yoksa etkileşimli menü: en üstte üç durumlu `★ recommended (N)`, sonra 5 sekme (Programs · Interface ·
-  Cleanup & privacy · System · Graphics & gaming) → onay kutulu liste, risk renkleriyle (ayrıntı: "Sonraki sürüm — ★ recommended").
+  Cleanup & privacy · System · Graphics & gaming) → onay kutulu liste, risk renkleriyle (ayrıntı: "v0.3.1 — ★ recommended menü").
 - `-ExportLayout`: mevcut görev çubuğu sabitlemeleri + Başlat düzeni + masaüstü simgeleri profile yazılır.
 
 ### 2.5 Repo yapısı
@@ -634,7 +634,7 @@ Kaynak: kullanıcı isteği 08.12.2026 ("eski işleri düzene sokacağız"); 28 
 - [x] **7.14 Katalog denetimi** — çakışma + kullanıcı bağlamı; kilit ekranı görseli `shared\`. ✓ `6f5aa68`
 - [x] **7.15 `-Status`** — katalogdaki tweak'lerin makinedeki durumu (salt okunur). ✓ `6c47e72`
 
-### Sonraki sürüm — ★ recommended (dal `recommended-kutusu`)
+### v0.3.1 — ★ recommended menü (dal `recommended-kutusu`)
 Kaynak: kullanıcı isteği 12.12.2026 (LinOP v4.2.0'daki gibi tek `★ recommended` kümesi; her satır ve renk tek tek onaylandı).
 - [x] **★ recommended** — tek kaynak `profiles/recommended.json` (25 tweak + 6 program; `sound.volume` 15; autoConfirm yok,
   sarı satırlar koşu başında sorulur, `-Unattended`'da atlanır). Menü ilk açılışta ★ işaretli; kayıtlı seçim varsa o kazanır.
@@ -656,6 +656,26 @@ Kaynak: kullanıcı isteği 12.12.2026 (LinOP v4.2.0'daki gibi tek `★ recommen
   sarı uyarı + onay (varsayılan hayır). Tarayıcı katalogda `"browser": true`; kurulu denetimi `IPackageProvider`.
 - Testler: `tests/Unit/Recommended.Tests.ps1` (★ listesi, risk atamaları, sekmeler, gerçek veri) + `Menu.Tests.ps1`.
 
+### v0.4.0 — oyun performansı
+Kaynak: kullanıcı isteği 12–13.12.2026 ("oyun oynarken kasma yaptırmasın, öncelik performans"); renk / ★ kararları 13.12.
+Değerler kaynağıyla doğrulandı (oyun / HAGS: Microsoft Q&A, tenforums, elevenforum; NvAPI: NVIDIA/nvapi başlıkları);
+doğrulanamayan konmadı. Birim testleri 661 + menü yeşil. Windows doğrulaması (Sandbox / gerçek kart) kullanıcıda.
+- [x] **8.1 `gaming.windows`** (yeşil, ★) — Oyun Modu açık, Game Bar arka plan kaydı / yakalama kapalı, pencereli oyun
+  iyileştirmeleri açık (`DirectXUserGlobalSettings` içinde yalnız `SwapEffectUpgradeEnable=1;`: `Registry` eylemine `Part`
+  alanı, öbür alanlar korunur). ✓ `05e4436`
+- [x] **8.2 `graphics.hags`** (sarı, ★ dışı) — `HwSchMode` = 2, yeniden başlatma ister; koşulsuz (güvenilir salt okunur
+  destek işareti yok). ✓ `6a1d3cf`
+- [x] **8.3 `gaming.mouse-accel-off`** (sarı, ★ dışı) — işaretçi hassasiyetini artır kapalı. ✓ `05e4436`
+- [x] **8.4 NVIDIA / AMD ayarları sarı** — `graphics.nvidia-settings`, `graphics.amd-settings` Caution + onay metni, ★'da
+  kalır. AMD değerleri güncel Adrenalin'e karşı doğrulanamadı (silinmedi; liste kullanıcıda). ✓ `05e4436`
+- [x] **8.5 `graphics.nvidia-performance`** (sarı, ★ dışı) — NVIDIA Denetim Masası genel profili NvAPI DRS ile: güç
+  yönetimi en yüksek performans (dizüstünde atlanır), düşük gecikme Açık, doku süzme yüksek performans; V-Sync / kare hızı
+  sınırına dokunulmaz; shader önbellek boyutu konmadı ("sınırsız" başlıkta tanımsız). Gerçek kart: `docs/NVIDIA-TEST.md`. ✓ `a397e47`
+- [x] **8.6 Menü** — sekme `Graphics & gaming`; "Other actions" → `Per-game settings ›` (exe, öncelik, SMT / core 0). ✓ `ca91941`
+- [x] **8.7 CI** — tek satır testi `-Profile recommended -DryRun` ile de; örnek komutlar `recommended`. ✓ `d57b3bc`
+- [x] **8.8 `graphics.intel-settings`** — eklenmedi: DPST / PSR `FeatureTestControl` bitleri belgesiz ve platforma göre
+  değişiyor; Intel kayıt ayarları + IGCL "Adaylar"da.
+
 ### Sonra bak
 - Bundle imzası (Authenticode) ya da `actions/attest-build-provenance`; `get.ps1`'e gömülü sürüm özeti.
 - `store-optimize` yerine zamanlanmış `winget upgrade`; `power.plan` prizde ısı / fan (dizüstü).
@@ -676,3 +696,7 @@ Kaynak: kullanıcı isteği 12.12.2026 (LinOP v4.2.0'daki gibi tek `★ recommen
   4.4: `Sync-ToWindows.sh` `set -e` + `pipefail` altında rsync hatasında açık "HATA" iletisinden önce çıkar (rsync'in kendi iletisi görünür).
 - v0.2.0: `tests/Integration/*.ps1` Türkçe ileti bekliyor olabilir (Windows CI ilk koşuda görülecek); `SONUC.txt` adı Türkçe; ASCII Türkçe ileti (ör. "Uygulaniyor") bekçiye takılmaz;
   menü tuşları ve `YES` değişti: eski alışkanlıkla `EVET` yazan kullanıcı risk tweak'ini onaylamamış olur.
+- v0.4.0: `gaming.windows`, `gaming.mouse-accel-off`, `graphics.hags` Sandbox / gerçek makinede denenmedi. NVIDIA gerçek kartta:
+  `PRERENDERLIMIT` = 1 sonrası panelin "Low Latency Mode" gösterimi; panelde "Shader Cache Size: Unlimited" seçilince yazılan değer
+  okunursa ayar eklenebilir. Numaralı menüde oyun düzenleme yok; menüde profilin `layout` bölümü yok. AMD değerleri (UMD
+  `VSyncControl` / `TFQ` / `Tessellation*`, CN dizeleri) güncel Adrenalin'de doğrulanmadı.
