@@ -670,7 +670,7 @@ doğrulanamayan konmadı. Birim testleri 661 + menü yeşil. Windows doğrulamas
 - [x] **8.5 `graphics.nvidia-performance`** (sarı, ★ dışı) — NVIDIA Denetim Masası genel profili NvAPI DRS ile: güç
   yönetimi en yüksek performans (dizüstünde atlanır), düşük gecikme Açık, doku süzme yüksek performans; V-Sync / kare hızı
   sınırına dokunulmaz; shader önbellek boyutu konmadı ("sınırsız" başlıkta tanımsız). Gerçek kart: `docs/NVIDIA-TEST.md`. ✓ `a397e47`
-- [x] **8.6 Menü** — sekme `Graphics & gaming`; "Other actions" → `Per-game settings ›` (exe, öncelik, SMT / core 0). ✓ `ca91941`
+- [x] **8.6 Menü** — sekme `Graphics & gaming`; "Other actions" → `Per-game settings ›` (exe, öncelik, SMT / core 0). ✓ `ca91941` (menü satırı v0.4.4'te kalktı; oyunlar yalnız profil dosyasından, `-Profile`)
 - [x] **8.7 CI** — tek satır testi `-Profile recommended -DryRun` ile de; örnek komutlar `recommended`. ✓ `d57b3bc`
 - [x] **8.8 `graphics.intel-settings`** — eklenmedi: DPST / PSR `FeatureTestControl` bitleri belgesiz ve platforma göre
   değişiyor; Intel kayıt ayarları + IGCL "Adaylar"da.
@@ -700,6 +700,22 @@ Kaynak: kullanıcı isteği 13.12.2026. Gerçek makinede (RTX 4070 Laptop, hibri
   `0x10835000` = 1 (ikisi NVIDIA başlığında yok; nvidiaProfileInspector ayar adları) + `PRERENDERLIMIT` = 1. Caution kalır. ✓ `5bb7d76`
 - [x] **`graphics.hags` ve `gaming.mouse-accel-off` kalktı** — kazanç küçük / tercih meselesi; `-Undo` oturum kaydından
   çalıştığı için önceden uygulanmış makinede geri alma sürer. ✓ `5bb7d76`
+
+### v0.4.4 — NVIDIA: tanınmayan ayar tweak'i düşürmez, Ultra için yeni giriş noktası; "Other actions" sadeleşir
+Kaynak: kullanıcı isteği ve gerçek kart günlüğü 13.12.2026 (RTX 4070 Laptop, sürücü 546.18): `graphics.nvidia-performance`
+`NvAPI_DRS_SetSetting failed: NVAPI_SETTING_NOT_FOUND (-160)` ile tamamen ERROR oldu; panelde güç ayarı yazılmış, Low Latency
+Mode Off kalmıştı (hata `0x0005F543`'te). Birim testleri 685 yeşil, lint temiz. Gerçek kart denemesi kullanıcıda.
+- [x] **"Other actions" sadeleşti** — `Reset the marks to ★ recommended`, `Reset the marks to profile '<ad>'` ve
+  `Per-game settings ›` kalktı; kalan: geri al, Windows Update duraklat / sürdür, araçlar. ★ işaretleri ana ekrandaki
+  `★ recommended` satırından; kişisel profil ve oyun listesi yalnız `-Profile` ile (motor ve `games` alanı değişmedi;
+  kayıtlı seçimdeki eski `games` yok sayılır). ✓ `c88f96b`
+- [x] **Sürücünün tanımadığı NVIDIA ayarı atlanır** — `SetSetting` -160 dönerse yalnız o eylem atlanır (`update the NVIDIA
+  driver`), kalanlar yazılır, tweak `Partial` (`n applied, k skipped`); başka NvAPI hatası ERROR kalır. Hata iletileri
+  ayar kimliği + adını içerir; rapor ayar başına satır (yazıldı / zaten öyle / atlandı). `-Status -Only <id>` ayar başına
+  tanı satırı basar (kimlik, ad, sürücüdeki değer, hedef). ✓ `ef8160a`
+- [x] **Ultra için yeni `SetSetting` giriş noktası** — önce belgesiz `0x8A2CF5F5` (iki ek bağımsız değişken, ikisi 0;
+  kimlik ve imza nvidiaProfileInspector'dan, kod alınmadı), yoksa belgeli `0x577DD202`; seçilen yol günlükte. Belgesiz:
+  panelde Ultra'nın görünmesi gerçek kartta doğrulanacak (`docs/NVIDIA-TEST.md`). ✓ `d2c48d2`
 
 ### Sonra bak
 - Bundle imzası (Authenticode) ya da `actions/attest-build-provenance`; `get.ps1`'e gömülü sürüm özeti.
