@@ -470,6 +470,8 @@ class FakeNvidiaSettingsProvider : INvidiaSettingsProvider {
     [long[]] $Unknown = @()
     [hashtable] $Fail = @{}
     [hashtable] $FailRead = @{}
+    # GetWriteEntry: NvidiaDrs.cs EntryText metni (varsayılan yeni giriş noktası; belgeli yol için 0x577DD202 metni).
+    [string] $WriteEntry = 'NvAPI_DRS_SetSetting entry 0x8A2CF5F5 (newer, 5 arguments)'
     [int] $WriteCount = 0
     [System.Collections.ArrayList] $WriteLog = (New-Object System.Collections.ArrayList)
 
@@ -515,6 +517,12 @@ class FakeNvidiaSettingsProvider : INvidiaSettingsProvider {
         if ($this.Stuck -contains $Id) { return 0 }
         $this.Settings[$Id] = @{ Value = $Value; Predefined = $false }
         return 0
+    }
+
+    # Gerçek sağlayıcı gibi: kullanılamıyorsa boş, değilse WriteEntry (belgeli yol taklidi için testte değiştirilir).
+    [string] GetWriteEntry() {
+        if ($this.Unavailable) { return '' }
+        return $this.WriteEntry
     }
 
     [void] DeleteSetting([long] $Id, [string] $Name) {

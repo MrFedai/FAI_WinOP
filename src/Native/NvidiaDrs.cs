@@ -6,6 +6,9 @@
 // nvapi64.dll yalnız nvapi_QueryInterface(kimlik) dışa aktarır; fonksiyonlar kimlikle istenir. Kimlikler NVIDIA'nın açık
 // NVAPI SDK'sındaki nvapi_interface.h'den (github.com/NVIDIA/nvapi), yapı düzeni nvapi.h NVDRS_SETTING_V1, durum kodları
 // nvapi_lite_common.h. Kimliği bulunmayan fonksiyon (eski sürücü) çağrılmaz: Open nedenini döndürür.
+// İstisna: SetSetting için önce başlıkta OLMAYAN yeni giriş noktası (0x8A2CF5F5) istenir, yoksa belgeli 0x577DD202.
+// Yalnız kimlik ve imza nvidiaProfileInspector'dan (Native/NVAPI/NvapiDrsWrapper.cs: yeni imza iki ek uint alır, ikisi
+// de 0 verilir); kod alınmadı. Belgesiz: gerçek kartta doğrulanacak (docs/NVIDIA-TEST.md).
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -35,6 +38,9 @@ namespace FaiWinOP.Native
         private const uint IdGetBaseProfile = 0xDA8466A0;
         private const uint IdGetSetting = 0x73BF8338;
         private const uint IdSetSetting = 0x577DD202;
+        // Belgesiz yeni SetSetting (nvidiaProfileInspector): (oturum, profil, NVDRS_SETTING*, uint, uint); son ikisi 0. Eski
+        // giriş noktasının -160 ile reddettiği başlık dışı kimlikleri (0x0005F543) bunun kabul ettiği varsayılıyor.
+        private const uint IdSetSettingEx = 0x8A2CF5F5;
         private const uint IdDeleteProfileSetting = 0xE4A26362;
 
         // nvapi_lite_common.h (NvAPI_Status)
@@ -76,6 +82,8 @@ namespace FaiWinOP.Native
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate int SetSettingFn(IntPtr session, IntPtr profile, IntPtr setting);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int SetSettingExFn(IntPtr session, IntPtr profile, IntPtr setting, uint x, uint y);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate int DeleteSettingFn(IntPtr session, IntPtr profile, uint settingId);
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -95,6 +103,8 @@ namespace FaiWinOP.Native
         private static GetBaseProfileFn getBaseProfile;
         private static GetSettingFn getSetting;
         private static SetSettingFn setSetting;
+        private static SetSettingExFn setSettingEx;
+        private static uint setSettingId;
         private static DeleteSettingFn deleteSetting;
 
         // DLL'i tam yolundan yükler, NvAPI'yi başlatır ve DRS fonksiyonlarını bulur. Kullanılabiliyorsa boş metin, değilse
@@ -130,7 +140,11 @@ namespace FaiWinOP.Native
                     saveSettings = Fn<SessionFn>(IdSaveSettings);
                     getBaseProfile = Fn<GetBaseProfileFn>(IdGetBaseProfile);
                     getSetting = Fn<GetSettingFn>(IdGetSetting);
-                    setSetting = Fn<SetSettingFn>(IdSetSetting);
+                    setSettingId = PickSetSetting(queryInterface(IdSetSettingEx), queryInterface(IdSetSetting));
+                    setSettingEx = null;
+                    setSetting = null;
+                    if (setSettingId == IdSetSettingEx) { setSettingEx = Fn<SetSettingExFn>(IdSetSettingEx); }
+                    else if (setSettingId == IdSetSetting) { setSetting = Fn<SetSettingFn>(IdSetSetting); }
                     deleteSetting = Fn<DeleteSettingFn>(IdDeleteProfileSetting);
                     string missing = Missing();
                     if (missing != null) { return "NVIDIA driver too old: " + missing + " not available"; }
@@ -204,7 +218,7 @@ namespace FaiWinOP.Native
                     Marshal.WriteInt32(buffer, OffSettingType, DwordType);
                     Marshal.WriteInt32(buffer, OffLocation, CurrentProfileLocation);
                     Marshal.WriteInt32(buffer, OffCurrentValue, unchecked((int)value));
-                    int st = setSetting(session, profile, buffer);
+                    int st = setSettingEx != null ? setSettingEx(session, profile, buffer, 0, 0) : setSetting(session, profile, buffer);
                     if (st == StatusSettingNotFound) { return st; }
                     Check(st, "NvAPI_DRS_SetSetting", settingId, name);
                     Check(saveSettings(session), "NvAPI_DRS_SaveSettings", settingId, name);
@@ -238,6 +252,28 @@ namespace FaiWinOP.Native
                     destroySession(session);
                 }
             }
+        }
+
+        // SetSetting giriş noktası seçimi (saf; Open kullanır, test doğrudan çağırır): yeni giriş noktasının işaretçisi varsa o,
+        // yoksa belgeli; ikisi de yoksa 0 (Open 'driver too old' döner).
+        public static uint PickSetSetting(IntPtr extended, IntPtr documented)
+        {
+            if (extended != IntPtr.Zero) { return IdSetSettingEx; }
+            if (documented != IntPtr.Zero) { return IdSetSetting; }
+            return 0;
+        }
+
+        // Open'ın seçtiği SetSetting giriş noktası (günlük metni); Open başarılı olmadan boş.
+        public static string SetSettingEntry
+        {
+            get { lock (Gate) { return ready ? EntryText(setSettingId) : ""; } }
+        }
+
+        public static string EntryText(uint id)
+        {
+            if (id == IdSetSettingEx) { return "NvAPI_DRS_SetSetting entry 0x8A2CF5F5 (newer, 5 arguments)"; }
+            if (id == IdSetSetting) { return "NvAPI_DRS_SetSetting entry 0x577DD202 (documented, 4 arguments)"; }
+            return "";
         }
 
         private static T Fn<T>(uint id) where T : class
@@ -278,7 +314,7 @@ namespace FaiWinOP.Native
             if (saveSettings == null) { return "NvAPI_DRS_SaveSettings"; }
             if (getBaseProfile == null) { return "NvAPI_DRS_GetBaseProfile"; }
             if (getSetting == null) { return "NvAPI_DRS_GetSetting"; }
-            if (setSetting == null) { return "NvAPI_DRS_SetSetting"; }
+            if (setSetting == null && setSettingEx == null) { return "NvAPI_DRS_SetSetting"; }
             if (deleteSetting == null) { return "NvAPI_DRS_DeleteProfileSetting"; }
             return null;
         }

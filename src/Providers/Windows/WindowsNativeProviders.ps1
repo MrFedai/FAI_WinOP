@@ -134,6 +134,18 @@ class WindowsNvidiaSettingsProvider : INvidiaSettingsProvider {
         return $st
     }
 
+    # NvidiaDrs.Open'ın seçtiği giriş noktası: önce belgesiz 0x8A2CF5F5 (5 bağımsız değişken), yoksa belgeli 0x577DD202.
+    [string] GetWriteEntry() {
+        if ($this.GetUnavailableReason()) { return '' }
+        $entry = ''
+        try {
+            $t = [WindowsNvidiaSettingsProvider]::Native()
+            $entry = [string]$t::SetSettingEntry
+        }
+        catch { $entry = '' }
+        return $entry
+    }
+
     [void] DeleteSetting([long] $Id, [string] $Name) {
         $t = $this.Ready()
         try { $t::Delete([uint32]$Id, $Name) }

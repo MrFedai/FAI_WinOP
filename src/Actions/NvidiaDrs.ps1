@@ -26,8 +26,12 @@ class NvidiaDrsAction : ActionBase {
     }
 
     # SetSetting: 0 → yazıldı; SettingNotFound → $false (yazılmadı); başka kod → istisna (sağlayıcı zaten atar; savunma).
+    # Yazmadan önce günlüğe hangi NvAPI giriş noktasıyla yazıldığı (tanı: -160 / hata yeni mi belgeli yolda mı).
     [bool] Write([ExecutionContext] $Ctx, [long] $Value) {
-        $st = [int]$Ctx.Nvidia.SetSetting($this.SettingId(), $Value, $this.SettingName())
+        $entry = [string]$Ctx.Nvidia.GetWriteEntry()
+        if (-not $entry) { $entry = 'unknown entry' }
+        $Ctx.Logger.Info(('NVIDIA global profile: writing {0} = {1} via {2}' -f $this.Label(), $Value, $entry))
+        $st =[int]$Ctx.Nvidia.SetSetting($this.SettingId(), $Value, $this.SettingName())
         if ($st -eq [NvidiaDrsAction]::SettingNotFound) { return $false }
         if ($st -ne 0) { throw ('NvAPI_DRS_SetSetting {0} failed: NvAPI status {1}' -f $this.Label(), $st) }
         return $true

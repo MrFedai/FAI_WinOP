@@ -78,7 +78,18 @@ Dokunulmayanlar: Dikey eşitleme (V-Sync), En yüksek kare hızı, gölgelendiri
 
 3. **Denetim Masası'nda bakın:** açın > Genel Ayarlar.
    - Güç yönetimi modu: En yüksek performansı tercih et (dizüstünde de)
-   - Low Latency Mode = Ultra. **Ultra görünmezse bildirin** (iki kimlik belgesiz; doğrulanacak).
+   - Low Latency Mode = **Ultra** görünmeli. Yazma önce NvAPI'nin belgesiz yeni `NvAPI_DRS_SetSetting` giriş noktasıyla
+     (0x8A2CF5F5; nvidiaProfileInspector'ın kullandığı) yapılır, sürücüde yoksa belgeli 0x577DD202 ile. Ultra
+     **görünmüyorsa** şu iki çıktıyı bildirin:
+
+     ```powershell
+     FAI -Status -Only graphics.nvidia-performance
+     ```
+
+     ve son günlükteki nvidia satırları (komut aşağıda). Günlükte her ayar için
+     `NVIDIA global profile: writing 0x0005F543 (Low Latency Mode (panel state)) = 2 via NvAPI_DRS_SetSetting entry 0x8A2CF5F5 (newer, 5 arguments)`
+     gibi bir satır olur: hangi giriş noktasının kullanıldığını söyler (`0x577DD202 (documented, 4 arguments)` ise sürücüde
+     yeni giriş noktası yok).
    - Power management mode = Prefer maximum performance (dizüstünde de)
    - Texture filtering - Quality = High performance
    - OpenGL GDI compatibility = Prefer performance

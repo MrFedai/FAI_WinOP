@@ -249,6 +249,9 @@ class INvidiaSettingsProvider {
     # Değeri yazar ve veritabanını kaydeder. YAZMA. Dönüş NvAPI durum kodu: 0 = yazıldı; -160 (NVAPI_SETTING_NOT_FOUND) =
     # bu sürücü ayar kimliğini tanımıyor, hiçbir şey yazılmadı. Başka her NvAPI hatası istisna atar.
     [int] SetSetting([long] $Id, [long] $Value, [string] $Name) { throw [System.NotImplementedException]::new('INvidiaSettingsProvider.SetSetting') }
+    # SetSetting'in kullandığı NvAPI giriş noktası (günlük için; ör. 'NvAPI_DRS_SetSetting entry 0x8A2CF5F5 (newer, 5
+    # arguments)'); kullanılamıyorsa boş metin. Hata atmaz.
+    [string] GetWriteEntry() { throw [System.NotImplementedException]::new('INvidiaSettingsProvider.GetWriteEntry') }
     # Ayarı siler (NvAPI_DRS_DeleteProfileSetting: NVIDIA'nın önceden tanımlı değeri varsa ona döner) ve kaydeder; profilde
     # yoksa sessizce geçer. YAZMA.
     [void] DeleteSetting([long] $Id, [string] $Name) { throw [System.NotImplementedException]::new('INvidiaSettingsProvider.DeleteSetting') }

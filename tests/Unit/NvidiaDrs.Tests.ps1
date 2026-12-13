@@ -264,6 +264,55 @@ Describe 'graphics.nvidia-performance motorda' {
         @($ctx.Nvidia.WriteLog) | Should -Be @('Set 0x0005F543 = 2 (setting not found)')
     }
 
+    It 'yeni SetSetting giriş noktası (0x8A2CF5F5) var: Low Latency = Ultra yazılır, günlük her yazmada giriş noktasını söyler' {
+        $ctx = New-Ctx
+        $r = Run $ctx
+        $r.Find($script:TweakId).Status | Should -Be 'Applied' -Because ($r.Render())
+        $ctx.Nvidia.GetSetting($script:LowLatencyState, '')['Value'] | Should -Be 2
+        $log = @($ctx.Logger.Entries | Where-Object { $_.Message -match '^NVIDIA global profile: writing ' })
+        $log | Should -HaveCount 6
+        @($log | ForEach-Object { $_.Level } | Select-Object -Unique) | Should -Be @('INFO')
+        $log[1].Message | Should -Be ('NVIDIA global profile: writing 0x0005F543 (Low Latency Mode (panel state)) = 2 via ' +
+            'NvAPI_DRS_SetSetting entry 0x8A2CF5F5 (newer, 5 arguments)')
+    }
+
+    It 'yeni giriş noktası var ama ayarı yine tanımıyor (-160): davranış aynen (atla + Partial), günlük yeni yolu söyler' {
+        $ctx = New-Ctx
+        $ctx.Nvidia.Unknown = [long[]]@($script:LowLatencyState)
+        $r = Run $ctx
+        $item = $r.Find($script:TweakId)
+        $item.Status | Should -Be 'Partial'
+        $r.HasFailures() | Should -BeFalse
+        $item.Reason | Should -Be ('5 applied, 1 skipped: action 2 (NvidiaDrs): this driver does not know setting ' +
+            '0x0005F543 (Low Latency Mode (panel state)); update the NVIDIA driver')
+        $msgs = @($ctx.Logger.Entries | ForEach-Object { $_.Message })
+        $msgs | Should -Contain ('NVIDIA global profile: writing 0x0005F543 (Low Latency Mode (panel state)) = 2 via ' +
+            'NvAPI_DRS_SetSetting entry 0x8A2CF5F5 (newer, 5 arguments)')
+    }
+
+    It 'yeni giriş noktası yok: belgeli 0x577DD202 ile yazılır, günlük eski yolu söyler; -160 yine yalnız o ayarı atlar' {
+        $ctx = New-Ctx
+        $ctx.Nvidia.WriteEntry = 'NvAPI_DRS_SetSetting entry 0x577DD202 (documented, 4 arguments)'
+        $ctx.Nvidia.Unknown = [long[]]@($script:LowLatencyState)
+        $r = Run $ctx
+        $item = $r.Find($script:TweakId)
+        $item.Status | Should -Be 'Partial'
+        $item.Reason | Should -Match '^5 applied, 1 skipped: action 2 \(NvidiaDrs\)'
+        $log = @($ctx.Logger.Entries | Where-Object { $_.Message -match '^NVIDIA global profile: writing ' } | ForEach-Object { $_.Message })
+        $log | Should -HaveCount 6
+        @($log | Where-Object { $_ -notmatch 'via NvAPI_DRS_SetSetting entry 0x577DD202 \(documented, 4 arguments\)$' }) | Should -BeNullOrEmpty
+        $ctx.Nvidia.GetSetting($script:UltraLowLatency, '')['Value'] | Should -Be 1
+    }
+
+    It 'giriş noktası bilinmiyorsa (boş) günlük satırı yine yazılır, yazma etkilenmez' {
+        $ctx = New-Ctx
+        $ctx.Nvidia.WriteEntry = ''
+        $a = Act (Def $script:Texture 20)
+        $a.Apply($ctx)
+        $a.Skipped | Should -BeNullOrEmpty
+        @($ctx.Logger.Entries | ForEach-Object { $_.Message }) | Should -Contain 'NVIDIA global profile: writing 0x00CE2691 (Test setting) = 20 via unknown entry'
+    }
+
     It '-DryRun: her ayar için eski → yeni, hiçbir yazma çağrısı yok' {
         $ctx = New-Ctx
         $ctx.Nvidia.Seed($script:PreRender, 3, $false)
@@ -450,6 +499,35 @@ Describe 'NVIDIA sağlayıcıları ve native kaynak' {
         $t.GetMethod('Set').ReturnType | Should -Be ([int])
     }
 
+    It 'SetSetting giriş noktası seçimi: önce yeni 0x8A2CF5F5, işaretçi yoksa belgeli 0x577DD202, ikisi de yoksa 0' {
+        $src = Get-FaiNativeSource -Name 'NvidiaDrs'
+        if ($null -eq ('FaiWinOP.Native.NvidiaDrs' -as [type])) { Add-Type -TypeDefinition $src -Language CSharp }
+        $t = 'FaiWinOP.Native.NvidiaDrs' -as [type]
+        $p = [IntPtr]::new(1)
+        $z = [IntPtr]::Zero
+        # PowerShell'de 0x8A2CF5F5 int32'ye taşar (negatif): onaltılık metinle karşılaştırılır.
+        $ex = [uint32]2318202357
+        ('0x{0:X8}' -f $ex) | Should -Be '0x8A2CF5F5'
+        ('0x{0:X8}' -f $t::PickSetSetting($p, $p)) | Should -Be '0x8A2CF5F5'
+        ('0x{0:X8}' -f $t::PickSetSetting($p, $z)) | Should -Be '0x8A2CF5F5'
+        ('0x{0:X8}' -f $t::PickSetSetting($z, $p)) | Should -Be '0x577DD202'
+        $t::PickSetSetting($z, $z) | Should -Be 0
+        $t::EntryText($ex) | Should -Be 'NvAPI_DRS_SetSetting entry 0x8A2CF5F5 (newer, 5 arguments)'
+        $t::EntryText([uint32]0x577DD202) | Should -Be 'NvAPI_DRS_SetSetting entry 0x577DD202 (documented, 4 arguments)'
+        $t::EntryText([uint32]0) | Should -Be ''
+        # Fake sağlayıcının varsayılanı native metniyle aynı (taklit kaymasın).
+        ([FakeNvidiaSettingsProvider]::new()).WriteEntry | Should -Be ($t::EntryText($ex))
+        # Açılmadan giriş noktası yok.
+        $t::Open((Join-Path $TestDrive 'yok\nvapi64.dll')) | Out-Null
+        $t::SetSettingEntry | Should -Be ''
+        # Yeni imza: 5 bağımsız değişken (son ikisi uint), çağrıda 0, 0; Set onu tercih eder, yoksa 4 bağımsız değişkenli eski.
+        $src | Should -Match ([regex]::Escape('IdSetSettingEx = 0x8A2CF5F5'))
+        $src | Should -Match 'delegate int SetSettingExFn\(IntPtr session, IntPtr profile, IntPtr setting, uint x, uint y\)'
+        $src | Should -Match ([regex]::Escape('setSettingEx(session, profile, buffer, 0, 0) : setSetting(session, profile, buffer)'))
+        # GetSetting değişmedi (yeni 0xEA99498D doğrulanmadı).
+        $src | Should -Not -Match '0xEA99498D'
+    }
+
     It 'NvAPI fonksiyon kimlikleri ve NVDRS_SETTING_V1 düzeni (nvapi_interface.h / nvapi.h) tek yerde, değişirse bilerek' {
         $src = Get-FaiNativeSource -Name 'NvidiaDrs'
         foreach ($pair in @('IdInitialize = 0x0150E828', 'IdGetErrorMessage = 0x6C2D048C', 'IdCreateSession = 0x0694D52E',
@@ -476,5 +554,6 @@ Describe 'NVIDIA sağlayıcıları ve native kaynak' {
         $why | Should -Match 'nvapi(64)?\.dll not found'
         { $p.SetSetting(1, 1, 'x') } | Should -Throw '*NVIDIA settings unavailable*'
         { $p.GetSetting(1, 'x') } | Should -Throw '*NVIDIA settings unavailable*'
+        $p.GetWriteEntry() | Should -Be ''
     }
 }

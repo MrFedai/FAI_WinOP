@@ -13,6 +13,9 @@
         # Düşük gecikme modu = Ultra. 0x0005F543 ve 0x10835000 NVIDIA başlığında (NvApiDriverSettings.h) yok; kaynak:
         # nvidiaProfileInspector CustomSettingNames.xml ayar adları ('Ultra Low Latency - CPL State' Off 0 / On 1 / Ultra 2,
         # en düşük sürücü 430.00; 'Ultra Low Latency - Enabled' Off 0 / On 1); gerçek kartta doğrulanacak.
+        # Belgeli NvAPI_DRS_SetSetting (0x577DD202) 0x0005F543'ü -160 ile reddetti; yazma önce belgesiz yeni giriş noktasıyla
+        # (0x8A2CF5F5, iki ek uint = 0; kimlik + imza nvidiaProfileInspector NvapiDrsWrapper.cs) yapılır, yoksa belgeliyle.
+        # Hangisi kullanıldı: günlükte 'NVIDIA global profile: writing ... via NvAPI_DRS_SetSetting entry 0x...' satırı.
         @{ Type = 'NvidiaDrs'; Setting = 0x0005F543; Value = 2; Name = 'Low Latency Mode (panel state)'; ValueName = 'Ultra' }
         @{ Type = 'NvidiaDrs'; Setting = 0x10835000; Value = 1; Name = 'Ultra Low Latency'; ValueName = 'On' }
         # PRERENDERLIMIT_ID = 0x007BA09E ('Maximum pre-rendered frames', NVIDIA başlığında var) = 1; Ultra ile birlikte yazılır.
