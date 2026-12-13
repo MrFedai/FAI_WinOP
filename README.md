@@ -35,11 +35,13 @@ Undo the last run:
 
 Without `-Profile` an interactive menu opens. The first line is **★ recommended (N)**, a three-state box
 (`[x]` all, `[~]` some, `[ ]` none): Space or Enter marks or clears every ★ row. Below it are six tabs, each showing
-selected / available (`Interface 7/10 ›`): **Programs · Interface · Cleanup & privacy · System · Graphics**,
+selected / available (`Interface 7/10 ›`): **Programs · Interface · Cleanup & privacy · System · Graphics & gaming**,
 then **Other actions** and **Done**. Arrow keys move, Enter opens a tab, Space on a tab marks or clears the whole tab.
 Esc does nothing on this screen; leave the program with Ctrl+C. Inside a tab the ★ rows are on top; Space marks,
 Enter confirms, Esc cancels and goes back. **Other actions** also lists the one-off tools (for example restart to
-UEFI / BIOS settings), each asked before it runs. Colours follow the risk
+UEFI / BIOS settings), each asked before it runs. **Per-game settings** (in Other actions) adds a game by its file name
+(`game.exe`) with a CPU priority and core options (SMT off, keep off core 0); the list is saved with your selection and
+Done applies it. Colours follow the risk
 level: green Safe, yellow Caution (asked once at the start of the run), red Risk (type `YES`).
 Tweaks that do not fit this PC are grey, cannot be selected and are not counted in ★; the row says why
 (`needs an NVIDIA GPU`, `needs Windows Home (this is Pro)`).

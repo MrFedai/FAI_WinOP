@@ -91,9 +91,9 @@ Describe 'Risk düzeyleri (renk)' {
 }
 
 Describe 'Menü sekmeleri (gerçek katalog)' {
-    It 'ana ekranda 5 sekme sırayla: Programs · Interface · Cleanup & privacy · System · Graphics (Tools sekmesi yok)' {
+    It 'ana ekranda 5 sekme sırayla: Programs · Interface · Cleanup & privacy · System · Graphics & gaming (Tools sekmesi yok)' {
         $cats = Get-FaiMenuCategory -Catalog $script:Catalog
-        @($cats | ForEach-Object { $_.Label }) | Should -Be @('Interface', 'Cleanup & privacy', 'System', 'Graphics', 'Tools')
+        @($cats | ForEach-Object { $_.Label }) | Should -Be @('Interface', 'Cleanup & privacy', 'System', 'Graphics & gaming', 'Tools')
         $byName = @{}
         foreach ($c in $cats) { $byName[$c.Name] = @($c.Tweaks | ForEach-Object { $_.Category } | Select-Object -Unique) }
         $byName['ui'] | Should -Be @('ui')
@@ -108,7 +108,7 @@ Describe 'Menü sekmeleri (gerçek katalog)' {
         $f = $ctx.Prompt.Frames[0]
         $f[0] | Should -Be 'FAI_WinOP — choose what to apply (defaults: ★ recommended)'
         $f[1] | Should -Match '^> \[x\] ★ recommended \(\d+\)$'
-        @($f[2..6] | ForEach-Object { ($_.Substring(2) -replace ' \d+/\d+ ›$', '') }) | Should -Be @('Programs', 'Interface', 'Cleanup & privacy', 'System', 'Graphics')
+        @($f[2..6] | ForEach-Object { ($_.Substring(2) -replace ' \d+/\d+ ›$', '') }) | Should -Be @('Programs', 'Interface', 'Cleanup & privacy', 'System', 'Graphics & gaming')
         $f[2] | Should -Be '  Programs 6/12 ›'
         $f[7] | Should -Be '  Other actions ›'
     }

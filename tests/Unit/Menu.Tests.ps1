@@ -79,7 +79,7 @@ BeforeAll {
     }
 
     # Tam akış (imleç ★ satırında başlar): Programs'ta spotify, Interface'te beta işaretlenir; Cleanup & privacy'de
-    # işaretlenip Esc ile geri alınır; Graphics'te gri satır Space ile işaretlenemez; Done → Apply. ★ satırlar üstte.
+    # işaretlenip Esc ile geri alınır; Graphics & gaming'de gri satır Space ile işaretlenemez; Done → Apply. ★ satırlar üstte.
     $script:FlowKeys = @(
         'Down', 'Enter', 'Down', 'Space', 'Enter',  # Programs: ★ Steam üstte, spotify
         'Down', 'Enter', 'Down', 'Space', 'Enter',  # Interface: ★ alpha üstte, beta
@@ -99,7 +99,7 @@ Describe 'Tuşlu menü (7.8)' {
         $f[2] | Should -Be '  Programs 1/2 ›'
         $f[3] | Should -Be '  Interface 1/2 ›'
         $f[4] | Should -Be '  Cleanup & privacy 0/1 ›'
-        $f[5] | Should -Be '  Graphics 0/0 ›'
+        $f[5] | Should -Be '  Graphics & gaming 0/0 ›'
         $f[6] | Should -Be '  Other actions ›'
         $f[7] | Should -Be '  Done  — 2 selected'
         $ctx.Registry.WriteCount | Should -Be 0
@@ -136,14 +136,14 @@ Describe 'Tuşlu menü (7.8)' {
         $line = @($ctx.Prompt.ScreenLog | Where-Object { $_.Op -eq 'Write' -and $_.Text -like '*graphics.nv*' })[0]
         $line['Color'] | Should -Be 'DarkGray'
         # Space işaretlemedi: sayaç hâlâ 0/0, ★ hâlâ hepsi (2).
-        $ctx.Prompt.Frames[6][5] | Should -Be '> Graphics 0/0 ›'
+        $ctx.Prompt.Frames[6][5] | Should -Be '> Graphics & gaming 0/0 ›'
         $ctx.Prompt.Frames[6][1] | Should -Be '  [x] ★ recommended (2)'
 
         $ctx2 = New-Ctx -Keys @('Escape')
         $ctx2.SystemInfo.Nvidia = $true
         Invoke-Menu $ctx2 | Should -Be 0
         $ctx2.Prompt.Frames[0][1] | Should -Be '> [x] ★ recommended (3)'
-        $ctx2.Prompt.Frames[0][5] | Should -Be '  Graphics 1/1 ›'
+        $ctx2.Prompt.Frames[0][5] | Should -Be '  Graphics & gaming 1/1 ›'
     }
 
     It 'ana ekran → bölüm → işaretle → Done: Esc bölümdeki değişikliği geri alır, Done seçilenleri uygular' {
@@ -155,7 +155,7 @@ Describe 'Tuşlu menü (7.8)' {
         $f[2] | Should -Be '  Programs 2/2 ›'
         $f[3] | Should -Be '  Interface 2/2 ›'
         $f[4] | Should -Be '  Cleanup & privacy 0/1 ›'
-        $f[5] | Should -Be '  Graphics 0/0 ›'
+        $f[5] | Should -Be '  Graphics & gaming 0/0 ›'
         $f[7] | Should -Be '> Done  — 4 selected'
         $ctx.Registry.GetValue($script:Key, 'Alpha') | Should -Be 1
         $ctx.Registry.GetValue($script:Key, 'Beta') | Should -Be 1
@@ -219,11 +219,11 @@ Describe '★ recommended kutusu' {
     It 'koşulu tutmayan ★ satır kutuyla işaretlenmez' {
         $ctx = New-Ctx -Keys @('Enter', 'Enter', 'End', 'Up', 'Up', 'Enter', 'Escape', 'Escape')
         Invoke-Menu $ctx | Should -Be 0
-        # ★ iki kez: hiçbiri → hepsi; Graphics'te gri ★ satır işaretsiz.
+        # ★ iki kez: hiçbiri → hepsi; Graphics & gaming'de gri ★ satır işaretsiz.
         $ctx.Prompt.Frames[2][1] | Should -Be '> [x] ★ recommended (2)'
         $graphics = @($ctx.Prompt.Frames | Where-Object { $_[0] -like 'Graphics*' })[0]
         $graphics[1] | Should -Be '  [-] ★ Title graphics.nv  — needs an NVIDIA GPU'
-        $ctx.Prompt.Frames[5][5] | Should -Be '> Graphics 0/0 ›'
+        $ctx.Prompt.Frames[5][5] | Should -Be '> Graphics & gaming 0/0 ›'
     }
 
     It 'sekme satırında Space bütün sekmeyi işaretler / kaldırır (seçilebilir satırlar)' {
@@ -455,5 +455,144 @@ Describe 'Ana ekranda Esc, Other actions araçları, koşul metni' {
         (New-T -Id 'g.b' -Conditions @(@{ MinBuild = 30000 })).FirstFailedConditionNote($sys) | Should -Be 'needs Windows build 30000 or newer (this is 26100)'
         (New-T -Id 'g.r' -Conditions @(@{ MinRamGB = 64 })).FirstFailedConditionNote($sys) | Should -Be 'needs at least 64 GB RAM (this PC has 32 GB)'
         (New-T -Id 'g.ok' -Conditions @(@{ Edition = 'Pro' })).FirstFailedConditionNote($sys) | Should -Be ''
+    }
+}
+
+Describe 'Oyun başına ayarlar (8.6)' {
+    BeforeAll {
+        $script:Ifeo = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options'
+        # Ana ekran → Other actions (★ reset · fedai · Per-game settings) → Per-game settings.
+        $script:ToGames = @('End', 'Up', 'Enter', 'Down', 'Down', 'Enter')
+        # Başlığı Title'a uyan kareler, başlık satırından itibaren (üstte kalan önceki listelerin sonuç satırları atılır).
+        function Get-Frame([object] $Ctx, [string] $Title) {
+            $out = New-Object 'System.Collections.Generic.List[object]'
+            foreach ($f in $Ctx.Prompt.Frames) {
+                for ($i = 0; $i -lt $f.Count; $i++) {
+                    if ($f[$i] -like $Title) { $out.Add([string[]]@($f[$i..($f.Count - 1)])); break }
+                }
+            }
+            return , $out.ToArray()
+        }
+        function Get-SavedGameList([object] $Ctx) {
+            $d = Get-SavedData $Ctx
+            if (-not $d.ContainsKey('games')) { return , @() }
+            return , @($d['games'])
+        }
+    }
+
+    It "Other actions'ta 'Per-game settings' satırı; oyun eklenir (exe adı, öncelik, SMT off), kaydedilir, Done gaming.per-game uygular" {
+        $ctx = New-Ctx -Answers @('game') -Keys ($script:ToGames + @(
+                'Enter',            # Add a game → ad: 'game' ('.exe' eklenir)
+                'Enter',            # öncelik: High (ilk satır)
+                'Space', 'Enter',   # çekirdek: SMT off
+                'Escape',           # oyun listesi → ana ekran
+                'End', 'Enter', 'Down', 'Enter'))   # Done → Apply
+        Invoke-Menu $ctx | Should -Be 0
+        $more = (Get-Frame $ctx 'Other actions')[0]
+        $more | Should -Contain '  Per-game settings ›  — 0 games'
+        $list = Get-Frame $ctx 'Per-game settings*'
+        $list[0][1] | Should -Be '> Add a game'
+        $list[1][1] | Should -Be '> game.exe  — High priority, SMT off'
+        $list[1][2] | Should -Be '  Add a game'
+        (Get-Frame $ctx 'Priority for game.exe*').Count | Should -Be 1
+        (Get-Frame $ctx 'Processor cores for game.exe*').Count | Should -Be 2
+        $main = Get-Frame $ctx 'FAI_WinOP*'
+        $main[$main.Count - 1][7] | Should -Be '> Done  — 2 selected · 1 game'
+        $ctx.Registry.GetValue("$script:Ifeo\game.exe\PerfOptions", 'CpuPriorityClass') | Should -Be 3
+        $ctx.Tasks.Commands.ContainsKey('\fai_winop\gameaffinity') | Should -BeTrue
+        $ctx.Registry.GetValue($script:Key, 'Alpha') | Should -Be 1
+        $games = Get-SavedGameList $ctx
+        $games.Count | Should -Be 1
+        $games[0]['exe'] | Should -Be 'game.exe'
+        $games[0]['priority'] | Should -Be 'High'
+        $games[0]['smtOff'] | Should -BeTrue
+        $games[0].ContainsKey('excludeCore0') | Should -BeFalse
+        @(Get-FaiProfileError -Data (Get-SavedData $ctx)).Count | Should -Be 0
+        $ctx.Prompt.Keys.Count | Should -Be 0
+    }
+
+    It 'kayıtlı oyun yeniden açılışta gelir; Remove listeden çıkarır, kayıtta games kalmaz' {
+        $ctx = New-Ctx -Keys ($script:ToGames + @(
+                'Enter', 'Down', 'Enter',     # game.exe → Remove from the list
+                'Escape',                     # → ana ekran
+                'End', 'Enter', 'Escape'))    # Done (kaydeder) → çalıştırma sorusunda Esc
+        $ctx.Files.SeedText($script:State, '{ "name": "menu-selection", "tweaks": [ "ui.alpha" ], "apps": [], "games": [ { "exe": "game.exe", "priority": "High" } ] }')
+        Invoke-Menu $ctx | Should -Be 0
+        $ctx.Prompt.Frames[0][0] | Should -Be 'FAI_WinOP — choose what to apply (defaults: your last selection)'
+        $ctx.Prompt.Frames[0][7] | Should -Be '  Done  — 1 selected · 1 game'
+        (Get-Frame $ctx 'Other actions')[0] | Should -Contain '  Per-game settings ›  — 1 game'
+        $list = Get-Frame $ctx 'Per-game settings*'
+        $list[0][1] | Should -Be '> game.exe  — High priority'
+        $list[1][1] | Should -Be '> Add a game'
+        (Get-Frame $ctx 'game.exe')[0][2] | Should -Be '  Remove from the list'
+        $main = Get-Frame $ctx 'FAI_WinOP*'
+        $main[$main.Count - 1][7] | Should -Be '> Done  — 1 selected'
+        (Get-SavedData $ctx).ContainsKey('games') | Should -BeFalse
+        @((Get-SavedData $ctx)['tweaks']) | Should -Be @('ui.alpha')
+        $ctx.Registry.WriteCount | Should -Be 0
+        @($ctx.Logger.Entries | Where-Object { $_.Level -eq 'WARN' }).Count | Should -Be 0
+    }
+
+    It 'Change settings: öncelik imleci kayıtlı değerde başlar; yeni değerler kaydedilir' {
+        $ctx = New-Ctx -Keys ($script:ToGames + @(
+                'Enter', 'Enter',             # game.exe → Change settings
+                'Down', 'Enter',              # High'dan bir aşağı: Above normal
+                'Space', 'Space', 'Enter',    # SMT off kalkar, yine işaretlenir (aynı satır)
+                'Escape', 'End', 'Enter', 'Escape'))
+        $ctx.Files.SeedText($script:State, '{ "name": "menu-selection", "tweaks": [ "ui.alpha" ], "apps": [], "games": [ { "exe": "game.exe", "priority": "High", "smtOff": true } ] }')
+        Invoke-Menu $ctx | Should -Be 0
+        $prio = (Get-Frame $ctx 'Priority for game.exe*')[0]
+        $prio[1] | Should -Be '> High'
+        $prio[6] | Should -Be '  Do not change'
+        $cores = (Get-Frame $ctx 'Processor cores for game.exe*')[0]
+        $cores[1] | Should -Be '> [x] SMT / Hyper-Threading off (one thread per core)'
+        $cores[2] | Should -Be '  [ ] Keep off core 0'
+        $g = (Get-SavedGameList $ctx)[0]
+        $g['priority'] | Should -Be 'AboveNormal'
+        $g['smtOff'] | Should -BeTrue
+        $g.ContainsKey('excludeCore0') | Should -BeFalse
+    }
+
+    It 'geçersiz ad (yol), yinelenen ad, Esc ve ayarsız oyun listeye girmez' {
+        $ctx = New-Ctx -Answers @('C:\Games\game.exe', 'GAME.EXE', 'other', 'other', '') -Keys ($script:ToGames + @(
+                'End', 'Enter',               # yol → reddedilir
+                'End', 'Enter',               # yinelenen (büyük / küçük harf fark etmez) → reddedilir
+                'End', 'Enter', 'Escape',     # other.exe: öncelikte Esc
+                'End', 'Enter', 'End', 'Enter', 'Enter',  # other.exe: Do not change + çekirdek yok → eklenmez
+                'End', 'Enter',               # boş ad → iptal
+                'Escape', 'End', 'Enter', 'Escape'))
+        $ctx.Files.SeedText($script:State, '{ "name": "menu-selection", "tweaks": [ "ui.alpha" ], "apps": [], "games": [ { "exe": "game.exe", "excludeCore0": true } ] }')
+        Invoke-Menu $ctx | Should -Be 0
+        @($ctx.Prompt.Asked | Where-Object { $_.Kind -eq 'ReadLine' }).Count | Should -Be 5
+        $games = Get-SavedGameList $ctx
+        $games.Count | Should -Be 1
+        $games[0]['exe'] | Should -Be 'game.exe'
+        $games[0]['excludeCore0'] | Should -BeTrue
+        $ctx.Prompt.Keys.Count | Should -Be 0
+    }
+
+    It 'yalnız oyun seçiliyken de Done çalışır; -DryRun kaydetmez, yazmaz' {
+        $keys = @('Enter') + $script:ToGames + @('Enter', 'Enter', 'Enter', 'Escape', 'End', 'Enter', 'Down', 'Enter')
+        $ctx = New-Ctx -Answers @('solo.exe') -Keys $keys
+        Invoke-Menu $ctx | Should -Be 0
+        $ctx.Registry.GetValue("$script:Ifeo\solo.exe\PerfOptions", 'CpuPriorityClass') | Should -Be 3
+        $ctx.Registry.ValueExists($script:Key, 'Alpha') | Should -BeFalse
+        $ctx.Tasks.Commands.ContainsKey('\fai_winop\gameaffinity') | Should -BeFalse
+        @((Get-SavedData $ctx)['games'])[0]['exe'] | Should -Be 'solo.exe'
+
+        $dry = New-Ctx -Answers @('solo.exe') -Keys $keys
+        $dry.DryRun = $true
+        Invoke-Menu $dry | Should -Be 0
+        $dry.Files.WriteCount | Should -Be 0
+        $dry.Registry.WriteCount | Should -Be 0
+    }
+
+    It "★ recommended'a sıfırlamak oyun listesini de profilinkine döndürür" {
+        $ctx = New-Ctx -Keys @('End', 'Up', 'Enter', 'Enter', 'End', 'Up', 'Enter', 'Escape')
+        $ctx.Files.SeedText($script:State, '{ "name": "menu-selection", "tweaks": [ "ui.alpha" ], "apps": [], "games": [ { "exe": "game.exe", "priority": "High" } ] }')
+        Invoke-Menu $ctx | Should -Be 0
+        $ctx.Prompt.Frames[0][7] | Should -Be '  Done  — 1 selected · 1 game'
+        $more = Get-Frame $ctx 'Other actions'
+        $more[$more.Count - 1] | Should -Contain '  Per-game settings ›  — 0 games'
     }
 }

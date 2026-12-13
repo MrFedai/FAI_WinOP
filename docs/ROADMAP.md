@@ -129,7 +129,7 @@ install.ps1 [-Profile <ad|yol|url>] [-DryRun] [-Unattended] [-Undo [-Only <id,..
 - `-Undo -SkipFailed`: geri alınamayan kayıtlar atlanır, oturum kapanır (v0.1.1); verilmezse yeniden `-Undo` yalnız kalanları dener.
 - `-Undo -Only <id,...>` (7.6): yalnız o tweak'lerin kayıtları, geri alınmamış bütün oturumlarda yeniden eskiye (`-Session` ile yalnız o oturum); oturumun kalanı açık kalır, bütün kayıtlar bitince kapanır. Kaydı olmayan kimlik atlandı, katalogda olmayan hata; `-Skip` / `-Profile` ile reddedilir.
 - `-Profile` yoksa etkileşimli menü: en üstte üç durumlu `★ recommended (N)`, sonra 5 sekme (Programs · Interface ·
-  Cleanup & privacy · System · Graphics) → onay kutulu liste, risk renkleriyle (ayrıntı: "Sonraki sürüm — ★ recommended").
+  Cleanup & privacy · System · Graphics & gaming) → onay kutulu liste, risk renkleriyle (ayrıntı: "Sonraki sürüm — ★ recommended").
 - `-ExportLayout`: mevcut görev çubuğu sabitlemeleri + Başlat düzeni + masaüstü simgeleri profile yazılır.
 
 ### 2.5 Repo yapısı
@@ -424,6 +424,10 @@ Her faz kendi başına bir ajan promptu olarak verilebilir. Bir faz **kabul krit
   Öncelik IFEO `PerfOptions\CpuPriorityClass`. IFEO'da benzeşim yok → `GameAffinity`: maskeler gömülü betik
   (`%ProgramData%\FAI_WinOP`) + SYSTEM izleyici görevi `\FAI_WinOP\GameAffinity` (`Win32_ProcessStartTrace`).
   `Get-FaiAffinityMask`: SMT'li çekirdekler önce ve yan yana varsayılır (hibrit Intel P+E dahil), >64 LP hata.
+  v0.4.0 (8.6): tuşlu menüde "Other actions" → `Per-game settings ›` (Add a game: exe adı, öncelik listesi, SMT off /
+  core 0 dışı; oyunda Change settings / Remove). Liste kayıtlı seçimle (`menu-selection.json` `games`) gelir / yazılır,
+  ★ ya da profile sıfırlama o profilin `games`'ini alır; Done `games` ile çalıştırır (yalnız oyun da yeter). Numaralı
+  menüde yok.
 - Kabul (birim): dizüstünde pil varyantı uyku / hazırda beklemeyi açık bırakıyor; P0 autoConfirm'e rağmen soruluyor,
   -Unattended'da atlanıyor. 338 birim testi, lint temiz; 5.1'de bundle + smoke geçti. Windows-Actions 28 adım (Faz 7:
   güç planı döngüsü, MMAgent / geri yükleme okuma, UpdatePause döngüsü, WU bekleyen listesi yalnız CI, Faz 7 dry-run).
@@ -637,7 +641,7 @@ Kaynak: kullanıcı isteği 12.12.2026 (LinOP v4.2.0'daki gibi tek `★ recommen
   `fedai` kişisel profil olarak kalır (`-Profile fedai`, "Other actions"). `-Profile recommended` de çalışır.
 - [x] **Ana ekran** — en üstte üç durumlu `[x] / [~] / [ ] ★ recommended (N)`: Space ya da Enter bütün ★ satırlarını
   işaretler / kaldırır, koşulu tutmayan ★ sayılmaz; sekme satırında Space bütün sekme. 5 sekme: Programs · Interface (ui) ·
-  Cleanup & privacy (bloat + privacy) · System (setup + system + power + sound) · Graphics (graphics + gaming) —
+  Cleanup & privacy (bloat + privacy) · System (setup + system + power + sound) · Graphics & gaming (graphics + gaming) —
   yalnız menü gruplaması (`Get-FaiMenuGroup`), tweak `Category` aynı; numaralı menü, `-List`, `-Status` de (orada
   Tools = refresh kalır). `Tool = $true` tweakler (ör. `refresh.reboot-to-bios`) tuşlu menüde sekme satırı olmaz:
   "Other actions" listesinde başlığıyla durur, Preview / Apply / Back ile çalışır (`-AllowTools`).

@@ -3,8 +3,9 @@
 # Tuşlu yol (7.8; Prompt.IsInteractive): iki düzey ListPicker. Ana ekran: en üstte üç durumlu '[x] ★ recommended (N)'
 # (hepsi [x] / bazısı [~] / hiçbiri [ ]; Space ya da Enter bütün ★ satırlarını işaretler / kaldırır), sonra 5 sekme
 # ('Programs' = uygulama kataloğu, ardından Get-FaiMenuGroup: 'Interface 7/9 ›' seçili / seçilebilir; Tool tweakler
-# sekmede değil), 'Other actions ›' (★ ya da profil varsayılanı, geri al, Windows Update, araçlar: ör. BIOS'a yeniden
-# başlatma), en altta 'Done'. Ana ekranda Esc bir şey yapmaz; çıkış yalnız Ctrl+C (girdi biterse de kapanır). Sekmede Enter girer, Space bütün sekmeyi
+# sekmede değil), 'Other actions ›' (★ ya da profil varsayılanı, oyun başına ayarlar 'Per-game settings' (8.6: exe adı,
+# öncelik, SMT off / core 0 dışı → profilin 'games' listesi, Done'da gaming.per-game), geri al, Windows Update, araçlar:
+# ör. BIOS'a yeniden başlatma), en altta 'Done'. Ana ekranda Esc bir şey yapmaz; çıkış yalnız Ctrl+C (girdi biterse de kapanır). Sekmede Enter girer, Space bütün sekmeyi
 # işaretler / kaldırır; bölümde ★ satırlar üstte, Space işaretler, Enter onaylar, Esc değişikliği geri alıp döner.
 # Koşulu tutmayan tweak gri, seçilemez (Note'ta koşul) ve ★ sayımına girmez. Varsayılan işaretler: kayıtlı son seçim
 # (7.9), yoksa / bozuksa (uyarıyla) ★ recommended (profiles/recommended.json). Done: bloat.edge-remove işaretliyken
@@ -27,7 +28,7 @@ function Get-FaiMenuGroup {
         ui       = @{ Label = 'Interface'; Categories = @('ui') }
         cleanup  = @{ Label = 'Cleanup & privacy'; Categories = @('bloat', 'privacy') }
         system   = @{ Label = 'System'; Categories = @('setup', 'system', 'power', 'sound') }
-        graphics = @{ Label = 'Graphics'; Categories = @('graphics', 'gaming') }
+        graphics = @{ Label = 'Graphics & gaming'; Categories = @('graphics', 'gaming') }
         tools    = @{ Label = 'Tools'; Categories = @('refresh') }
     }
 }
@@ -257,8 +258,8 @@ function Read-FaiMenuSelection {
 function Save-FaiMenuSelection {
     <#
     .SYNOPSIS
-        Menü seçimini (Profile) profil biçiminde IFileProvider ile yazar: ad 'menu-selection', parametreler ve
-        keepAutostart korunur. Biçim / doğrulama Export-FaiProfile ile ortak (ConvertTo-FaiProfileJson). Yol boşsa ya da
+        Menü seçimini (Profile) profil biçiminde IFileProvider ile yazar: ad 'menu-selection', parametreler,
+        keepAutostart ve oyun listesi ('games', boşsa yazılmaz) korunur. Biçim / doğrulama Export-FaiProfile ile ortak (ConvertTo-FaiProfileJson). Yol boşsa ya da
         -DryRun'da yazmaz; yazılamazsa uyarır (menü sürer).
     #>
     [CmdletBinding()]
@@ -286,6 +287,8 @@ function Save-FaiMenuSelection {
         autoConfirm = @($FaiProfile.AutoConfirm)
         apps        = $apps.ToArray()
     }
+    $games = Copy-FaiMenuGame -Games $FaiProfile.Games
+    if ($games.Count -gt 0) { $data['games'] = $games.ToArray() }
     try {
         $json = ConvertTo-FaiProfileJson -Data $data -Label 'Menu selection'
         $Context.Files.WriteBytes($Path, (New-Object System.Text.UTF8Encoding($false)).GetBytes($json))
@@ -483,9 +486,10 @@ function New-FaiMenuRunProfile {
     .SYNOPSIS
         Tuşlu menünün seçiminden çalıştırılacak profil ('selection'): işaretli, seçilebilir satırlar bölüm sırasıyla.
         Base (varsayılanların geldiği profil) içindeki parametreler, keepAutostart ve autoConfirm korunur.
+        Games: menüde düzenlenen oyun listesi (profil biçimi); boş değilse motor gaming.per-game tweak'ini üretir.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory = $true)] [object[]] $Sections, [Profile] $Base)
+    param([Parameter(Mandatory = $true)] [object[]] $Sections, [Profile] $Base, [AllowEmptyCollection()] [object[]] $Games = @())
 
     $baseTweaks = @{}
     $baseApps = @{}
@@ -520,7 +524,161 @@ function New-FaiMenuRunProfile {
     $p.Tweaks = $tweaks.ToArray()
     $p.Apps = $apps.ToArray()
     $p.AutoConfirm = $auto.ToArray()
+    $p.Games = (Copy-FaiMenuGame -Games $Games).ToArray()
     return $p
+}
+
+function Copy-FaiMenuGame {
+    <#
+    .SYNOPSIS
+        Oyun listesinin kopyası (profil biçimi, alan sırası exe · priority · smtOff · excludeCore0; yalnız verilen
+        alanlar, false yazılmaz) → List[object]. $null / boş liste boş döner.
+    #>
+    [CmdletBinding()]
+    param([AllowNull()] [AllowEmptyCollection()] [object[]] $Games)
+
+    $out = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($g in @($Games)) {
+        if ($null -eq $g) { continue }
+        $c = [ordered]@{ exe = [string]$g['exe'] }
+        if ($g.Contains('priority')) { $c['priority'] = [string]$g['priority'] }
+        if ([bool]$g['smtOff']) { $c['smtOff'] = $true }
+        if ([bool]$g['excludeCore0']) { $c['excludeCore0'] = $true }
+        $out.Add($c)
+    }
+    return , $out
+}
+
+function Get-FaiMenuGameNote {
+    <# .SYNOPSIS  Oyun satırının özeti: 'High priority, SMT off, not on core 0'. #>
+    param([Parameter(Mandatory = $true)] $Game)
+    $parts = @()
+    if ($Game.Contains('priority')) { $parts += ('{0} priority' -f $Game['priority']) }
+    if ([bool]$Game['smtOff']) { $parts += 'SMT off' }
+    if ([bool]$Game['excludeCore0']) { $parts += 'not on core 0' }
+    return ($parts -join ', ')
+}
+
+function Edit-FaiMenuGameSetting {
+    <#
+    .SYNOPSIS
+        Bir oyunun ayarlarını sorar: öncelik listesi (Get-FaiGamePriorityMap, 'Do not change' dahil), sonra çok seçimli
+        çekirdek listesi (SMT off, core 0 dışı). Current verilirse değerleri başlangıç. Yeni oyun (profil biçimi) döner;
+        Esc ya da hiçbir ayar seçilmezse $null.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)] [ExecutionContext] $Context,
+        [Parameter(Mandatory = $true)] [string] $Exe,
+        $Current = $null
+    )
+
+    $pp = [ListPicker]::new(('Priority for {0}' -f $Exe), $false)
+    $pp.KeepResultLine = $false
+    $order = @('High', 'AboveNormal', 'Normal', 'BelowNormal', 'Idle')
+    $labels = @{ High = 'High'; AboveNormal = 'Above normal'; Normal = 'Normal'; BelowNormal = 'Below normal'; Idle = 'Idle' }
+    $known = @((Get-FaiGamePriorityMap).Keys)
+    foreach ($k in $order) { if ($known -ccontains $k) { [void]$pp.Add($k, $labels[$k]) } }
+    $none = $pp.Add('none', 'Do not change')
+    $none.Detail = 'Windows decides the priority, as usual.'
+    $pp.Help = '↑↓ move · Enter choose · Esc cancel'
+    if ($null -ne $Current) {
+        $want = 'none'
+        if ($Current.Contains('priority')) { $want = [string]$Current['priority'] }
+        for ($i = 0; $i -lt $pp.Items.Count; $i++) { if ($pp.Items[$i].Id -ceq $want) { $pp.Cursor = $i } }
+    }
+    $r = $pp.Show($Context.Prompt)
+    if ($r.Status -ne 'Ok') { return $null }
+    $prio = $r.Id
+
+    $cp = [ListPicker]::new(('Processor cores for {0}' -f $Exe), $true)
+    $cp.KeepResultLine = $false
+    $smt = $cp.Add('smtOff', 'SMT / Hyper-Threading off (one thread per core)')
+    $smt.Detail = 'The game runs only on the first thread of each core.'
+    $c0 = $cp.Add('excludeCore0', 'Keep off core 0')
+    $c0.Detail = 'Core 0 handles most system work; the game uses the other cores.'
+    if ($null -ne $Current) {
+        $smt.Checked = [bool]$Current['smtOff']
+        $c0.Checked = [bool]$Current['excludeCore0']
+    }
+    $cp.Help = '↑↓ move · Space mark · Enter confirm · Esc cancel'
+    $r = $cp.Show($Context.Prompt)
+    if ($r.Status -ne 'Ok') { return $null }
+
+    $g = [ordered]@{ exe = $Exe }
+    if ($prio -cne 'none') { $g['priority'] = $prio }
+    if ($smt.Checked) { $g['smtOff'] = $true }
+    if ($c0.Checked) { $g['excludeCore0'] = $true }
+    if ($g.Count -eq 1) {
+        Write-Host ('Nothing set for {0}; the list is unchanged.' -f $Exe) -ForegroundColor Yellow
+        return $null
+    }
+    return $g
+}
+
+function Invoke-FaiMenuGameList {
+    <#
+    .SYNOPSIS
+        'Other actions' → 'Per-game settings': oyun listesi (exe adı + ayar özeti) ve 'Add a game'. Oyunda Enter:
+        Change settings / Remove. Ekleme: exe adı ReadLine ile ('.exe' yoksa eklenir; yol değil, yalnız dosya adı;
+        aynı ad iki kez olmaz), sonra Edit-FaiMenuGameSetting. Games (List[object]) yerinde güncellenir; Esc döner.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)] [ExecutionContext] $Context,
+        [Parameter(Mandatory = $true)] [AllowEmptyCollection()] [System.Collections.Generic.List[object]] $Games
+    )
+
+    while ($true) {
+        $gp = [ListPicker]::new('Per-game settings', $false)
+        $gp.KeepResultLine = $false
+        $gp.Help = '↑↓ move · Enter choose · i details · Esc back'
+        for ($i = 0; $i -lt $Games.Count; $i++) {
+            $it = $gp.Add(('game:{0}' -f $i), [string]$Games[$i]['exe'])
+            $it.Note = Get-FaiMenuGameNote -Game $Games[$i]
+        }
+        $add = $gp.Add('add', 'Add a game')
+        $add.Detail = 'Type the game''s file name (for example game.exe), then choose its priority and cores. Saved with your selection; Done applies it.'
+        $r = $gp.Show($Context.Prompt)
+        if ($r.Status -ne 'Ok') { return }
+
+        if ($r.Id -eq 'add') {
+            $name = ([string]$Context.Prompt.ReadLine('Game file name, for example game.exe (Enter: cancel)')).Trim()
+            if (-not $name) { continue }
+            if ($name -notmatch '\.[Ee][Xx][Ee]$') { $name = $name + '.exe' }
+            if ($name -notmatch (Get-FaiGameExePattern)) {
+                Write-Host ('Not a file name: {0} (only the name, for example game.exe; not a path).' -f $name) -ForegroundColor Red
+                continue
+            }
+            $dup = @($Games | Where-Object { ([string]$_['exe']) -ieq $name })
+            if ($dup.Count -gt 0) {
+                Write-Host ('{0} is already in the list; choose it to change its settings.' -f $name) -ForegroundColor Yellow
+                continue
+            }
+            $g = Edit-FaiMenuGameSetting -Context $Context -Exe $name
+            if ($null -ne $g) { $Games.Add($g) }
+            continue
+        }
+
+        $idx = [int]$r.Id.Substring(5)
+        $exe = [string]$Games[$idx]['exe']
+        $op = [ListPicker]::new($exe, $false)
+        $op.KeepResultLine = $false
+        [void]$op.Add('change', 'Change settings')
+        [void]$op.Add('remove', 'Remove from the list')
+        $or = $op.Show($Context.Prompt)
+        if ($or.Status -ne 'Ok') { continue }
+        if ($or.Id -eq 'remove') { $Games.RemoveAt($idx); continue }
+        $g = Edit-FaiMenuGameSetting -Context $Context -Exe $exe -Current $Games[$idx]
+        if ($null -ne $g) { $Games[$idx] = $g }
+    }
+}
+
+function Get-FaiMenuGameCount {
+    <# .SYNOPSIS  '1 game' / '3 games'. #>
+    param([int] $Count)
+    if ($Count -eq 1) { return '1 game' }
+    return ('{0} games' -f $Count)
 }
 
 function Invoke-FaiMenuInteractive {
@@ -566,8 +724,11 @@ function Invoke-FaiMenuInteractive {
 
     $sections = New-FaiMenuSection -Context $Context -Catalog $Catalog -AppCatalog $AppCatalog -Star $star
     Set-FaiMenuMark -Sections $sections -FaiProfile $base
+    # Oyun başına ayarlar (profilin 'games' listesi): varsayılan kaynaktan; 'Other actions' → 'Per-game settings'.
+    $games = New-Object 'System.Collections.Generic.List[object]'
+    if ($null -ne $base) { $games = Copy-FaiMenuGame -Games $base.Games }
 
-    $main = [ListPicker]::new('', $false)
+    $main =[ListPicker]::new('', $false)
     $main.KeepResultLine = $false
     $main.ReturnKeys = @('Space')
     # Çıkış yalnız Ctrl+C (konsolun varsayılanı; ListPicker.Show finally'si imleci geri getirir). Esc ana ekranda sessiz.
@@ -584,7 +745,7 @@ function Invoke-FaiMenuInteractive {
         $it.Detail = 'Enter opens the list; Space marks / clears the whole tab. In the list: Space marks, Enter confirms, Esc goes back without changes.'
     }
     $more = $main.Add('more', 'Other actions ›')
-    $more.Detail = 'Reset the marks to ★ recommended or a profile, undo the last session, pause / resume Windows Update, run a tool.'
+    $more.Detail = 'Per-game settings, reset the marks to ★ recommended or a profile, undo the last session, pause / resume Windows Update, run a tool.'
     # Tool tweakler (ör. BIOS'a yeniden başlatma) sekme satırı olmaz; burada başlığıyla çalıştırılır.
     $toolTweaks = @($Catalog.Values | Where-Object { $_.Tool } | Sort-Object Id)
     $done = $main.Add('done', 'Done')
@@ -601,6 +762,7 @@ function Invoke-FaiMenuInteractive {
         if ($null -ne $rec) { $rec.Label = Get-FaiMenuStarLabel -State (Get-FaiMenuStarState -Sections $sections -Star $star) }
         $main.Title = 'FAI_WinOP — choose what to apply (defaults: {0})' -f $source
         $done.Note = '{0} selected' -f $total
+        if ($games.Count -gt 0) { $done.Note = '{0} selected · {1}' -f $total, (Get-FaiMenuGameCount $games.Count) }
         $r = $main.Show($ui)
         if ($r.Status -ne 'Ok') {
             # Esc ana ekranda yok sayılır; yalnız girdi bitişi (ya da etkileşimsiz) menüyü kapatır.
@@ -619,8 +781,8 @@ function Invoke-FaiMenuInteractive {
             continue
         }
         if ($r.Id -eq 'done') {
-            if ($total -eq 0) { Write-Host 'Nothing selected.' -ForegroundColor Yellow; continue }
-            $fp = New-FaiMenuRunProfile -Sections $sections -Base $base
+            if ($total -eq 0 -and $games.Count -eq 0) { Write-Host 'Nothing selected.' -ForegroundColor Yellow; continue }
+            $fp = New-FaiMenuRunProfile -Sections $sections -Base $base -Games $games.ToArray()
             if (-not (Test-FaiMenuEdgeGuard -Context $Context -FaiProfile $fp -AppCatalog $AppCatalog)) { continue }
             Save-FaiMenuSelection -Context $Context -Path $StatePath -FaiProfile $fp
             $applied = Invoke-FaiMenuRun -Context $Context -Title ('{0} selected' -f $total) -Action {
@@ -633,6 +795,9 @@ function Invoke-FaiMenuInteractive {
             $mp = [ListPicker]::new('Other actions', $false)
             if ($null -ne $Recommended) { [void]$mp.Add('recommended', 'Reset the marks to ★ recommended') }
             foreach ($n in $otherProfiles) { [void]$mp.Add('profile:' + $n, ("Reset the marks to profile '{0}'" -f $n)) }
+            $gi = $mp.Add('games', 'Per-game settings ›')
+            $gi.Note = Get-FaiMenuGameCount $games.Count
+            $gi.Detail = 'Priority and processor cores for each game (by its .exe name). Saved with your selection; Done applies it (gaming.per-game).'
             [void]$mp.Add('undo', 'Undo the last session')
             [void]$mp.Add('pause', 'Pause Windows Update for 365 days')
             [void]$mp.Add('resume', 'Resume Windows Update')
@@ -650,12 +815,15 @@ function Invoke-FaiMenuInteractive {
                 $base = $Recommended
                 $source = '★ recommended'
                 Set-FaiMenuMark -Sections $sections -FaiProfile $base
+                $games = Copy-FaiMenuGame -Games $base.Games
             }
+            elseif ($mr.Id -eq 'games') { Invoke-FaiMenuGameList -Context $Context -Games $games }
             elseif ($mr.Id -like 'profile:*') {
                 try {
                     $base = Import-FaiEmbeddedProfile -Name $mr.Id.Substring(8)
                     $source = "profile '{0}'" -f $base.Name
                     Set-FaiMenuMark -Sections $sections -FaiProfile $base
+                    $games = Copy-FaiMenuGame -Games $base.Games
                 }
                 catch { Write-Host ('ERROR: {0}' -f $_.Exception.Message) -ForegroundColor Red }
             }
