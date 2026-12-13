@@ -29,9 +29,11 @@ Undo the last run:
 
 ## What it does
 
-- **★ recommended** is marked on the first start: black UI, simple taskbar, no bloatware or Edge, privacy, a few common programs.
+- **★ recommended** is marked on the first start: black UI, simple taskbar, no bloatware or Edge, privacy, a few common programs,
+  Windows game settings and graphics card settings (NVIDIA: Control Panel install, Low Latency Ultra, maximum performance; AMD: low latency).
 - Menu tabs: Programs · Interface · Cleanup & privacy · System · Graphics & gaming. Keys and behaviour: [docs/MENU.md](docs/MENU.md).
-- Risk colours: green Safe, yellow Caution (asked once at the start), red Risk (type `YES`).
+- Risk colours: green Safe, yellow Caution, red Risk. Marking a row in the menu is the confirmation; only Risk (type `YES`)
+  and rows marked *asks every time* are asked again.
 - Tweaks that do not fit this PC are grey and cannot be selected.
 - `-Undo` reverts the last run; a few things (such as the restore point) are not reverted.
 - Profiles are plain JSON; `recommended` is the default, `fedai` is a personal one: [docs/PROFILES.md](docs/PROFILES.md).

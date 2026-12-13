@@ -692,6 +692,15 @@ Kaynak: kullanıcı isteği 13.12.2026 (iki ekran görüntüsü: NVIDIA "Manage 
   "AMD için en iyileştirilmiş" (uygulama ayarı ezilmez); Anti-Lag açık ve doku süzme performans kalır. AMD kayıt değerleri
   güncel Adrenalin'de hâlâ doğrulanmadı. ✓ `404152a`
 
+### v0.4.3 — NVIDIA önerilende (Ultra düşük gecikme), menü sadeleşir
+Kaynak: kullanıcı isteği 13.12.2026. Gerçek makinede (RTX 4070 Laptop, hibrit AMD + NVIDIA) v0.4.2 günlüğünde
+`graphics.nvidia-performance` satırı yoktu: ★ dışıydı, hiç çalışmadı. Birim testleri 675 yeşil, lint temiz. Gerçek kart denemesi kullanıcıda.
+- [x] **`graphics.nvidia-performance`** ★ recommended'a girdi, profilde ve menüde `graphics.amd-settings`'in hemen yanında
+  (★ satırlar menüde artık profil sırasıyla). Düşük gecikme modu = Ultra: panel durumu `0x0005F543` = 2, Ultra anahtarı
+  `0x10835000` = 1 (ikisi NVIDIA başlığında yok; nvidiaProfileInspector ayar adları) + `PRERENDERLIMIT` = 1. Caution kalır. ✓ `5bb7d76`
+- [x] **`graphics.hags` ve `gaming.mouse-accel-off` kalktı** — kazanç küçük / tercih meselesi; `-Undo` oturum kaydından
+  çalıştığı için önceden uygulanmış makinede geri alma sürer. ✓ `5bb7d76`
+
 ### Sonra bak
 - Bundle imzası (Authenticode) ya da `actions/attest-build-provenance`; `get.ps1`'e gömülü sürüm özeti.
 - `store-optimize` yerine zamanlanmış `winget upgrade`; `power.plan` prizde ısı / fan (dizüstü).
@@ -713,6 +722,6 @@ Kaynak: kullanıcı isteği 13.12.2026 (iki ekran görüntüsü: NVIDIA "Manage 
 - v0.2.0: `tests/Integration/*.ps1` Türkçe ileti bekliyor olabilir (Windows CI ilk koşuda görülecek); `SONUC.txt` adı Türkçe; ASCII Türkçe ileti (ör. "Uygulaniyor") bekçiye takılmaz;
   menü tuşları ve `YES` değişti: eski alışkanlıkla `EVET` yazan kullanıcı risk tweak'ini onaylamamış olur.
 - v0.4.0: `gaming.windows` Sandbox / gerçek makinede denenmedi. NVIDIA gerçek kartta:
-  `PRERENDERLIMIT` = 1 sonrası panelin "Low Latency Mode" gösterimi; panelde "Shader Cache Size: Unlimited" seçilince yazılan değer
+  panelin "Low Latency Mode" gösterimi `0x0005F543`'ten okunuyor (v0.4.3'te yazılıyor, gerçek kartta bakılacak); panelde "Shader Cache Size: Unlimited" seçilince yazılan değer
   okunursa ayar eklenebilir. Numaralı menüde oyun düzenleme yok; menüde profilin `layout` bölümü yok. AMD değerleri (UMD
   `VSyncControl` / `TFQ` / `Tessellation*`, CN dizeleri) güncel Adrenalin'de doğrulanmadı.
