@@ -32,6 +32,11 @@ class ActionBase {
 
     [bool] VerifyAfterApply() { return $true }
 
+    # Eylemi yapacak araç bu makinede yoksa nedeni (salt okunur, hata atmaz); varsa boş metin. Motor nedeni olan eylemi
+    # When gibi yok sayar: tweak'in hiçbir eylemi kalmazsa 'Skipped' / 'NotApplicable' + neden, hata sayılmaz
+    # (ör. NVIDIA nvapi64.dll yok, sürücü eski).
+    [string] Unavailable([ExecutionContext] $Ctx) { return '' }
+
     # Ensure=Absent mı (Ensure alanı olan türler; alan yoksa Present).
     [bool] IsAbsent() { return ([string]$this.Definition['Ensure'] -eq 'Absent') }
 

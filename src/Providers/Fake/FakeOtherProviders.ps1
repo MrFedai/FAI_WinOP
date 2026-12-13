@@ -455,3 +455,64 @@ class FakeAppSettingsProvider : IAppSettingsProvider {
         if ($this.HasSettings($Package)) { $this.Packages[$Package.ToLowerInvariant()].Remove($Name.ToLowerInvariant()) }
     }
 }
+
+# NVIDIA DRS genel profili: Settings[kimlik] = @{ Value; Predefined }. Preset[kimlik] = NVIDIA'nın önceden tanımlı değeri
+# (DeleteSetting ona döner; yoksa ayar profilden silinir). Unavailable doluysa (DLL yok / eski sürücü taklidi) okuma ve
+# yazma hata atar. Stuck: yazılan değeri tutmayan kimlikler (sürücü sessizce reddetti: geri okuma tutmaz testi).
+class FakeNvidiaSettingsProvider : INvidiaSettingsProvider {
+    [string] $Unavailable = ''
+    [hashtable] $Settings = @{}
+    [hashtable] $Preset = @{}
+    [long[]] $Stuck = @()
+    [int] $WriteCount = 0
+    [System.Collections.ArrayList] $WriteLog = (New-Object System.Collections.ArrayList)
+
+    FakeNvidiaSettingsProvider() { }
+
+    # Başlangıç durumu (yazma sayılmaz). Predefined: NVIDIA'nın ön ayarı (silinince bu değere dönülür).
+    [void] Seed([long] $Id, [long] $Value, [bool] $Predefined) {
+        $this.Settings[$Id] = @{ Value = $Value; Predefined = $Predefined }
+        if ($Predefined) { $this.Preset[$Id] = $Value }
+    }
+
+    hidden [void] Require() {
+        if ($this.Unavailable) { throw ('NVIDIA settings unavailable: ' + $this.Unavailable) }
+    }
+
+    [string] GetUnavailableReason() { return $this.Unavailable }
+
+    [hashtable] GetSetting([long] $Id) {
+        $this.Require()
+        if (-not $this.Settings.ContainsKey($Id)) { return @{ Present = $false; UserSet = $false; Value = $null } }
+        $s = $this.Settings[$Id]
+        return @{ Present = $true; UserSet = (-not [bool]$s['Predefined']); Value = [long]$s['Value'] }
+    }
+
+    [void] SetSetting([long] $Id, [long] $Value) {
+        $this.WriteCount++
+        [void]$this.WriteLog.Add(('Set 0x{0:X8} = {1}' -f $Id, $Value))
+        $this.Require()
+        if ($this.Stuck -contains $Id) { return }
+        $this.Settings[$Id] = @{ Value = $Value; Predefined = $false }
+    }
+
+    [void] DeleteSetting([long] $Id) {
+        $this.WriteCount++
+        [void]$this.WriteLog.Add(('Delete 0x{0:X8}' -f $Id))
+        $this.Require()
+        if ($this.Preset.ContainsKey($Id)) { $this.Settings[$Id] = @{ Value = [long]$this.Preset[$Id]; Predefined = $true } }
+        else { $this.Settings.Remove($Id) }
+    }
+
+    # Sıralı döküm: 'nvidia 0x<kimlik>=<değer> (preset|user)'.
+    [string[]] Dump() {
+        $out = New-Object 'System.Collections.Generic.List[string]'
+        foreach ($k in @($this.Settings.Keys | Sort-Object)) {
+            $s = $this.Settings[$k]
+            $kind = 'user'
+            if ([bool]$s['Predefined']) { $kind = 'preset' }
+            $out.Add(('nvidia 0x{0:X8}={1} ({2})' -f $k, $s['Value'], $kind))
+        }
+        return $out.ToArray()
+    }
+}

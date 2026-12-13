@@ -3,7 +3,7 @@
 
 function Get-FaiActionType {
     <# .SYNOPSIS  Bilinen eylem türü adları. #>
-    return [string[]]@('Registry', 'RegistryEach', 'Service', 'ScheduledTask', 'Appx', 'Power', 'File', 'Volume', 'TimerResolution', 'App', 'DefaultBrowser', 'AppxCleanup', 'EdgeRemove', 'RegistryByte', 'TaskbarPins', 'SolidImage', 'AppSetting', 'RestorePoint', 'Reboot', 'OpenSettings', 'PowerScheme', 'Hibernate', 'MMAgent', 'WindowsUpdate', 'UpdatePause', 'GameAffinity')
+    return [string[]]@('Registry', 'RegistryEach', 'Service', 'ScheduledTask', 'Appx', 'Power', 'File', 'Volume', 'TimerResolution', 'App', 'DefaultBrowser', 'AppxCleanup', 'EdgeRemove', 'RegistryByte', 'TaskbarPins', 'SolidImage', 'AppSetting', 'RestorePoint', 'Reboot', 'OpenSettings', 'PowerScheme', 'Hibernate', 'MMAgent', 'WindowsUpdate', 'UpdatePause', 'GameAffinity', 'NvidiaDrs')
 }
 
 function New-FaiAction {
@@ -47,6 +47,7 @@ function New-FaiAction {
         'WindowsUpdate' { return [WindowsUpdateAction]::new($Definition) }
         'UpdatePause' { return [UpdatePauseAction]::new($Definition) }
         'GameAffinity' { return [GameAffinityAction]::new($Definition) }
+        'NvidiaDrs' { return [NvidiaDrsAction]::new($Definition) }
         default { throw ("Unknown action type: '{0}' (known: {1})" -f $Definition['Type'], ((Get-FaiActionType) -join ', ')) }
     }
 }
@@ -108,6 +109,7 @@ function Get-FaiActionError {
         'WindowsUpdate' { $messages = [WindowsUpdateAction]::Validate($Definition) }
         'UpdatePause' { $messages = [UpdatePauseAction]::Validate($Definition) }
         'GameAffinity' { $messages = [GameAffinityAction]::Validate($Definition) }
+        'NvidiaDrs' { $messages = [NvidiaDrsAction]::Validate($Definition) }
     }
     foreach ($m in $messages) { $errs.Add("${Path}.$m") }
     return $errs.ToArray()

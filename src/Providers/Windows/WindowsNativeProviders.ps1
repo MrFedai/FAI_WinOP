@@ -1,4 +1,5 @@
-﻿# Betik çalıştırıcı ve native sağlayıcılar (ses: AudioEndpoint.cs bellekte; zamanlayıcı: TimerResolution.cs → servis .exe).
+﻿# Betik çalıştırıcı ve native sağlayıcılar (ses: AudioEndpoint.cs bellekte; NVIDIA: NvidiaDrs.cs bellekte;
+# zamanlayıcı: TimerResolution.cs → servis .exe).
 # Native tipler bundle ayrıştırılırken yoktur: sınıf gövdesinde [FaiWinOP.Native.X] yazılamaz, ('...' -as [type]) kullanılır.
 
 # 5.1 tuzağı: sınıf yönteminde 'return (& $betik)' betik çıktı vermezse 'Index was out of range' fırlatır;
@@ -53,6 +54,76 @@ class WindowsAudioProvider : IAudioProvider {
     [void] SetMute([bool] $Mute) {
         $t = [WindowsAudioProvider]::Native()
         $t::SetMute($Mute)
+    }
+}
+
+# NVIDIA DRS genel profili (src/Native/NvidiaDrs.cs bellekte). DLL yalnız System32'deki tam yolundan ve Authenticode
+# imzası geçerliyse yüklenir (arama sırası ele geçirilemez; 32 bit süreçte nvapi.dll). Denetim sonucu nesnede saklanır.
+class WindowsNvidiaSettingsProvider : INvidiaSettingsProvider {
+    hidden [bool] $Probed = $false
+    hidden [string] $Reason = ''
+
+    WindowsNvidiaSettingsProvider() { }
+
+    static [string] DllPath() {
+        $name = 'nvapi64.dll'
+        if ([IntPtr]::Size -ne 8) { $name = 'nvapi.dll' }
+        return [System.IO.Path]::Combine([Environment]::SystemDirectory, $name)
+    }
+
+    static [type] Native() {
+        $t = 'FaiWinOP.Native.NvidiaDrs' -as [type]
+        if ($null -eq $t) {
+            Add-Type -TypeDefinition (Get-FaiNativeSource -Name 'NvidiaDrs') -Language CSharp -ErrorAction Stop
+            $t = 'FaiWinOP.Native.NvidiaDrs' -as [type]
+        }
+        return $t
+    }
+
+    [string] GetUnavailableReason() {
+        if ($this.Probed) { return $this.Reason }
+        $why = ''
+        try {
+            $path = [WindowsNvidiaSettingsProvider]::DllPath()
+            $leaf = Split-Path -Leaf $path
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { $why = ('{0} not found: no NVIDIA driver installed' -f $leaf) }
+            else {
+                $sig = Get-AuthenticodeSignature -LiteralPath $path
+                if ([string]$sig.Status -ne 'Valid') { $why = ('{0} signature is not valid ({1}); not loaded' -f $leaf, $sig.Status) }
+                else {
+                    $t = [WindowsNvidiaSettingsProvider]::Native()
+                    $why = [string]$t::Open($path)
+                }
+            }
+        }
+        catch { $why = 'NvAPI could not be started: ' + $_.Exception.Message }
+        $this.Probed = $true
+        $this.Reason = $why
+        return $why
+    }
+
+    hidden [type] Ready() {
+        $why = $this.GetUnavailableReason()
+        if ($why) { throw ('NVIDIA settings unavailable: ' + $why) }
+        return [WindowsNvidiaSettingsProvider]::Native()
+    }
+
+    [hashtable] GetSetting([long] $Id) {
+        $t = $this.Ready()
+        $v = $t::Get([uint32]$Id)
+        $value = $null
+        if ($v.Present) { $value = [long]$v.Value }
+        return @{ Present = [bool]$v.Present; UserSet = ([bool]$v.Present -and -not [bool]$v.Predefined); Value = $value }
+    }
+
+    [void] SetSetting([long] $Id, [long] $Value) {
+        $t = $this.Ready()
+        $t::Set([uint32]$Id, [uint32]$Value)
+    }
+
+    [void] DeleteSetting([long] $Id) {
+        $t = $this.Ready()
+        $t::Delete([uint32]$Id)
     }
 }
 

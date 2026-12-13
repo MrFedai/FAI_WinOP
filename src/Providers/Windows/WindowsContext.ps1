@@ -43,6 +43,7 @@ function New-FaiWindowsContext {
     $ctx.SystemControl = [WindowsSystemControlProvider]::new()
     $ctx.MemoryAgent = [WindowsMemoryAgentProvider]::new()
     $ctx.Updates = [WindowsUpdateProvider]::new()
+    $ctx.Nvidia = [WindowsNvidiaSettingsProvider]::new()
     $ctx.Backup = [BackupStore]::new($BackupRoot)
     $ctx.Backup.Security = [WindowsFileSecurityProvider]::new()
     $ctx.Logger = [Logger]::new($LogPath, (-not $ShowLog.IsPresent))

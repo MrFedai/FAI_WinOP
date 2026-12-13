@@ -265,9 +265,16 @@ class Engine {
             return
         }
 
-        # 3) hedef durum zaten sağlanıyorsa soru sormadan geç
-        $pending = $this.CheckActions($tweak)['Pending']
+        # 3) hedef durum zaten sağlanıyorsa soru sormadan geç; eylemleri yapacak araç bu makinede yoksa atla (hata değil)
+        $check = $this.CheckActions($tweak)
+        $pending = $check['Pending']
         if ($pending.Count -eq 0) {
+            if ($check['Applicable'] -eq 0 -and $check['Unavailable'].Count -gt 0) {
+                $why = 'Not available on this machine: ' + ($check['Unavailable'] -join '; ')
+                [void]$Report.Add($Id, $tweak.Title, 'Skipped', $why, [string[]]@())
+                $cx.Logger.Info("${Id}: skipped ($why)")
+                return
+            }
             [void]$Report.Add($Id, $tweak.Title, 'UpToDate', '', [string[]]@())
             return
         }
@@ -346,20 +353,30 @@ class Engine {
     }
 
     # Eylemleri denetler (salt okunur: yalnız Test). @{ Applicable = <bu makinede geçerli eylem sayısı>;
-    # Pending = <hedef durumu sağlanmayan eylemlerin sıra numaraları> }. Denetlenemeyen eylem hata fırlatır.
+    # Pending = <hedef durumu sağlanmayan eylemlerin sıra numaraları>; Unavailable = <aracı olmadığı için yok sayılan
+    # eylemlerin nedenleri (tekrarsız)> }. Denetlenemeyen eylem hata fırlatır.
     hidden [hashtable] CheckActions([Tweak] $tweak) {
         $applicable = 0
         $pending = New-Object 'System.Collections.Generic.List[int]'
+        $unavailable = New-Object 'System.Collections.Generic.List[string]'
         for ($i = 0; $i -lt $tweak.Actions.Count; $i++) {
             # Eylem düzeyi koşul (When) sağlanmıyorsa eylem bu makinede yok sayılır.
             if (-not $tweak.Actions[$i].Applies($this.Ctx.SystemInfo)) { continue }
+            # Eylemi yapacak araç yoksa (ör. NVIDIA NvAPI) eylem de yok sayılır; neden rapora / duruma gider.
+            $why = ''
+            try { $why = [string]$tweak.Actions[$i].Unavailable($this.Ctx) }
+            catch { $why = ('action {0} ({1}): {2}' -f ($i + 1), $tweak.Actions[$i].Type, $_.Exception.Message) }
+            if ($why) {
+                if (-not $unavailable.Contains($why)) { $unavailable.Add($why) }
+                continue
+            }
             $applicable++
             # Hata iletisinde hangi eylemin denetiminde patladığı görünsün (gerçek makinede teşhis için).
             try { $ok = $tweak.Actions[$i].Test($this.Ctx) }
             catch { throw ('action {0} ({1}) could not be checked: {2}' -f ($i + 1), $tweak.Actions[$i].Type, $_.Exception.Message) }
             if (-not $ok) { $pending.Add($i) }
         }
-        return @{ Applicable = $applicable; Pending = $pending }
+        return @{ Applicable = $applicable; Pending = $pending; Unavailable = $unavailable }
     }
 
     # Katalogdaki her tweak'in durumu (Id sıralı): @{ Id; State; InProfile; Reason }. State: Applied | Partial |
@@ -386,6 +403,7 @@ class Engine {
                     if ($check['Applicable'] -eq 0) {
                         $row['State'] = 'NotApplicable'
                         $row['Reason'] = 'No action applies on this machine'
+                        if ($check['Unavailable'].Count -gt 0) { $row['Reason'] = 'Not available on this machine: ' + ($check['Unavailable'] -join '; ') }
                     }
                     elseif ($check['Pending'].Count -eq 0) { $row['State'] = 'Applied' }
                     elseif ($check['Pending'].Count -lt $check['Applicable']) { $row['State'] = 'Partial' }

@@ -18,13 +18,15 @@ BeforeAll {
         'graphics.nvidia-settings', 'graphics.amd-settings', 'gaming.windows')
     $script:StarApps = @('chrome', 'telegram', 'protonvpn', 'whatsapp', 'vscode', 'steam')
     # Listede ama ★ dışı (bilerek).
-    $script:NotStarTweaks = @('setup.updates-staged', 'setup.mmagent-off', 'setup.edition-pro', 'system.timer-resolution', 'power.plan', 'refresh.reboot-to-bios', 'gaming.mouse-accel-off', 'graphics.hags')
+    $script:NotStarTweaks = @('setup.updates-staged', 'setup.mmagent-off', 'setup.edition-pro', 'system.timer-resolution', 'power.plan', 'refresh.reboot-to-bios', 'gaming.mouse-accel-off', 'graphics.hags',
+        'graphics.nvidia-performance')
     $script:NotStarApps = @('discord', 'spotify', 'claude', 'obs', 'ollama', 'tradingview')
 
     # Renk = RiskPolicy düzeyi: yeşil Safe, sarı Caution, kırmızı Risk.
     $script:Caution = @('setup.mmagent-off', 'system.timer-resolution', 'power.plan', 'ui.notifications', 'bloat.edge-remove',
         'bloat.provisioned', 'setup.store-optimize', 'setup.updates-staged', 'refresh.reboot-to-bios',
-        'graphics.nvidia-settings', 'graphics.amd-settings', 'gaming.mouse-accel-off', 'graphics.hags')
+        'graphics.nvidia-settings', 'graphics.amd-settings', 'gaming.mouse-accel-off', 'graphics.hags',
+        'graphics.nvidia-performance')
     $script:Risk = @('setup.edition-pro')
 }
 

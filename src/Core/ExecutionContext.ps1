@@ -21,6 +21,7 @@ class ExecutionContext {
     [ISystemControlProvider] $SystemControl
     [IMemoryAgentProvider] $MemoryAgent
     [IUpdateProvider] $Updates
+    [INvidiaSettingsProvider] $Nvidia
 
     [BackupStore] $Backup
     [Logger] $Logger

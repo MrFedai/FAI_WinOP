@@ -236,6 +236,22 @@ class ITimerResolutionProvider {
     [void] Uninstall() { throw [System.NotImplementedException]::new('ITimerResolutionProvider.Uninstall') }
 }
 
+# NVIDIA sürücü ayar veritabanı (DRS: Denetim Masası'nın 3B ayarları; src/Native/NvidiaDrs.cs, NVIDIA'nın nvapi64.dll'i).
+# YALNIZ genel (base) profil; uygulama / oyun profillerine dokunulmaz. Kimlik ve değer NvApiDriverSettings.h'deki DWORD
+# ayarlar (0..0xFFFFFFFF, [long] olarak taşınır).
+class INvidiaSettingsProvider {
+    # Kullanılamıyorsa nedeni (DLL yok, imza geçersiz, başlatılamadı, sürücü eski); kullanılabiliyorsa boş metin. Hata atmaz.
+    [string] GetUnavailableReason() { throw [System.NotImplementedException]::new('INvidiaSettingsProvider.GetUnavailableReason') }
+    # @{ Present = genel profilde kayıtlı mı; UserSet = kayıtlı ve NVIDIA'nın önceden tanımlı değeri değil (kullanıcı / araç
+    # değiştirmiş); Value = Present ise değer ([long]), değilse $null }.
+    [hashtable] GetSetting([long] $Id) { throw [System.NotImplementedException]::new('INvidiaSettingsProvider.GetSetting') }
+    # Değeri yazar ve veritabanını kaydeder. YAZMA.
+    [void] SetSetting([long] $Id, [long] $Value) { throw [System.NotImplementedException]::new('INvidiaSettingsProvider.SetSetting') }
+    # Ayarı siler (NvAPI_DRS_DeleteProfileSetting: NVIDIA'nın önceden tanımlı değeri varsa ona döner) ve kaydeder; profilde
+    # yoksa sessizce geçer. YAZMA.
+    [void] DeleteSetting([long] $Id) { throw [System.NotImplementedException]::new('INvidiaSettingsProvider.DeleteSetting') }
+}
+
 # Kabuk: URI / ms-settings: sayfası açar (varsayılan tarayıcı gibi yalnız kullanıcının yapabildiği adımlar için).
 class IShellProvider {
     # YAZMA (kullanıcıya pencere açar; dry-run'da çağrılmaz).
