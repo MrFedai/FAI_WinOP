@@ -39,6 +39,10 @@ class ActionBase {
     # satır isteyen türler doldurur (NvidiaDrs: yazıldı / zaten öyle / atlandı).
     [string] UpToDateLine() { return '' }
 
+    # -Status -Only tanı satırı (salt okunur, hiçbir şey yazılmaz): eylemin makinedeki şu anki durumu ve hedefi. Boşsa
+    # satır yazılmaz (varsayılan); NvidiaDrs ayar başına doldurur. Okuma hatasını kendi satırına yazması beklenir.
+    [string] StatusLine([ExecutionContext] $Ctx) { return '' }
+
     # Eylemi yapacak araç bu makinede yoksa nedeni (salt okunur, hata atmaz); varsa boş metin. Motor nedeni olan eylemi
     # When gibi yok sayar: tweak'in hiçbir eylemi kalmazsa 'Skipped' / 'NotApplicable' + neden, hata sayılmaz
     # (ör. NVIDIA nvapi64.dll yok, sürücü eski).

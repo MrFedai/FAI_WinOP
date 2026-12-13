@@ -42,7 +42,8 @@
 .PARAMETER Status
     Read-only: shows which catalog tweaks are applied, partial, not applied, not applicable or unknown on this machine,
     marks those in the profile (-Profile, default fedai) and suggests -Undo -Only for applied ones outside it. No
-    administrator rights needed; what cannot be read is shown as unknown.
+    administrator rights needed; what cannot be read is shown as unknown. With -Only <id,...>: only those tweaks,
+    and per-setting lines where the tweak has them (NVIDIA: setting ID, name, current driver value, target).
 .PARAMETER Verbose
     Shows every log line and per-action detail on screen. Without it: one line per tweak, warnings, errors, a
     summary and the log file path (the log file always has the details).

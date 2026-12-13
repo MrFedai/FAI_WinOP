@@ -454,12 +454,16 @@ function Show-FaiStatus {
     .SYNOPSIS
         -Status çıktısı: kategori sırasıyla tweak başına bir satır ('*' = profilde), durum sayıları, profilde olmayıp
         uygulanmış tweak'ler ve onları geri alan -Undo -Only satırı.
+    .PARAMETER Only
+        Boş değilse (-Status -Only) yalnız bu tweak'ler gösterilir ve sayılır; satırdaki Detail (eylem başına tanı:
+        NvidiaDrs ayar başına kimlik, ad, şu anki değer, hedef) tweak satırının altına girintili basılır.
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)] [hashtable[]] $Rows,
         [Parameter(Mandatory = $true)] [hashtable] $Catalog,
-        [Parameter(Mandatory = $true)] [string] $ProfileName
+        [Parameter(Mandatory = $true)] [string] $ProfileName,
+        [string[]] $Only = @()
     )
 
     $states = [ordered]@{
@@ -473,6 +477,7 @@ function Show-FaiStatus {
     $count = @{}
     foreach ($r in $Rows) {
         $byId[$r['Id']] = $r
+        if ($Only.Count -gt 0 -and $Only -notcontains $r['Id']) { continue }
         $count[$r['State']] = 1 + [int]$count[$r['State']]
     }
 
@@ -480,9 +485,11 @@ function Show-FaiStatus {
     Write-Host ("Status of this machine (* = in profile '{0}'; nothing changed)" -f $ProfileName) -ForegroundColor White
     $extra = New-Object 'System.Collections.Generic.List[string]'
     foreach ($cat in (Get-FaiMenuCategory -Catalog $Catalog)) {
+        $shown = @($cat.Tweaks | Where-Object { $Only.Count -eq 0 -or $Only -contains $_.Id })
+        if ($shown.Count -eq 0) { continue }
         Write-Host ''
         Write-Host $cat.Label -ForegroundColor White
-        foreach ($t in $cat.Tweaks) {
+        foreach ($t in $shown) {
             $r = $byId[$t.Id]
             $state = $states[$r['State']]
             $mark = ' '
@@ -495,6 +502,7 @@ function Show-FaiStatus {
                 $note = '  <- not in profile'
             }
             Write-Host ('  {0} {1,-14}  {2,-28} {3}{4}' -f $mark, $state['Label'], $t.Id, $t.Title, $note) -ForegroundColor $color
+            foreach ($d in @($r['Detail'])) { if ($d) { Write-Host ('    ' + $d) } }
         }
     }
     $summary = @($states.Keys | ForEach-Object { '{0}: {1}' -f $states[$_]['Label'], [int]$count[$_] }) -join ', '
@@ -738,8 +746,8 @@ function Invoke-FaiCli {
     elseif ($modes.Count -eq 1 -and $modes[0] -eq '-Undo' -and ($profileSpec -or $skip.Count -gt 0)) {
         $problem = '-Undo cannot be used with -Profile / -Skip (to undo only some tweaks: -Undo -Only <id,...>)'
     }
-    elseif ((& $flag 'Status') -and ($only.Count -gt 0 -or $skip.Count -gt 0 -or (& $text 'Session'))) {
-        $problem = '-Status cannot be used with -Only / -Skip / -Session'
+    elseif ((& $flag 'Status') -and ($skip.Count -gt 0 -or (& $text 'Session'))) {
+        $problem = '-Status cannot be used with -Skip / -Session'
     }
     elseif ($modes.Count -eq 1 -and @('-ExportLayout', '-Undo', '-Status') -notcontains $modes[0] -and ($profileSpec -or $only.Count -gt 0 -or $skip.Count -gt 0)) {
         $problem = "$($modes[0]) cannot be used with -Profile / -Only / -Skip"
@@ -780,6 +788,12 @@ function Invoke-FaiCli {
         if (& $flag 'List') {
             Show-FaiList -Catalog $Catalog -AppCatalog $AppCatalog
             return 0
+        }
+        # -Status -Only: yalnız katalogdaki tweak kimlikleri (uygulamaların ayar satırı yok).
+        $unknownOnly = @($only | Where-Object { (& $flag 'Status') -and -not $Catalog.ContainsKey($_) })
+        if ($unknownOnly.Count -gt 0) {
+            Write-Host ('Unknown tweak ID for -Status -Only: {0} (see -List)' -f ($unknownOnly -join ', ')) -ForegroundColor Red
+            return 2
         }
 
         $needsAdmin = Test-FaiNeedsAdmin -Options $o
@@ -841,8 +855,8 @@ function Invoke-FaiCli {
             $spec = $profileSpec
             if (-not $spec) { $spec = 'fedai' }
             $fp = Resolve-FaiProfile -Spec $spec
-            $rows = Get-FaiTweakStatus -FaiProfile $fp -Context $Context -Catalog $Catalog -AppCatalog $AppCatalog
-            Show-FaiStatus -Rows $rows -Catalog $Catalog -ProfileName $fp.Name
+            $rows = Get-FaiTweakStatus -FaiProfile $fp -Context $Context -Catalog $Catalog -AppCatalog $AppCatalog -Detail $only
+            Show-FaiStatus -Rows $rows -Catalog $Catalog -ProfileName $fp.Name -Only $only
             return 0
         }
 

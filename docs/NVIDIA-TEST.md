@@ -63,6 +63,19 @@ Dokunulmayanlar: Dikey eşitleme (V-Sync), En yüksek kare hızı, gölgelendiri
    `ERROR` olur ve iletide hangi ayar olduğu yazar (`NvAPI_DRS_SetSetting 0x... (<ad>) failed: ...`): ileti satırını
    bildirin.
 
+   **Tanı (güncel sürücüde de atlanıyorsa):** hiçbir şey yazmadan sürücünün her ayar için ne okuduğunu gösterir.
+   Denetim Masası > Genel Ayarlar'da elle **Low Latency Mode = Ultra** seçip Uygula'ya basın, Denetim Masası'nı kapatın,
+   sonra:
+
+   ```powershell
+   FAI -Status -Only graphics.nvidia-performance
+   ```
+
+   Tweak satırının altında ayar başına bir satır: kimlik, ad, sürücüdeki şu anki değer, hedef (ör.
+   `0x0005F543 Low Latency Mode (panel state): not set (driver default) (target 2)`). `0x0005F543` için `2` okunuyorsa
+   kimlik doğru, yazma reddediliyor; `not set` ise panel Ultra'yı başka bir kimlikte tutuyor. NvAPI kullanılamıyorsa
+   satırda neden, okunamayan ayarda `could not be read: <ileti>` yazar. Bu satırların tamamını bildirin.
+
 3. **Denetim Masası'nda bakın:** açın > Genel Ayarlar.
    - Güç yönetimi modu: En yüksek performansı tercih et (dizüstünde de)
    - Low Latency Mode = Ultra. **Ultra görünmezse bildirin** (iki kimlik belgesiz; doğrulanacak).

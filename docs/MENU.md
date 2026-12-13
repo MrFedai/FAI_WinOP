@@ -47,6 +47,8 @@ without stopping. `Risk` never runs with `-Unattended`. With redirected input an
 ## Command-line options
 
 `-DryRun` · `-Undo [-Only <id,...>] [-Session <id>] [-SkipFailed]` · `-Unattended` · `-Only` / `-Skip` · `-UpdatesOn` / `-UpdatesOff` ·
-`-ExportProfile <name>` · `-ExportLayout` · `-Version vX.Y.Z` · `-List` · `-Status [-Profile <name>]` · `-AllowOtherUser`.
+`-ExportProfile <name>` · `-ExportLayout` · `-Version vX.Y.Z` · `-List` · `-Status [-Profile <name>] [-Only <id,...>]` · `-AllowOtherUser`.
 
 `-Status` is read-only (no admin needed): what is applied on this machine, including tweaks outside the profile.
+With `-Only` it shows only those tweaks, plus one line per setting where the tweak has them (NVIDIA: setting ID, name,
+current driver value, target).

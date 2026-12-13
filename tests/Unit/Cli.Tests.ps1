@@ -225,7 +225,8 @@ Describe 'Invoke-FaiCli' {
         @{ B = @{ Status = $true; UpdatesOff = $true } }
         @{ B = @{ Status = $true; ExportProfile = 'x' } }
         @{ B = @{ Status = $true; ExportLayout = $true } }
-        @{ B = @{ Status = $true; Only = @('ui.alpha') } }
+        @{ B = @{ Status = $true; Only = @('ui.nope') } }
+        @{ B = @{ Status = $true; Only = @('ui.alpha'); Skip = @('ui.beta') } }
         @{ B = @{ Status = $true; Profile = 'x'; Skip = @('ui.alpha') } }
         @{ B = @{ Status = $true; Profile = 'x'; Session = 'abc' } }
     ) {

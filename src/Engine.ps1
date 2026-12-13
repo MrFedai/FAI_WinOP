@@ -410,7 +410,11 @@ class Engine {
     # Katalogdaki her tweak'in durumu (Id sıralı): @{ Id; State; InProfile; Reason }. State: Applied | Partial |
     # NotApplied | NotApplicable (koşul dışı) | Unknown (okunamadı; Reason hata iletisi). Profildeki tweak profilin
     # parametreleriyle denetlenir. Salt okunur: soru, yedek oturumu, yazma yok.
-    [hashtable[]] Status([Profile] $FaiProfile) {
+    [hashtable[]] Status([Profile] $FaiProfile) { return $this.Status($FaiProfile, [string[]]@()) }
+
+    # DetailIds'teki tweak'lerin satırına Detail (string[]) eklenir: eylem başına ActionBase.StatusLine (boşsa satır yok;
+    # NvidiaDrs: ayar başına kimlik, ad, sürücüdeki değer, hedef). Tanı için -Status -Only; salt okunur.
+    [hashtable[]] Status([Profile] $FaiProfile, [string[]] $DetailIds) {
         $inProfile = @{}
         foreach ($entry in $FaiProfile.Tweaks) { $inProfile[[string]$entry['Id']] = $entry['Params'] }
         $this.Ctx.ProtectedAppx = $this.ProtectedAppxFor($FaiProfile)
@@ -442,9 +446,29 @@ class Engine {
                 $row['Reason'] = $_.Exception.Message
                 $this.Ctx.Logger.Info("${id}: state unknown: $($_.Exception.Message)")
             }
+            if (@($DetailIds) -contains $id) { $row['Detail'] = $this.StatusDetail($this.Catalog[$id], $inProfile, [string]$id) }
             $rows.Add($row)
         }
         return $rows.ToArray()
+    }
+
+    # Tweak'in eylem başına tanı satırları (StatusLine; koşulu bu makinede tutmayan eylem yok). Eylemin kendi okuma
+    # hatası satırı düşürmez: 'action N (Tür) could not be read: <ileti>'. Salt okunur.
+    hidden [string[]] StatusDetail([Tweak] $Tweak, [hashtable] $InProfile, [string] $Id) {
+        $out = New-Object 'System.Collections.Generic.List[string]'
+        $t = $Tweak
+        if ($InProfile.ContainsKey($Id)) { $t = $Tweak.WithParams($InProfile[$Id]) }
+        for ($i = 0; $i -lt $t.Actions.Count; $i++) {
+            $action = $t.Actions[$i]
+            $line = ''
+            try {
+                if (-not $action.Applies($this.Ctx.SystemInfo)) { continue }
+                $line = $action.StatusLine($this.Ctx)
+            }
+            catch { $line = ('action {0} ({1}) could not be read: {2}' -f ($i + 1), $action.Type, $_.Exception.Message) }
+            if ($line) { $out.Add($line) }
+        }
+        return $out.ToArray()
     }
 
     # Uygulama oturumu: devam kimliği güvenilir ve geri alınmamış oturumu gösteriyorsa o, yoksa yeni oturum.
@@ -692,18 +716,21 @@ function Get-FaiTweakStatus {
         Katalogdaki her tweak'in makinedeki durumu (Engine.Status; salt okunur).
     .PARAMETER FaiProfile
         Profil işareti (InProfile) ve parametreleri için.
+    .PARAMETER Detail
+        Satırına eylem başına tanı satırı (Detail) eklenecek tweak kimlikleri (-Status -Only).
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)] [Profile] $FaiProfile,
         [Parameter(Mandatory = $true)] [ExecutionContext] $Context,
         [Parameter(Mandatory = $true)] [hashtable] $Catalog,
-        [hashtable] $AppCatalog = @{}
+        [hashtable] $AppCatalog = @{},
+        [string[]] $Detail = @()
     )
 
     $engine = [Engine]::new($Context, $Catalog)
     $engine.AppCatalog = $AppCatalog
-    return , $engine.Status($FaiProfile)
+    return , $engine.Status($FaiProfile, [string[]]@($Detail))
 }
 
 function Invoke-FaiUpdatesSwitch {

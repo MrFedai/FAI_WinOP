@@ -329,6 +329,87 @@ Describe 'graphics.nvidia-performance motorda' {
     }
 }
 
+Describe '-Status -Only: ayar başına tanı satırı (salt okunur)' {
+    BeforeAll {
+        # Ekrana basılan satırlar (Write-Host) ve çıkış kodu.
+        function StatusScreen([ExecutionContext] $Ctx, [hashtable] $Bound) {
+            $out = @(Invoke-FaiCli -Bound $Bound -Context $Ctx -Catalog $script:Catalog 6>&1)
+            $script:LastCode = $out[-1]
+            return @($out | Where-Object { $_ -is [System.Management.Automation.InformationRecord] } | ForEach-Object { [string]$_ })
+        }
+        function Detail([string[]] $Lines) { return @($Lines | Where-Object { $_ -match '^    0x' }) }
+        # Show-FaiStatus tweak satırı: '  <* ya da boşluk> <durum>  <id> <başlık>'.
+        $script:TweakLine = '^  [ *] (applied|partial|not applied|not applicable|unknown) +[a-z]+\.[a-z0-9-]+ '
+    }
+
+    It 'değer / not set / NVIDIA ön ayarı: kimlik, ad, şu anki durum, hedef; yalnız seçilen tweak; yazma yok' {
+        $ctx = New-Ctx
+        $ctx.Nvidia.Seed($script:PreRender, 3, $false)
+        $ctx.Nvidia.Seed($script:Texture, 0, $true)
+        $ctx.Nvidia.Seed($script:Gdi, 0, $false)
+        $lines = StatusScreen $ctx @{ Status = $true; Only = @($script:TweakId) }
+        $script:LastCode | Should -Be 0
+        Detail $lines | Should -Be @(
+            '    0x1057EB71 Power management mode: not set (driver default) (target 1)'
+            '    0x0005F543 Low Latency Mode (panel state): not set (driver default) (target 2)'
+            '    0x10835000 Ultra Low Latency: not set (driver default) (target 1)'
+            '    0x007BA09E Maximum pre-rendered frames (Ultra): 3 (user setting) (target 1)'
+            '    0x00CE2691 Texture filtering - Quality: 0 (NVIDIA preset) (target 20)'
+            '    0x2072C5A3 OpenGL GDI compatibility: 0 (user setting) (target 0)')
+        # Ayar satırları tweak satırının hemen altında; başka tweak satırı yok, sayılar yalnız seçileni sayar.
+        $at = [array]::IndexOf($lines, @($lines | Where-Object { $_ -match 'graphics\.nvidia-performance' })[0])
+        $lines[$at + 1] | Should -Match '^    0x1057EB71 '
+        @($lines | Where-Object { $_ -match $script:TweakLine }) | Should -HaveCount 1
+        $lines -join "`n" | Should -Match 'Summary: applied: 0, partial: 1, not applied: 0, not applicable: 0, unknown: 0'
+        $ctx.Nvidia.WriteCount | Should -Be 0
+        Get-FakeWriteCount $ctx | Should -Be 0
+        @($ctx.Backup.GetOpen()).Count | Should -Be 0
+    }
+
+    It 'NvAPI kullanılamıyor: her ayar satırında neden' {
+        $ctx = New-Ctx
+        $ctx.Nvidia.Unavailable = 'nvapi64.dll not found: no NVIDIA driver installed'
+        $d = Detail (StatusScreen $ctx @{ Status = $true; Only = @($script:TweakId) })
+        $d | Should -HaveCount 6
+        $d[1] | Should -Be '    0x0005F543 Low Latency Mode (panel state): NvAPI unavailable: nvapi64.dll not found: no NVIDIA driver installed (target 2)'
+        $ctx.Nvidia.WriteCount | Should -Be 0
+    }
+
+    It 'okuma hatası satırı düşürmez: o ayarda could not be read + ileti, kalanlar okunur' {
+        $ctx = New-Ctx
+        $ctx.Nvidia.FailRead = @{ [long]$script:LowLatencyState = -3 }
+        $ctx.Nvidia.Seed($script:PreRender, 1, $false)
+        $lines = StatusScreen $ctx @{ Status = $true; Only = @($script:TweakId) }
+        $script:LastCode | Should -Be 0
+        $d = Detail $lines
+        $d | Should -HaveCount 6
+        $d[1] | Should -Be ('    0x0005F543 Low Latency Mode (panel state): could not be read: NvAPI_DRS_GetSetting 0x0005F543 ' +
+            '(Low Latency Mode (panel state)) failed: NvAPI status -3 (target 2)')
+        $d[3] | Should -Be '    0x007BA09E Maximum pre-rendered frames (Ultra): 1 (user setting) (target 1)'
+        $lines -join "`n" | Should -Match 'unknown\s+graphics\.nvidia-performance'
+        $ctx.Nvidia.WriteCount | Should -Be 0
+    }
+
+    It '-Only''siz -Status değişmez: tweak başına tek satır, ayar satırı yok' {
+        $ctx = New-Ctx
+        $lines = StatusScreen $ctx @{ Status = $true }
+        $script:LastCode | Should -Be 0
+        @($lines | Where-Object { $_ -match $script:TweakLine }) | Should -HaveCount $script:Catalog.Count
+        Detail $lines | Should -BeNullOrEmpty
+        @($lines | Where-Object { $_ -match '^ {3,}' -and $_ -notmatch $script:TweakLine }) | Should -BeNullOrEmpty
+        $ctx.Nvidia.WriteCount | Should -Be 0
+    }
+
+    It 'eylem: StatusLine yalnız okur; taban sınıf boş döner' {
+        $ctx = New-Ctx
+        $a = Act @{ Type = 'NvidiaDrs'; Setting = $script:LowLatencyState; Value = 2; Name = 'Low Latency Mode (panel state)'; ValueName = 'Ultra' }
+        $ctx.Nvidia.Seed($script:LowLatencyState, 2, $false)
+        $a.StatusLine($ctx) | Should -Be '0x0005F543 Low Latency Mode (panel state): 2 (user setting) (target 2)'
+        $ctx.Nvidia.WriteCount | Should -Be 0
+        ([ActionBase]::new()).StatusLine($ctx) | Should -Be ''
+    }
+}
+
 Describe 'NVIDIA sağlayıcıları ve native kaynak' {
     It 'arayüz taban yöntemleri NotImplementedException atar' {
         { ([INvidiaSettingsProvider]::new()).GetUnavailableReason() } | Should -Throw -ExceptionType ([System.NotImplementedException])

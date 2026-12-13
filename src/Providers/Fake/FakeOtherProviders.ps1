@@ -461,6 +461,7 @@ class FakeAppSettingsProvider : IAppSettingsProvider {
 # yazma hata atar. Stuck: yazılan değeri tutmayan kimlikler (sürücü sessizce reddetti: geri okuma tutmaz testi).
 # Unknown: bu "sürücünün" tanımadığı kimlikler (SetSetting -160 = NVAPI_SETTING_NOT_FOUND döner, okuma "kayıtlı değil").
 # Fail[kimlik] = NvAPI durum kodu: SetSetting gerçek sağlayıcının iletisiyle hata atar (başka NvAPI hatası taklidi).
+# FailRead[kimlik] = NvAPI durum kodu: GetSetting aynı biçimde hata atar (okuma hatası taklidi).
 class FakeNvidiaSettingsProvider : INvidiaSettingsProvider {
     [string] $Unavailable = ''
     [hashtable] $Settings = @{}
@@ -468,6 +469,7 @@ class FakeNvidiaSettingsProvider : INvidiaSettingsProvider {
     [long[]] $Stuck = @()
     [long[]] $Unknown = @()
     [hashtable] $Fail = @{}
+    [hashtable] $FailRead = @{}
     [int] $WriteCount = 0
     [System.Collections.ArrayList] $WriteLog = (New-Object System.Collections.ArrayList)
 
@@ -487,6 +489,11 @@ class FakeNvidiaSettingsProvider : INvidiaSettingsProvider {
 
     [hashtable] GetSetting([long] $Id, [string] $Name) {
         $this.Require()
+        if ($this.FailRead.ContainsKey($Id)) {
+            $label = '0x{0:X8}' -f $Id
+            if ($Name) { $label += (' ({0})' -f $Name) }
+            throw ('NvAPI_DRS_GetSetting {0} failed: NvAPI status {1}' -f $label, $this.FailRead[$Id])
+        }
         if (-not $this.Settings.ContainsKey($Id)) { return @{ Present = $false; UserSet = $false; Value = $null } }
         $s = $this.Settings[$Id]
         return @{ Present = $true; UserSet = (-not [bool]$s['Predefined']); Value = [long]$s['Value'] }

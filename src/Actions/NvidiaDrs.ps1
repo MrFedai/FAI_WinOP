@@ -118,6 +118,23 @@ class NvidiaDrsAction : ActionBase {
 
     [string] UpToDateLine() { return ('already set: ' + $this.Describe()) }
 
+    # -Status -Only tanı: '0x0005F543 Low Latency Mode (panel state): not set (driver default) (target 2)'. NvAPI yoksa
+    # neden, okuma hatası satırda ('could not be read: <ileti>'). Yalnız GetSetting; yazma yok.
+    [string] StatusLine([ExecutionContext] $Ctx) {
+        $head = [NvidiaDrsAction]::Hex($this.SettingId())
+        if (-not [string]::IsNullOrWhiteSpace($this.SettingName())) { $head += (' ' + $this.SettingName()) }
+        $now = ''
+        $why = ''
+        try { $why = [string]$Ctx.Nvidia.GetUnavailableReason() }
+        catch { $why = $_.Exception.Message }
+        if ($why) { $now = 'NvAPI unavailable: ' + $why }
+        else {
+            try { $now = [NvidiaDrsAction]::StateText($Ctx.Nvidia.GetSetting($this.SettingId(), $this.SettingName())) }
+            catch { $now = 'could not be read: ' + $_.Exception.Message }
+        }
+        return ('{0}: {1} (target {2})' -f $head, $now, $this.Target())
+    }
+
     [string] Describe() {
         return ('NVIDIA global profile: {0} = {1} [setting {2}]' -f $this.Definition['Name'], $this.TargetText(), [NvidiaDrsAction]::Hex($this.SettingId()))
     }
