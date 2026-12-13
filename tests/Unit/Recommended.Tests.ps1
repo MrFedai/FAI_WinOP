@@ -15,15 +15,16 @@ BeforeAll {
         'privacy.telemetry', 'privacy.search-ads', 'privacy.app-permissions',
         'setup.background-apps-off', 'setup.store-optimize', 'setup.default-browser',
         'system.restore-point', 'sound.startup-sound-off', 'sound.volume',
-        'graphics.nvidia-settings', 'graphics.amd-settings')
+        'graphics.nvidia-settings', 'graphics.amd-settings', 'gaming.windows')
     $script:StarApps = @('chrome', 'telegram', 'protonvpn', 'whatsapp', 'vscode', 'steam')
     # Listede ama ★ dışı (bilerek).
-    $script:NotStarTweaks = @('setup.updates-staged', 'setup.mmagent-off', 'setup.edition-pro', 'system.timer-resolution', 'power.plan', 'refresh.reboot-to-bios')
+    $script:NotStarTweaks = @('setup.updates-staged', 'setup.mmagent-off', 'setup.edition-pro', 'system.timer-resolution', 'power.plan', 'refresh.reboot-to-bios', 'gaming.mouse-accel-off')
     $script:NotStarApps = @('discord', 'spotify', 'claude', 'obs', 'ollama', 'tradingview')
 
     # Renk = RiskPolicy düzeyi: yeşil Safe, sarı Caution, kırmızı Risk.
     $script:Caution = @('setup.mmagent-off', 'system.timer-resolution', 'power.plan', 'ui.notifications', 'bloat.edge-remove',
-        'bloat.provisioned', 'setup.store-optimize', 'setup.updates-staged', 'refresh.reboot-to-bios')
+        'bloat.provisioned', 'setup.store-optimize', 'setup.updates-staged', 'refresh.reboot-to-bios',
+        'graphics.nvidia-settings', 'graphics.amd-settings', 'gaming.mouse-accel-off')
     $script:Risk = @('setup.edition-pro')
 }
 
@@ -31,7 +32,7 @@ Describe '★ recommended (profiles/recommended.json)' {
     It '★ tweak listesi tam onaylanan liste (fazla / eksik yok)' {
         $ids = @($script:Rec.Tweaks | ForEach-Object { [string]$_['Id'] })
         @($ids | Sort-Object) | Should -Be @($script:StarTweaks | Sort-Object)
-        $ids.Count | Should -Be 25
+        $ids.Count | Should -Be 26
     }
 
     It '★ program listesi tam onaylanan liste; keepAutostart yok (whatsapp dahil)' {

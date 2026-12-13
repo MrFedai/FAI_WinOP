@@ -4,6 +4,8 @@
 #   @{ Type='Registry'; Path='HKCU:\Software\...'; Name='Ad'; Ensure='Absent' }          # değeri sil
 # Kind: String | ExpandString | Binary | DWord | MultiString | QWord. Value '{{parametre}}' olabilir (Tweak.Params).
 # ExpandValue=$true (yalnız Kind String): değerdeki %DEĞİŞKEN%'ler yazmadan önce açılır (değeri açmayan ilkeler için).
+# Part='Ad' (yalnız Kind String): değer 'ad=değer;' parçalarından oluşan dizedir; yalnız o parça Value olur (yoksa sona
+#   eklenir), öbür parçalar sırasıyla korunur. Test yalnız o parçaya bakar. Undo bütün eski dizeyi geri yazar.
 # Undo, uygulamadan önce var olmayan değeri siler; değer için oluşturulan anahtarlar (Snapshot.MissingFrom: ilk eksik
 # üst anahtar) boş kaldıysa onları da aşağıdan yukarı siler. İçine başka değer yazılmış anahtara dokunulmaz.
 
@@ -14,12 +16,12 @@ class RegistryAction : ActionBase {
 
     # Şema hataları; her ileti '<alan>: <neden>' biçiminde (boşsa geçerli).
     static [string[]] Validate([object] $Def) {
-        $e = [ActionBase]::NewErrors($Def, @('Type', 'Path', 'Name', 'Value', 'Kind', 'Ensure', 'ExpandValue'))
+        $e = [ActionBase]::NewErrors($Def, @('Type', 'Path', 'Name', 'Value', 'Kind', 'Ensure', 'ExpandValue', 'Part'))
         if ([ActionBase]::Required($Def, 'Path', $e) -and ($Def['Path'] -isnot [string] -or $Def['Path'] -notmatch '^(HKLM|HKCU|HKCR|HKU|HKCC):\\.+')) {
             $e.Add('Path: must be in the form ''HKLM:\...'' (HKLM, HKCU, HKCR, HKU, HKCC)')
         }
         if ([ActionBase]::Required($Def, 'Name', $e) -and $Def['Name'] -isnot [string]) { $e.Add('Name: must be text (empty text = default value)') }
-        if ([ActionBase]::ValidateEnsure($Def, $e, @('Value', 'Kind', 'ExpandValue'))) { return $e.ToArray() }
+        if ([ActionBase]::ValidateEnsure($Def, $e, @('Value', 'Kind', 'ExpandValue', 'Part'))) { return $e.ToArray() }
 
         $kind = $null
         if ([ActionBase]::Required($Def, 'Kind', $e)) {
@@ -30,6 +32,12 @@ class RegistryAction : ActionBase {
         if ($Def.Contains('ExpandValue')) {
             if ($Def['ExpandValue'] -isnot [bool]) { $e.Add('ExpandValue: must be $true or $false') }
             elseif ($null -ne $kind -and $kind -cne 'String') { $e.Add('ExpandValue: only allowed with Kind String') }
+        }
+
+        if ($Def.Contains('Part')) {
+            if ($Def['Part'] -isnot [string] -or $Def['Part'] -notmatch '^[^=;\s][^=;]*$') { $e.Add('Part: must be non-empty text without ''='' or '';''') }
+            if ($null -ne $kind -and $kind -cne 'String') { $e.Add('Part: only allowed with Kind String') }
+            if ($Def.Contains('Value') -and @(Get-FaiPlaceholder -Value $Def['Value']).Count -eq 0 -and $Def['Value'] -isnot [string]) { $e.Add('Value: must be text when Part is used') }
         }
 
         if ([ActionBase]::Required($Def, 'Value', $e) -and $null -ne $kind -and @(Get-FaiPlaceholder -Value $Def['Value']).Count -eq 0) {
@@ -62,6 +70,33 @@ class RegistryAction : ActionBase {
         return $this.Definition['Value']
     }
 
+    # 'ad=değer;' dizesindeki boş olmayan parçalar (olduğu gibi; sondaki ';' atılır).
+    static [string[]] SplitParts([object] $Text) {
+        if ($null -eq $Text) { return [string[]]@() }
+        return [string[]]@(([string]$Text) -split ';' | Where-Object { $_.Trim() -ne '' })
+    }
+
+    # Parça adı (eşitlik işaretinden önce, kırpılmış).
+    static [string] PartName([string] $Piece) {
+        $i = $Piece.IndexOf('=')
+        if ($i -lt 0) { return $Piece.Trim() }
+        return $Piece.Substring(0, $i).Trim()
+    }
+
+    # Part'lı eylemde yazılacak bütün dize: mevcut dizede Part=Value; değişir ya da sona eklenir.
+    static [string] MergePart([object] $Current, [string] $Part, [string] $Value) {
+        $out = New-Object System.Collections.Generic.List[string]
+        $done = $false
+        foreach ($piece in [RegistryAction]::SplitParts($Current)) {
+            if ([RegistryAction]::PartName($piece) -ieq $Part) {
+                if (-not $done) { $out.Add($Part + '=' + $Value); $done = $true }
+            }
+            else { $out.Add($piece) }
+        }
+        if (-not $done) { $out.Add($Part + '=' + $Value) }
+        return (($out | ForEach-Object { $_ + ';' }) -join '')
+    }
+
     [bool] Test([ExecutionContext] $Ctx) {
         $path = [string]$this.Definition['Path']
         $name = [string]$this.Definition['Name']
@@ -70,6 +105,18 @@ class RegistryAction : ActionBase {
         if (-not $exists) { return $false }
         $kind = [string]$this.Definition['Kind']
         if ($Ctx.Registry.GetValueKind($path, $name) -ne $kind) { return $false }
+        if ($this.Definition.Contains('Part')) {
+            $part = [string]$this.Definition['Part']
+            foreach ($piece in [RegistryAction]::SplitParts($Ctx.Registry.GetValue($path, $name))) {
+                if ([RegistryAction]::PartName($piece) -ieq $part) {
+                    $i = $piece.IndexOf('=')
+                    $have = ''
+                    if ($i -ge 0) { $have = $piece.Substring($i + 1).Trim() }
+                    return ($have -ceq ([string]$this.WantValue()))
+                }
+            }
+            return $false
+        }
         $want = ConvertTo-FaiRegistryValue -Value $this.WantValue() -Kind $kind
         return (Test-FaiValueEqual -Left $Ctx.Registry.GetValue($path, $name) -Right $want)
     }
@@ -106,6 +153,13 @@ class RegistryAction : ActionBase {
             return
         }
         $kind = [string]$this.Definition['Kind']
+        if ($this.Definition.Contains('Part')) {
+            $cur = $null
+            if ($Ctx.Registry.ValueExists($path, $name)) { $cur = $Ctx.Registry.GetValue($path, $name) }
+            $text = [RegistryAction]::MergePart($cur, [string]$this.Definition['Part'], [string]$this.WantValue())
+            $Ctx.Registry.SetValue($path, $name, $text, 'String')
+            return
+        }
         $value = ConvertTo-FaiRegistryValue -Value $this.WantValue() -Kind $kind
         $Ctx.Registry.SetValue($path, $name, $value, $kind)
     }

@@ -27,7 +27,8 @@
     "sound.startup-sound-off",
     { "id": "sound.volume", "params": { "level": 15 } },
     "graphics.nvidia-settings",
-    "graphics.amd-settings"
+    "graphics.amd-settings",
+    "gaming.windows"
   ],
   "autoConfirm": [],
   "apps": [

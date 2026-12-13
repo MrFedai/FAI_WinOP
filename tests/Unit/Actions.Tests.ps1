@@ -136,6 +136,54 @@ Describe 'RegistryAction' {
         $ctx.Registry.WriteCount | Should -Be 0
     }
 
+    It 'Part: parça varsa değişir, öbür parçalar sırasıyla korunur' {
+        $ctx = New-Ctx
+        $ctx.Registry.Seed($script:Key, 'S', 'A=1;SwapEffectUpgradeEnable=0;B=2;', 'String')
+        $a = New-Reg @{ Path = $script:Key; Name = 'S'; Part = 'SwapEffectUpgradeEnable'; Value = '1'; Kind = 'String' }
+        $a.Test($ctx) | Should -BeFalse
+        $a.Apply($ctx)
+        $ctx.Registry.GetValue($script:Key, 'S') | Should -BeExactly 'A=1;SwapEffectUpgradeEnable=1;B=2;'
+        $a.Test($ctx) | Should -BeTrue
+    }
+
+    It 'Part: parça yoksa sona eklenir; değer yoksa yalnız o parça yazılır' {
+        $ctx = New-Ctx
+        $a = New-Reg @{ Path = $script:Key; Name = 'S'; Part = 'X'; Value = '1'; Kind = 'String' }
+        $a.Test($ctx) | Should -BeFalse
+        $a.Apply($ctx)
+        $ctx.Registry.GetValue($script:Key, 'S') | Should -BeExactly 'X=1;'
+        $ctx.Registry.Seed($script:Key, 'T', 'A=1;', 'String')
+        $b = New-Reg @{ Path = $script:Key; Name = 'T'; Part = 'X'; Value = '1'; Kind = 'String' }
+        $b.Test($ctx) | Should -BeFalse
+        $b.Apply($ctx)
+        $ctx.Registry.GetValue($script:Key, 'T') | Should -BeExactly 'A=1;X=1;'
+        $b.Test($ctx) | Should -BeTrue
+    }
+
+    It 'Part: Undo bütün eski dizeyi geri getirir; değer yoksa siler' {
+        $ctx = New-Ctx
+        $ctx.Registry.Seed($script:Key, 'S', 'A=1;', 'String')
+        $a = New-Reg @{ Path = $script:Key; Name = 'S'; Part = 'X'; Value = '1'; Kind = 'String' }
+        $snap = $a.Snapshot($ctx)
+        $a.Apply($ctx)
+        $a.Revert($ctx, $snap)
+        $ctx.Registry.GetValue($script:Key, 'S') | Should -BeExactly 'A=1;'
+        $c = New-Reg @{ Path = $script:Key; Name = 'N'; Part = 'X'; Value = '1'; Kind = 'String' }
+        $snap = $c.Snapshot($ctx)
+        $c.Apply($ctx)
+        $c.Revert($ctx, $snap)
+        $ctx.Registry.ValueExists($script:Key, 'N') | Should -BeFalse
+    }
+
+    It 'Part: Kind String dışı ya da metin olmayan değer → doğrulama hatası' {
+        $bad = @{ Type = 'Registry'; Path = $script:Key; Name = 'S'; Part = 'X'; Value = 1; Kind = 'DWord' }
+        ([RegistryAction]::Validate($bad) -join '|') | Should -Match 'Part: only allowed with Kind String'
+        $bad2 = @{ Type = 'Registry'; Path = $script:Key; Name = 'S'; Part = 'X'; Value = 1; Kind = 'String' }
+        ([RegistryAction]::Validate($bad2) -join '|') | Should -Match 'Value: must be text'
+        $ok = @{ Type = 'Registry'; Path = $script:Key; Name = 'S'; Part = 'X'; Value = '1'; Kind = 'String' }
+        @([RegistryAction]::Validate($ok)).Count | Should -Be 0
+    }
+
     It 'Describe / Preview Türkçe ve tek satır' {
         $ctx = New-Ctx
         $a = New-Reg @{ Path = $script:Key; Name = 'V'; Value = 1; Kind = 'DWord' }

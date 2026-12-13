@@ -3,7 +3,8 @@
     Title       = 'AMD: simplified Adrenalin and low latency'
     Description = 'AMD Software (Adrenalin) settings, registry only: automatic updates, system tray, web content, animations, notification bubbles and in-game overlay are off. In the class key of the display adapter whose provider is AMD, Radeon Anti-Lag is on (KMD_DeLagEnabled=1); under UMD, vertical sync is always off, texture filtering quality is performance, and tessellation overrides the application setting; under power_v1, Vari-Bright (abmlevel) is off. UMD values are UTF-16 text digits (e.g. 30 00 = "0"). Values were taken from the Ultimate reference and not verified on real AMD hardware; a driver update may reset some of them.'
     Category    = 'graphics'
-    Risk        = 'Safe'
+    Risk        = 'Caution'
+    Confirm     = 'AMD Software settings will change: vertical sync is forced off (screen tearing is possible) and automatic updates are off. A driver update may reset these values.'
     Conditions  = @('HasAmdGpu')
     # Her RegistryEach eylemi ekran kartı sınıf anahtarında yalnız sağlayıcısı AMD olan bağdaştırıcılara yazar.
     Defaults    = @{
