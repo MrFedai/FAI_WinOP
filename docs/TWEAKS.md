@@ -16,6 +16,7 @@ Tweaks generated from the profile are not files in the catalog: `app.<id>` (prof
 | [`gaming.mouse-accel-off`](#gamingmouse-accel-off) | Mouse: enhance pointer precision off | ⚠ Caution | — | — |
 | [`gaming.windows`](#gamingwindows) | Windows gaming: Game Mode on, Game Bar recording off | Safe | — | — |
 | [`graphics.amd-settings`](#graphicsamd-settings) | AMD: simplified Adrenalin and low latency | ⚠ Caution | HasAmdGpu | — |
+| [`graphics.hags`](#graphicshags) | Hardware-accelerated GPU scheduling on | ⚠ Caution | — | — |
 | [`graphics.nvidia-settings`](#graphicsnvidia-settings) | NVIDIA: tray icon and legacy sharpening off | ⚠ Caution | HasNvidia | — |
 | [`power.plan`](#powerplan) | Power plan: high performance on AC, balanced on battery | ⚠ Caution | — | `hibernateOnBatterySec`, `sleepOnBatterySec` |
 | [`privacy.app-permissions`](#privacyapp-permissions) | Turn off app permissions (camera and microphone stay on) | Safe | — | — |
@@ -206,6 +207,18 @@ Changes (12):
 - `Registry: HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*\UMD\Tessellation = 49,0 (Binary) — only: [0-9][0-9][0-9][0-9] — ProviderName: Advanced Micro Devices* / AMD* / ATI*`
 - `Registry: HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*\UMD\Tessellation_OPTION = 50,0 (Binary) — only: [0-9][0-9][0-9][0-9] — ProviderName: Advanced Micro Devices* / AMD* / ATI*`
 - `Registry: HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*\power_v1\abmlevel = 0,0,0,0 (Binary) — only: [0-9][0-9][0-9][0-9] — ProviderName: Advanced Micro Devices* / AMD* / ATI*`
+
+### graphics.hags
+
+**Hardware-accelerated GPU scheduling on** · Risk: ⚠ Caution
+
+Turns on hardware-accelerated GPU scheduling (HAGS): GraphicsDrivers HwSchMode = 2. Restart required. Takes effect only with a supported GPU and driver; on an unsupported one the value is ignored. Can lower latency in some games, but some drivers or games stutter and VR can have problems. Undo: -Undo -Only graphics.hags.
+
+Confirmation warning: Hardware-accelerated GPU scheduling will be turned on (restart required). Some drivers or games may stutter and VR may have problems. To turn it off again: -Undo -Only graphics.hags
+
+Changes (1):
+
+- `Registry: HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers\HwSchMode = 2 (DWord)`
 
 ### graphics.nvidia-settings
 
