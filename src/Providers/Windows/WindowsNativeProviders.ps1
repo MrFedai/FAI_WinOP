@@ -108,22 +108,36 @@ class WindowsNvidiaSettingsProvider : INvidiaSettingsProvider {
         return [WindowsNvidiaSettingsProvider]::Native()
     }
 
-    [hashtable] GetSetting([long] $Id) {
+    # .NET çağrı hatası 'Exception calling "Set" with "3" argument(s): ...' sarmalıyla gelir: iç istisna (iletisinde NvAPI
+    # işlevi, ayar kimliği + adı, durum) olduğu gibi fırlatılır.
+    hidden static [void] Rethrow([System.Management.Automation.ErrorRecord] $Err) {
+        $e = $Err.Exception
+        if ($e -is [System.Management.Automation.MethodInvocationException] -and $null -ne $e.InnerException) { throw $e.InnerException }
+        throw $e
+    }
+
+    [hashtable] GetSetting([long] $Id, [string] $Name) {
         $t = $this.Ready()
-        $v = $t::Get([uint32]$Id)
+        $v = $null
+        try { $v = $t::Get([uint32]$Id, $Name) }
+        catch { [WindowsNvidiaSettingsProvider]::Rethrow($_) }
         $value = $null
         if ($v.Present) { $value = [long]$v.Value }
         return @{ Present = [bool]$v.Present; UserSet = ([bool]$v.Present -and -not [bool]$v.Predefined); Value = $value }
     }
 
-    [void] SetSetting([long] $Id, [long] $Value) {
+    [int] SetSetting([long] $Id, [long] $Value, [string] $Name) {
         $t = $this.Ready()
-        $t::Set([uint32]$Id, [uint32]$Value)
+        $st = 0
+        try { $st = [int]$t::Set([uint32]$Id, [uint32]$Value, $Name) }
+        catch { [WindowsNvidiaSettingsProvider]::Rethrow($_) }
+        return $st
     }
 
-    [void] DeleteSetting([long] $Id) {
+    [void] DeleteSetting([long] $Id, [string] $Name) {
         $t = $this.Ready()
-        $t::Delete([uint32]$Id)
+        try { $t::Delete([uint32]$Id, $Name) }
+        catch { [WindowsNvidiaSettingsProvider]::Rethrow($_) }
     }
 }
 

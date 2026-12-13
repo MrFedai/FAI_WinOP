@@ -39,7 +39,9 @@ namespace FaiWinOP.Native
 
         // nvapi_lite_common.h (NvAPI_Status)
         private const int StatusOk = 0;
-        private const int StatusSettingNotFound = -160;
+        // NVAPI_SETTING_NOT_FOUND: okumada / silmede "profilde kayıtlı değil", yazmada "bu sürücü bu ayar kimliğini tanımıyor".
+        // Set bunu hata atmadan döndürür (çağıran ayarı atlar); öbür bütün hatalar istisnadır.
+        public const int StatusSettingNotFound = -160;
 
         // nvapi.h NVDRS_SETTING_V1 (pack 8; bütün alanlar 4 bayt hizalı): version, settingName (NvAPI_UnicodeString =
         // 2048 × NvU16), settingId, settingType, settingLocation, isCurrentPredefined, isPredefinedValid, önceden tanımlı
@@ -146,8 +148,8 @@ namespace FaiWinOP.Native
             }
         }
 
-        // Genel profildeki ayar (salt okunur). Profilde yoksa Present = false.
-        public static NvidiaDrsValue Get(uint settingId)
+        // Genel profildeki ayar (salt okunur). Profilde yoksa Present = false. name yalnız hata iletisi için (boş olabilir).
+        public static NvidiaDrsValue Get(uint settingId, string name)
         {
             lock (Gate)
             {
@@ -160,16 +162,16 @@ namespace FaiWinOP.Native
                     NvidiaDrsValue v = new NvidiaDrsValue();
                     int st = getSetting(session, profile, settingId, buffer);
                     if (st == StatusSettingNotFound) { return v; }
-                    Check(st, "NvAPI_DRS_GetSetting");
+                    Check(st, "NvAPI_DRS_GetSetting", settingId, name);
                     uint gotId = (uint)Marshal.ReadInt32(buffer, OffSettingId);
                     if (gotId != settingId)
                     {
-                        throw new InvalidOperationException(string.Format("NvAPI_DRS_GetSetting returned setting 0x{0:X8} for 0x{1:X8}", gotId, settingId));
+                        throw new InvalidOperationException(string.Format("NvAPI_DRS_GetSetting returned setting 0x{0:X8} for {1}", gotId, Label(settingId, name)));
                     }
                     int type = Marshal.ReadInt32(buffer, OffSettingType);
                     if (type != DwordType)
                     {
-                        throw new InvalidOperationException(string.Format("setting 0x{0:X8} is not a DWORD setting (type {1})", settingId, type));
+                        throw new InvalidOperationException(string.Format("setting {0} is not a DWORD setting (type {1})", Label(settingId, name), type));
                     }
                     // Değer başka bir yerden (sürücü varsayılanı) geliyorsa genel profilde kayıtlı değildir.
                     if (Marshal.ReadInt32(buffer, OffLocation) != CurrentProfileLocation) { return v; }
@@ -186,8 +188,9 @@ namespace FaiWinOP.Native
             }
         }
 
-        // Genel profile DWORD değer yazar ve veritabanını kaydeder. YAZMA.
-        public static void Set(uint settingId, uint value)
+        // Genel profile DWORD değer yazar ve veritabanını kaydeder. YAZMA. Dönüş: StatusOk = yazıldı; StatusSettingNotFound =
+        // bu sürücü kimliği tanımıyor (hiçbir şey yazılmadı, kaydedilmedi). Başka her durum istisna (iletide kimlik + ad).
+        public static int Set(uint settingId, uint value, string name)
         {
             lock (Gate)
             {
@@ -201,8 +204,11 @@ namespace FaiWinOP.Native
                     Marshal.WriteInt32(buffer, OffSettingType, DwordType);
                     Marshal.WriteInt32(buffer, OffLocation, CurrentProfileLocation);
                     Marshal.WriteInt32(buffer, OffCurrentValue, unchecked((int)value));
-                    Check(setSetting(session, profile, buffer), "NvAPI_DRS_SetSetting");
-                    Check(saveSettings(session), "NvAPI_DRS_SaveSettings");
+                    int st = setSetting(session, profile, buffer);
+                    if (st == StatusSettingNotFound) { return st; }
+                    Check(st, "NvAPI_DRS_SetSetting", settingId, name);
+                    Check(saveSettings(session), "NvAPI_DRS_SaveSettings", settingId, name);
+                    return StatusOk;
                 }
                 finally
                 {
@@ -213,7 +219,7 @@ namespace FaiWinOP.Native
         }
 
         // Ayarı genel profilden siler (NVIDIA'nın önceden tanımlı değeri varsa ona döner) ve kaydeder; yoksa sessiz. YAZMA.
-        public static void Delete(uint settingId)
+        public static void Delete(uint settingId, string name)
         {
             lock (Gate)
             {
@@ -224,8 +230,8 @@ namespace FaiWinOP.Native
                 {
                     int st = deleteSetting(session, profile, settingId);
                     if (st == StatusSettingNotFound) { return; }
-                    Check(st, "NvAPI_DRS_DeleteProfileSetting");
-                    Check(saveSettings(session), "NvAPI_DRS_SaveSettings");
+                    Check(st, "NvAPI_DRS_DeleteProfileSetting", settingId, name);
+                    Check(saveSettings(session), "NvAPI_DRS_SaveSettings", settingId, name);
                 }
                 finally
                 {
@@ -312,6 +318,25 @@ namespace FaiWinOP.Native
         private static void Check(int status, string function)
         {
             if (status != StatusOk) { throw new InvalidOperationException(function + " failed: " + Describe(status)); }
+        }
+
+        // Ayarın iletideki adı: '0x0005F543 (Low Latency Mode (panel state))'; ad boşsa yalnız kimlik.
+        public static string Label(uint settingId, string name)
+        {
+            string id = string.Format("0x{0:X8}", settingId);
+            if (string.IsNullOrEmpty(name) || name.Trim().Length == 0) { return id; }
+            return id + " (" + name + ")";
+        }
+
+        // Ayara bağlı NvAPI hatasının iletisi: '<işlev> <ayar> failed: <durum>'.
+        public static string Failure(string function, uint settingId, string name, int status)
+        {
+            return function + " " + Label(settingId, name) + " failed: " + Describe(status);
+        }
+
+        private static void Check(int status, string function, uint settingId, string name)
+        {
+            if (status != StatusOk) { throw new InvalidOperationException(Failure(function, settingId, name, status)); }
         }
 
         private static string Describe(int status)

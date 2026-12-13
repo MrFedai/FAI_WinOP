@@ -459,11 +459,15 @@ class FakeAppSettingsProvider : IAppSettingsProvider {
 # NVIDIA DRS genel profili: Settings[kimlik] = @{ Value; Predefined }. Preset[kimlik] = NVIDIA'nın önceden tanımlı değeri
 # (DeleteSetting ona döner; yoksa ayar profilden silinir). Unavailable doluysa (DLL yok / eski sürücü taklidi) okuma ve
 # yazma hata atar. Stuck: yazılan değeri tutmayan kimlikler (sürücü sessizce reddetti: geri okuma tutmaz testi).
+# Unknown: bu "sürücünün" tanımadığı kimlikler (SetSetting -160 = NVAPI_SETTING_NOT_FOUND döner, okuma "kayıtlı değil").
+# Fail[kimlik] = NvAPI durum kodu: SetSetting gerçek sağlayıcının iletisiyle hata atar (başka NvAPI hatası taklidi).
 class FakeNvidiaSettingsProvider : INvidiaSettingsProvider {
     [string] $Unavailable = ''
     [hashtable] $Settings = @{}
     [hashtable] $Preset = @{}
     [long[]] $Stuck = @()
+    [long[]] $Unknown = @()
+    [hashtable] $Fail = @{}
     [int] $WriteCount = 0
     [System.Collections.ArrayList] $WriteLog = (New-Object System.Collections.ArrayList)
 
@@ -481,22 +485,32 @@ class FakeNvidiaSettingsProvider : INvidiaSettingsProvider {
 
     [string] GetUnavailableReason() { return $this.Unavailable }
 
-    [hashtable] GetSetting([long] $Id) {
+    [hashtable] GetSetting([long] $Id, [string] $Name) {
         $this.Require()
         if (-not $this.Settings.ContainsKey($Id)) { return @{ Present = $false; UserSet = $false; Value = $null } }
         $s = $this.Settings[$Id]
         return @{ Present = $true; UserSet = (-not [bool]$s['Predefined']); Value = [long]$s['Value'] }
     }
 
-    [void] SetSetting([long] $Id, [long] $Value) {
+    [int] SetSetting([long] $Id, [long] $Value, [string] $Name) {
         $this.WriteCount++
-        [void]$this.WriteLog.Add(('Set 0x{0:X8} = {1}' -f $Id, $Value))
+        $entry = 'Set 0x{0:X8} = {1}' -f $Id, $Value
+        if ($this.Unknown -contains $Id) { $entry += ' (setting not found)' }
+        [void]$this.WriteLog.Add($entry)
         $this.Require()
-        if ($this.Stuck -contains $Id) { return }
+        if ($this.Unknown -contains $Id) { return -160 }
+        if ($this.Fail.ContainsKey($Id)) {
+            # NvidiaDrs.cs Failure() ile aynı biçim (NvAPI açık değilken Describe: 'NvAPI status <kod>').
+            $label = '0x{0:X8}' -f $Id
+            if ($Name) { $label += (' ({0})' -f $Name) }
+            throw ('NvAPI_DRS_SetSetting {0} failed: NvAPI status {1}' -f $label, $this.Fail[$Id])
+        }
+        if ($this.Stuck -contains $Id) { return 0 }
         $this.Settings[$Id] = @{ Value = $Value; Predefined = $false }
+        return 0
     }
 
-    [void] DeleteSetting([long] $Id) {
+    [void] DeleteSetting([long] $Id, [string] $Name) {
         $this.WriteCount++
         [void]$this.WriteLog.Add(('Delete 0x{0:X8}' -f $Id))
         $this.Require()

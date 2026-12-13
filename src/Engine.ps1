@@ -25,6 +25,8 @@
 # makinede yok sayılır (hepsi yok sayılırsa tweak ZATEN UYGUN).
 # Doğrulama: her eylemin Apply'ından sonra Test yeniden çalışır (VerifyAfterApply $false olan eylemler hariç). Tutmayan
 # ya da denetlenemeyen eylem tweak'i 'Partial' yapar (neden raporda); hata sayılmaz, kalan eylemler uygulanır.
+# Apply'ın bilerek atladığı eylem (ActionBase.Skipped dolu: NVIDIA sürücüsü ayarı tanımıyor) de 'Partial' yapar
+# (neden: '<n> applied, <k> skipped: ...'); doğrulanmaz, kalan eylemler uygulanır.
 # Tek tweak'in hatası diğerlerini durdurmaz; hata raporda 'Failed' olur. Yarım kalan tweak'in snapshot'ları oturumda
 # durur, -Undo onları da geri alır.
 
@@ -314,32 +316,55 @@ class Engine {
         if ($null -eq $this.Session) { $this.Session = $this.OpenSession($FaiProfile.Name, $Report) }
         $lines = New-Object 'System.Collections.Generic.List[string]'
         $unverified = New-Object 'System.Collections.Generic.List[string]'
-        for ($i = $pending[0]; $i -lt $tweak.Actions.Count; $i++) {
+        # Apply'ın bilerek atladığı eylemler (ActionBase.Skipped): hata değil, tweak 'Partial'.
+        $skipped = New-Object 'System.Collections.Generic.List[string]'
+        $applied = 0
+        for ($i = 0; $i -lt $tweak.Actions.Count; $i++) {
             $action = $tweak.Actions[$i]
             if (-not $action.Applies($cx.SystemInfo)) { continue }
+            # İlk bekleyen eylemden öncekiler denetimde uygundu (ya da aracı yok): yalnız 'zaten öyle' satırı.
+            if ($i -lt $pending[0]) {
+                if ($check['Current'].Contains($i) -and $action.UpToDateLine()) { $lines.Add($action.UpToDateLine()) }
+                continue
+            }
             # Denetimde uygun görünen eylemi önceki bir eylemin yan etkisi bozmuş olabilir (Edge kaldırıcısı
             # microsoft-edge sınıfını siler): uygulamadan hemen önce yeniden denetlenir.
-            if (-not $pending.Contains($i) -and $action.Test($cx)) { continue }
+            if (-not $pending.Contains($i) -and $action.Test($cx)) {
+                if ($action.UpToDateLine()) { $lines.Add($action.UpToDateLine()) }
+                continue
+            }
             $snapshot = $action.Snapshot($cx)
             $this.Session.AddEntry($Id, $i, $action.Definition, $snapshot, $tweak.Refresh)
             # Yarıda kalsa da (hata) değişen görünüm yenilensin.
             $this.AddRefresh($tweak.Refresh)
             $before = ConvertTo-Json -InputObject $snapshot -Depth 20 -Compress
+            $action.Skipped = ''
             try { $action.Apply($cx) }
             finally {
                 # Apply snapshot'a günlük eklediyse (App) yeniden yazılır; çoğu eylemde ikinci tam yazım olmaz.
                 if ((ConvertTo-Json -InputObject $snapshot -Depth 20 -Compress) -ne $before) { $this.Session.Save() }
             }
+            if ($action.Skipped) {
+                # Hiçbir şey yazılmadı: doğrulanmaz; snapshot kaydı kalır (geri alma o anki durumu korur, zararsız).
+                $lines.Add(('skipped: {0} ({1})' -f $action.Describe(), $action.Skipped))
+                $skipped.Add(('action {0} ({1}): {2}' -f ($i + 1), $action.Type, $action.Skipped))
+                $cx.Logger.Warn(('{0}: action {1} ({2}) skipped: {3}' -f $Id, ($i + 1), $action.Type, $action.Skipped))
+                continue
+            }
+            $applied++
             $lines.Add($action.Describe())
             $problem = $this.VerifyAction($action, $i)
             if ($problem) { $unverified.Add($problem) }
         }
         $status = 'Applied'
-        if ($unverified.Count -gt 0) { $status = 'Partial' }
-        $reason = $unverified -join '; '
+        if ($unverified.Count -gt 0 -or $skipped.Count -gt 0) { $status = 'Partial' }
+        $parts = New-Object 'System.Collections.Generic.List[string]'
+        if ($skipped.Count -gt 0) { $parts.Add(('{0} applied, {1} skipped: {2}' -f $applied, $skipped.Count, ($skipped -join '; '))) }
+        foreach ($u in $unverified) { $parts.Add($u) }
+        $reason = $parts -join '; '
         [void]$Report.Add($Id, $tweak.Title, $status, $reason, $lines.ToArray())
         if ($reason) { $cx.Logger.Info("${Id}: partial ($reason)") }
-        else { $cx.Logger.Info("${Id}: applied ($($lines.Count) actions)") }
+        else { $cx.Logger.Info("${Id}: applied ($applied actions)") }
     }
 
     # Uygulanan eylem etkili mi (salt okunur). Etkiliyse (ya da eylem muafsa) boş metin, değilse raporda yazılacak neden.
@@ -354,10 +379,12 @@ class Engine {
 
     # Eylemleri denetler (salt okunur: yalnız Test). @{ Applicable = <bu makinede geçerli eylem sayısı>;
     # Pending = <hedef durumu sağlanmayan eylemlerin sıra numaraları>; Unavailable = <aracı olmadığı için yok sayılan
-    # eylemlerin nedenleri (tekrarsız)> }. Denetlenemeyen eylem hata fırlatır.
+    # eylemlerin nedenleri (tekrarsız)>; Current = <hedef durumu zaten sağlanan eylemlerin sıra numaraları> }.
+    # Denetlenemeyen eylem hata fırlatır.
     hidden [hashtable] CheckActions([Tweak] $tweak) {
         $applicable = 0
         $pending = New-Object 'System.Collections.Generic.List[int]'
+        $current = New-Object 'System.Collections.Generic.List[int]'
         $unavailable = New-Object 'System.Collections.Generic.List[string]'
         for ($i = 0; $i -lt $tweak.Actions.Count; $i++) {
             # Eylem düzeyi koşul (When) sağlanmıyorsa eylem bu makinede yok sayılır.
@@ -374,9 +401,10 @@ class Engine {
             # Hata iletisinde hangi eylemin denetiminde patladığı görünsün (gerçek makinede teşhis için).
             try { $ok = $tweak.Actions[$i].Test($this.Ctx) }
             catch { throw ('action {0} ({1}) could not be checked: {2}' -f ($i + 1), $tweak.Actions[$i].Type, $_.Exception.Message) }
-            if (-not $ok) { $pending.Add($i) }
+            if ($ok) { $current.Add($i) }
+            else { $pending.Add($i) }
         }
-        return @{ Applicable = $applicable; Pending = $pending; Unavailable = $unavailable }
+        return @{ Applicable = $applicable; Pending = $pending; Unavailable = $unavailable; Current = $current }
     }
 
     # Katalogdaki her tweak'in durumu (Id sıralı): @{ Id; State; InProfile; Reason }. State: Applied | Partial |

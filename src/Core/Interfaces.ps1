@@ -238,18 +238,20 @@ class ITimerResolutionProvider {
 
 # NVIDIA sürücü ayar veritabanı (DRS: Denetim Masası'nın 3B ayarları; src/Native/NvidiaDrs.cs, NVIDIA'nın nvapi64.dll'i).
 # YALNIZ genel (base) profil; uygulama / oyun profillerine dokunulmaz. Kimlik ve değer NvApiDriverSettings.h'deki DWORD
-# ayarlar (0..0xFFFFFFFF, [long] olarak taşınır).
+# ayarlar (0..0xFFFFFFFF, [long] olarak taşınır). Name: ayarın adı, yalnız hata iletisi için
+# ('NvAPI_DRS_SetSetting 0x0005F543 (Low Latency Mode (panel state)) failed: ...'; boşsa yalnız kimlik).
 class INvidiaSettingsProvider {
     # Kullanılamıyorsa nedeni (DLL yok, imza geçersiz, başlatılamadı, sürücü eski); kullanılabiliyorsa boş metin. Hata atmaz.
     [string] GetUnavailableReason() { throw [System.NotImplementedException]::new('INvidiaSettingsProvider.GetUnavailableReason') }
     # @{ Present = genel profilde kayıtlı mı; UserSet = kayıtlı ve NVIDIA'nın önceden tanımlı değeri değil (kullanıcı / araç
     # değiştirmiş); Value = Present ise değer ([long]), değilse $null }.
-    [hashtable] GetSetting([long] $Id) { throw [System.NotImplementedException]::new('INvidiaSettingsProvider.GetSetting') }
-    # Değeri yazar ve veritabanını kaydeder. YAZMA.
-    [void] SetSetting([long] $Id, [long] $Value) { throw [System.NotImplementedException]::new('INvidiaSettingsProvider.SetSetting') }
+    [hashtable] GetSetting([long] $Id, [string] $Name) { throw [System.NotImplementedException]::new('INvidiaSettingsProvider.GetSetting') }
+    # Değeri yazar ve veritabanını kaydeder. YAZMA. Dönüş NvAPI durum kodu: 0 = yazıldı; -160 (NVAPI_SETTING_NOT_FOUND) =
+    # bu sürücü ayar kimliğini tanımıyor, hiçbir şey yazılmadı. Başka her NvAPI hatası istisna atar.
+    [int] SetSetting([long] $Id, [long] $Value, [string] $Name) { throw [System.NotImplementedException]::new('INvidiaSettingsProvider.SetSetting') }
     # Ayarı siler (NvAPI_DRS_DeleteProfileSetting: NVIDIA'nın önceden tanımlı değeri varsa ona döner) ve kaydeder; profilde
     # yoksa sessizce geçer. YAZMA.
-    [void] DeleteSetting([long] $Id) { throw [System.NotImplementedException]::new('INvidiaSettingsProvider.DeleteSetting') }
+    [void] DeleteSetting([long] $Id, [string] $Name) { throw [System.NotImplementedException]::new('INvidiaSettingsProvider.DeleteSetting') }
 }
 
 # Kabuk: URI / ms-settings: sayfası açar (varsayılan tarayıcı gibi yalnız kullanıcının yapabildiği adımlar için).

@@ -86,9 +86,9 @@ Describe 'NvidiaDrsAction: uygula / geri al (Fake)' {
         $snap['Present'] | Should -BeFalse
         $a.Apply($ctx)
         $a.Test($ctx) | Should -BeTrue
-        $ctx.Nvidia.GetSetting($script:PreRender)['Value'] | Should -Be 1
+        $ctx.Nvidia.GetSetting($script:PreRender, '')['Value'] | Should -Be 1
         $a.Revert($ctx, $snap)
-        $ctx.Nvidia.GetSetting($script:PreRender)['Present'] | Should -BeFalse
+        $ctx.Nvidia.GetSetting($script:PreRender, '')['Present'] | Should -BeFalse
         @($ctx.Nvidia.WriteLog) | Should -Be @('Set 0x007BA09E = 1', 'Delete 0x007BA09E')
     }
 
@@ -101,7 +101,7 @@ Describe 'NvidiaDrsAction: uygula / geri al (Fake)' {
         $snap['Value'] | Should -Be 3
         $a.Apply($ctx)
         $a.Revert($ctx, $snap)
-        $s = $ctx.Nvidia.GetSetting($script:PreRender)
+        $s = $ctx.Nvidia.GetSetting($script:PreRender, '')
         '{0}|{1}' -f $s['UserSet'], $s['Value'] | Should -Be 'True|3'
         @($ctx.Nvidia.WriteLog) | Should -Be @('Set 0x007BA09E = 1', 'Set 0x007BA09E = 3')
     }
@@ -113,9 +113,9 @@ Describe 'NvidiaDrsAction: uygula / geri al (Fake)' {
         $snap = RoundTrip ($a.Snapshot($ctx))
         '{0}|{1}|{2}' -f $snap['Present'], $snap['UserSet'], $snap['Value'] | Should -Be 'True|False|0'
         $a.Apply($ctx)
-        $ctx.Nvidia.GetSetting($script:Texture)['UserSet'] | Should -BeTrue
+        $ctx.Nvidia.GetSetting($script:Texture, '')['UserSet'] | Should -BeTrue
         $a.Revert($ctx, $snap)
-        $s = $ctx.Nvidia.GetSetting($script:Texture)
+        $s = $ctx.Nvidia.GetSetting($script:Texture, '')
         '{0}|{1}|{2}' -f $s['Present'], $s['UserSet'], $s['Value'] | Should -Be 'True|False|0'
         @($ctx.Nvidia.WriteLog)[-1] | Should -Be 'Delete 0x00CE2691'
     }
@@ -150,12 +150,12 @@ Describe 'graphics.nvidia-performance motorda' {
 
         $r = Run $ctx
         $r.Find($script:TweakId).Status | Should -Be 'Applied' -Because ($r.Render())
-        $ctx.Nvidia.GetSetting($script:PState)['Value'] | Should -Be 1
-        $ctx.Nvidia.GetSetting($script:LowLatencyState)['Value'] | Should -Be 2
-        $ctx.Nvidia.GetSetting($script:UltraLowLatency)['Value'] | Should -Be 1
-        $ctx.Nvidia.GetSetting($script:PreRender)['Value'] | Should -Be 1
-        $ctx.Nvidia.GetSetting($script:Texture)['Value'] | Should -Be 20
-        $ctx.Nvidia.GetSetting($script:Gdi)['Value'] | Should -Be 0
+        $ctx.Nvidia.GetSetting($script:PState, '')['Value'] | Should -Be 1
+        $ctx.Nvidia.GetSetting($script:LowLatencyState, '')['Value'] | Should -Be 2
+        $ctx.Nvidia.GetSetting($script:UltraLowLatency, '')['Value'] | Should -Be 1
+        $ctx.Nvidia.GetSetting($script:PreRender, '')['Value'] | Should -Be 1
+        $ctx.Nvidia.GetSetting($script:Texture, '')['Value'] | Should -Be 20
+        $ctx.Nvidia.GetSetting($script:Gdi, '')['Value'] | Should -Be 0
 
         (Run $ctx).Find($script:TweakId).Status | Should -Be 'UpToDate'
 
@@ -170,9 +170,9 @@ Describe 'graphics.nvidia-performance motorda' {
         $ctx = New-Ctx -Laptop
         $r = Run $ctx
         $r.Find($script:TweakId).Status | Should -Be 'Applied' -Because ($r.Render())
-        $ctx.Nvidia.GetSetting($script:PState)['Value'] | Should -Be 1
+        $ctx.Nvidia.GetSetting($script:PState, '')['Value'] | Should -Be 1
         @($ctx.Nvidia.WriteLog) | Should -Contain 'Set 0x1057EB71 = 1'
-        $ctx.Nvidia.GetSetting($script:PreRender)['Value'] | Should -Be 1
+        $ctx.Nvidia.GetSetting($script:PreRender, '')['Value'] | Should -Be 1
         @($r.Find($script:TweakId).Lines) | Should -HaveCount 6
     }
 
@@ -183,7 +183,85 @@ Describe 'graphics.nvidia-performance motorda' {
         $item = $r.Find($script:TweakId)
         $item.Status | Should -Be 'Partial'
         $item.Reason | Should -Match 'action 4 \(NvidiaDrs\) not in effect after apply'
-        $ctx.Nvidia.GetSetting($script:Texture)['Value'] | Should -Be 20
+        $ctx.Nvidia.GetSetting($script:Texture, '')['Value'] | Should -Be 20
+    }
+
+    It 'sürücü bir ayarı tanımıyor (-160): yalnız o atlanır + neden, kalan beşi yazılır, ERROR değil Partial' {
+        $ctx = New-Ctx
+        $ctx.Nvidia.Unknown = [long[]]@($script:LowLatencyState)
+        $r = Run $ctx
+        $item = $r.Find($script:TweakId)
+        $item.Status | Should -Be 'Partial' -Because ($r.Render())
+        $r.HasFailures() | Should -BeFalse
+        $item.Reason | Should -Be ('5 applied, 1 skipped: action 2 (NvidiaDrs): this driver does not know setting ' +
+            '0x0005F543 (Low Latency Mode (panel state)); update the NVIDIA driver')
+        foreach ($id in @($script:PState, $script:UltraLowLatency, $script:PreRender, $script:Texture, $script:Gdi)) {
+            $ctx.Nvidia.GetSetting($id, '')['Present'] | Should -BeTrue -Because ('0x{0:X8} yazılmalı' -f $id)
+        }
+        $ctx.Nvidia.GetSetting($script:LowLatencyState, '')['Present'] | Should -BeFalse
+        # Ayar başına bir satır, eylem sırasıyla; atlanan satır nedeni söyler.
+        $lines = @($item.Lines)
+        $lines | Should -HaveCount 6
+        $lines[0] | Should -Match '^NVIDIA global profile: Power management mode'
+        $lines[1] | Should -Be ('skipped: NVIDIA global profile: Low Latency Mode (panel state) = Ultra (2) [setting 0x0005F543] ' +
+            '(this driver does not know setting 0x0005F543 (Low Latency Mode (panel state)); update the NVIDIA driver)')
+        $lines[2] | Should -Match '^NVIDIA global profile: Ultra Low Latency = On'
+        # Günlük: atlanan ayar uyarı satırı, hata yok.
+        $ctx.Logger.Count('ERROR') | Should -Be 0
+        $ctx.Logger.Count('WARN') | Should -BeGreaterThan 0
+
+        # İkinci çalıştırma: yazılanlar 'already set', atlanan yine atlanır (yeniden yazma yalnız o kimliğe denenir).
+        $ctx.Nvidia.WriteLog.Clear()
+        $r2 = Run $ctx
+        $item2 = $r2.Find($script:TweakId)
+        $item2.Status | Should -Be 'Partial'
+        $item2.Reason | Should -Match '^0 applied, 1 skipped: action 2'
+        @($item2.Lines)[0] | Should -Match '^already set: NVIDIA global profile: Power management mode'
+        @($item2.Lines)[1] | Should -Match '^skipped: '
+        @($item2.Lines | Where-Object { $_ -match '^already set: ' }) | Should -HaveCount 5
+        @($ctx.Nvidia.WriteLog) | Should -Be @('Set 0x0005F543 = 2 (setting not found)')
+    }
+
+    It 'atlanan ayar -Undo''da sorun çıkarmaz: yazılanlar geri alınır, atlanana yazma yok, hata yok' {
+        $ctx = New-Ctx
+        $ctx.Nvidia.Seed($script:PreRender, 3, $false)
+        $ctx.Nvidia.Unknown = [long[]]@($script:UltraLowLatency)
+        $before = @($ctx.Nvidia.Dump()) -join "`n"
+        (Run $ctx).Find($script:TweakId).Status | Should -Be 'Partial'
+        $ctx.Nvidia.WriteLog.Clear()
+        $u = Undo $ctx
+        $u.HasFailures() | Should -BeFalse -Because ($u.Render())
+        @($ctx.Nvidia.Dump()) -join "`n" | Should -Be $before
+        @($ctx.Nvidia.WriteLog) | Should -Not -Contain 'Delete 0x10835000'
+        @($ctx.Nvidia.WriteLog | Where-Object { $_ -match '0x10835000' }) | Should -BeNullOrEmpty
+        @($ctx.Nvidia.WriteLog) | Should -Contain 'Set 0x007BA09E = 3'
+    }
+
+    It 'başka NvAPI hatası sessizce yutulmaz: tweak ERROR, ileti işlevi + kimliği + adı söyler' {
+        $ctx = New-Ctx
+        $ctx.Nvidia.Fail = @{ [long]$script:Texture = -3 }
+        $r = Run $ctx
+        $item = $r.Find($script:TweakId)
+        $item.Status | Should -Be 'Failed'
+        $item.Reason | Should -Be 'NvAPI_DRS_SetSetting 0x00CE2691 (Texture filtering - Quality) failed: NvAPI status -3'
+        $r.HasFailures() | Should -BeTrue
+        # Hatadan önceki ayarlar yazıldı ve yedekte: -Undo onları geri alır.
+        $ctx.Nvidia.GetSetting($script:PreRender, '')['Value'] | Should -Be 1
+        $ctx.Nvidia.Fail = @{}
+        (Undo $ctx).HasFailures() | Should -BeFalse
+        $ctx.Nvidia.GetSetting($script:PreRender, '')['Present'] | Should -BeFalse
+    }
+
+    It 'eylem: -160 → Skipped dolu, yazma yok; yedek alınmadan önce okunur (snapshot "kayıtlı değil")' {
+        $ctx = New-Ctx
+        $ctx.Nvidia.Unknown = [long[]]@($script:LowLatencyState)
+        $a = Act @{ Type = 'NvidiaDrs'; Setting = $script:LowLatencyState; Value = 2; Name = 'Low Latency Mode (panel state)'; ValueName = 'Ultra' }
+        $snap = RoundTrip ($a.Snapshot($ctx))
+        $snap['Present'] | Should -BeFalse
+        $a.Apply($ctx)
+        $a.Skipped | Should -Be 'this driver does not know setting 0x0005F543 (Low Latency Mode (panel state)); update the NVIDIA driver'
+        $a.Revert($ctx, $snap)
+        @($ctx.Nvidia.WriteLog) | Should -Be @('Set 0x0005F543 = 2 (setting not found)')
     }
 
     It '-DryRun: her ayar için eski → yeni, hiçbir yazma çağrısı yok' {
@@ -254,7 +332,7 @@ Describe 'graphics.nvidia-performance motorda' {
 Describe 'NVIDIA sağlayıcıları ve native kaynak' {
     It 'arayüz taban yöntemleri NotImplementedException atar' {
         { ([INvidiaSettingsProvider]::new()).GetUnavailableReason() } | Should -Throw -ExceptionType ([System.NotImplementedException])
-        { ([INvidiaSettingsProvider]::new()).DeleteSetting(1) } | Should -Throw -ExceptionType ([System.NotImplementedException])
+        { ([INvidiaSettingsProvider]::new()).DeleteSetting(1, '') } | Should -Throw -ExceptionType ([System.NotImplementedException])
     }
 
     It 'Windows ve Fake sağlayıcı arayüzden türer ve bütün yöntemlerini ezer' {
@@ -281,7 +359,14 @@ Describe 'NVIDIA sağlayıcıları ve native kaynak' {
         foreach ($m in @('Open', 'Get', 'Set', 'Delete')) { $t.GetMethod($m) | Should -Not -BeNullOrEmpty -Because $m }
         $t::Open((Join-Path $TestDrive 'yok\nvapi64.dll')) | Should -Be 'nvapi64.dll not found: no NVIDIA driver installed'
         $t::Open('') | Should -Match 'not found'
-        { $t::Get(1) } | Should -Throw '*NvAPI is not open*'
+        { $t::Get(1, '') } | Should -Throw '*NvAPI is not open*'
+        # Hata iletisi ayarı söyler: kimlik + ad; ad yoksa yalnız kimlik. Set'in imzası durum kodu döndürür.
+        $t::Label(0x0005F543, 'Low Latency Mode (panel state)') | Should -Be '0x0005F543 (Low Latency Mode (panel state))'
+        $t::Label(0x0005F543, '') | Should -Be '0x0005F543'
+        $t::Failure('NvAPI_DRS_SetSetting', 0x0005F543, 'Low Latency Mode (panel state)', -160) |
+            Should -Be 'NvAPI_DRS_SetSetting 0x0005F543 (Low Latency Mode (panel state)) failed: NvAPI status -160'
+        $t::StatusSettingNotFound | Should -Be -160
+        $t.GetMethod('Set').ReturnType | Should -Be ([int])
     }
 
     It 'NvAPI fonksiyon kimlikleri ve NVDRS_SETTING_V1 düzeni (nvapi_interface.h / nvapi.h) tek yerde, değişirse bilerek' {
@@ -308,7 +393,7 @@ Describe 'NVIDIA sağlayıcıları ve native kaynak' {
         }
         $why = $p.GetUnavailableReason()
         $why | Should -Match 'nvapi(64)?\.dll not found'
-        { $p.SetSetting(1, 1) } | Should -Throw '*NVIDIA settings unavailable*'
-        { $p.GetSetting(1) } | Should -Throw '*NVIDIA settings unavailable*'
+        { $p.SetSetting(1, 1, 'x') } | Should -Throw '*NVIDIA settings unavailable*'
+        { $p.GetSetting(1, 'x') } | Should -Throw '*NVIDIA settings unavailable*'
     }
 }

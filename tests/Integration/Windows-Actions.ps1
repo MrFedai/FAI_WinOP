@@ -498,7 +498,7 @@ try {
         Assert ($null -ne $native.GetMethod('Open')) 'NvidiaDrs.cs derlenmedi'
         Assert ([string]$native::Open((Join-Path $testRoot 'yok\nvapi64.dll')) -match 'not found') 'Open: DLL yokken neden dönmedi'
         $threw = $false
-        try { [void]$ctx.Nvidia.GetSetting(0x007BA09E) } catch { $threw = $true }
+        try { [void]$ctx.Nvidia.GetSetting(0x007BA09E, 'Maximum pre-rendered frames') } catch { $threw = $true }
         Assert $threw 'NvAPI yokken okuma hata atmadı'
         # Motor: koşulsuz test tweak'i (gerçek tweak HasNvidia ister) atlanır, hata yok, neden raporda.
         $tweak = [Tweak]::FromHashtable(@{

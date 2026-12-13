@@ -2,13 +2,36 @@
 # üzerinden (NVIDIA'nın nvapi64.dll'i; uygulama / oyun profillerine dokunulmaz).
 #   @{ Type='NvidiaDrs'; Setting=0x1057EB71; Value=1; Name='Power management mode'; ValueName='Prefer maximum performance' }
 # Setting / Value: NvApiDriverSettings.h'deki kimlik ve değer (0..0xFFFFFFFF). psd1'de 0x80000000 ve üstü onaltılık sayı
-# int32'ye taşar (0xFFFFFFF6 = -10): negatifse 2^32 eklenerek okunur. Name / ValueName yalnız rapor metni.
+# int32'ye taşar (0xFFFFFFF6 = -10): negatifse 2^32 eklenerek okunur. Name / ValueName rapor ve hata iletisi metni.
 # NvAPI kullanılamıyorsa (DLL yok, başlatılamadı, sürücü eski) Unavailable nedeni döner: motor eylemi atlar, hata sayılmaz.
+# Sürücü ayar kimliğini tanımıyorsa (SetSetting NVAPI_SETTING_NOT_FOUND döner) yalnız bu eylem atlanır (Skipped +
+# 'update the NVIDIA driver'); motor kalan eylemleri yazar, tweak 'Partial'. Başka her NvAPI hatası istisnadır (ERROR).
 # Snapshot ayarın önceki durumunu tutar: profilde yok ya da NVIDIA'nın önceden tanımlı değeri → geri almada ayar silinir
-# (değer yazılmaz); kullanıcı ayarı → eski değer yazılır.
+# (değer yazılmaz); kullanıcı ayarı → eski değer yazılır. Atlanan ayarın snapshot'ı "kayıtlı değil"dir: geri alma yazmaz.
 
 class NvidiaDrsAction : ActionBase {
+    # NvAPI_Status NVAPI_SETTING_NOT_FOUND: SetSetting'de "bu sürücü bu ayar kimliğini tanımıyor".
+    static [int] $SettingNotFound = -160
+
     NvidiaDrsAction([hashtable] $Definition) : base($Definition) { }
+
+    # Sağlayıcıya giden ad (yalnız hata iletisi; boşsa iletide yalnız kimlik).
+    [string] SettingName() { return [string]$this.Definition['Name'] }
+
+    # '0x0005F543 (Low Latency Mode (panel state))'
+    [string] Label() {
+        $l = [NvidiaDrsAction]::Hex($this.SettingId())
+        if (-not [string]::IsNullOrWhiteSpace($this.SettingName())) { $l += (' ({0})' -f $this.SettingName()) }
+        return $l
+    }
+
+    # SetSetting: 0 → yazıldı; SettingNotFound → $false (yazılmadı); başka kod → istisna (sağlayıcı zaten atar; savunma).
+    [bool] Write([ExecutionContext] $Ctx, [long] $Value) {
+        $st = [int]$Ctx.Nvidia.SetSetting($this.SettingId(), $Value, $this.SettingName())
+        if ($st -eq [NvidiaDrsAction]::SettingNotFound) { return $false }
+        if ($st -ne 0) { throw ('NvAPI_DRS_SetSetting {0} failed: NvAPI status {1}' -f $this.Label(), $st) }
+        return $true
+    }
 
     # İşaretli int32 ya da long → 0..0xFFFFFFFF.
     static [long] ToU32([object] $Value) {
@@ -60,33 +83,40 @@ class NvidiaDrsAction : ActionBase {
     [bool] Test([ExecutionContext] $Ctx) {
         # Motor kullanılamayan eylemi zaten atlar; doğrudan çağrıda da okuma hatası yerine "yapılacak iş yok".
         if ($Ctx.Nvidia.GetUnavailableReason()) { return $true }
-        $s = $Ctx.Nvidia.GetSetting($this.SettingId())
+        $s = $Ctx.Nvidia.GetSetting($this.SettingId(), $this.SettingName())
         return ([bool]$s['Present'] -and [long]$s['Value'] -eq $this.Target())
     }
 
     [hashtable] Snapshot([ExecutionContext] $Ctx) {
-        $s = $Ctx.Nvidia.GetSetting($this.SettingId())
+        $s = $Ctx.Nvidia.GetSetting($this.SettingId(), $this.SettingName())
         $snap = @{ Setting = $this.SettingId(); Present = [bool]$s['Present']; UserSet = [bool]$s['UserSet'] }
         if ($null -ne $s['Value']) { $snap['Value'] = [long]$s['Value'] }
         return $snap
     }
 
     [void] Apply([ExecutionContext] $Ctx) {
-        $Ctx.Nvidia.SetSetting($this.SettingId(), $this.Target())
+        if (-not $this.Write($Ctx, $this.Target())) {
+            $this.Skipped = ('this driver does not know setting {0}; update the NVIDIA driver' -f $this.Label())
+        }
     }
 
     [void] Revert([ExecutionContext] $Ctx, [hashtable] $Snapshot) {
         $id = $this.SettingId()
-        $now = $Ctx.Nvidia.GetSetting($id)
+        $now = $Ctx.Nvidia.GetSetting($id, $this.SettingName())
         if ([bool]$Snapshot['UserSet']) {
-            # Kullanıcı ayarıydı: eski değer birebir yazılır.
+            # Kullanıcı ayarıydı: eski değer birebir yazılır. Sürücü artık tanımıyorsa (değişti) sessiz geçilmez.
             $old = [long]$Snapshot['Value']
-            if (-not [bool]$now['UserSet'] -or [long]$now['Value'] -ne $old) { $Ctx.Nvidia.SetSetting($id, $old) }
+            if ((-not [bool]$now['UserSet'] -or [long]$now['Value'] -ne $old) -and -not $this.Write($Ctx, $old)) {
+                throw ('NvAPI_DRS_SetSetting {0} failed: this driver does not know the setting (NVAPI_SETTING_NOT_FOUND, -160)' -f $this.Label())
+            }
             return
         }
-        # Profilde yoktu ya da NVIDIA'nın önceden tanımlı değerindeydi: değer yazılmaz, ayar silinir.
-        if ([bool]$now['UserSet'] -or ([bool]$now['Present'] -and -not [bool]$Snapshot['Present'])) { $Ctx.Nvidia.DeleteSetting($id) }
+        # Profilde yoktu ya da NVIDIA'nın önceden tanımlı değerindeydi: değer yazılmaz, ayar silinir. Atlanan (sürücünün
+        # tanımadığı) ayar okumada "kayıtlı değil" görünür: hiçbir şey yazılmaz.
+        if ([bool]$now['UserSet'] -or ([bool]$now['Present'] -and -not [bool]$Snapshot['Present'])) { $Ctx.Nvidia.DeleteSetting($id, $this.SettingName()) }
     }
+
+    [string] UpToDateLine() { return ('already set: ' + $this.Describe()) }
 
     [string] Describe() {
         return ('NVIDIA global profile: {0} = {1} [setting {2}]' -f $this.Definition['Name'], $this.TargetText(), [NvidiaDrsAction]::Hex($this.SettingId()))
@@ -95,7 +125,7 @@ class NvidiaDrsAction : ActionBase {
     [string] Preview([ExecutionContext] $Ctx) {
         $why = $Ctx.Nvidia.GetUnavailableReason()
         if ($why) { return ('{0} [skipped: {1}]' -f $this.Describe(), $why) }
-        $s = $Ctx.Nvidia.GetSetting($this.SettingId())
+        $s = $Ctx.Nvidia.GetSetting($this.SettingId(), $this.SettingName())
         return ('{0} [{1} → {2}]' -f $this.Describe(), [NvidiaDrsAction]::StateText($s), $this.Target())
     }
 
@@ -105,7 +135,7 @@ class NvidiaDrsAction : ActionBase {
         $now = 'unknown'
         $why = $Ctx.Nvidia.GetUnavailableReason()
         if ($why) { $now = 'NvAPI unavailable: ' + $why }
-        else { $now = [NvidiaDrsAction]::StateText($Ctx.Nvidia.GetSetting($this.SettingId())) }
+        else { $now = [NvidiaDrsAction]::StateText($Ctx.Nvidia.GetSetting($this.SettingId(), $this.SettingName())) }
         return ('will revert: NVIDIA global profile: {0} [setting {1}]: {2} → {3}' -f $this.Definition['Name'], [NvidiaDrsAction]::Hex($this.SettingId()), $now, $to)
     }
 }

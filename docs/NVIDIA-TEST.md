@@ -53,7 +53,15 @@ Dokunulmayanlar: Dikey eşitleme (V-Sync), En yüksek kare hızı, gölgelendiri
    ```
 
    Sarı (Caution) onay sorulur. Beklenen: `APPLIED`. `PARTIAL` görünürse neden satırını bildirin (yazılan değer geri
-   okunamadı).
+   okunamadı ya da bir ayar atlandı).
+
+   **Ayar atlandıysa** (`PARTIAL`, neden `5 applied, 1 skipped: action 2 (NvidiaDrs): this driver does not know setting
+   0x0005F543 (...); update the NVIDIA driver`): kurulu sürücü o ayar kimliğini tanımıyor (NvAPI `NVAPI_SETTING_NOT_FOUND`,
+   -160). Yalnız o ayar yazılmaz, kalanlar yazılır; hata değildir. NVIDIA sürücüsünü güncelleyin (GeForce Experience /
+   NVIDIA App ya da nvidia.com), sonra aynı komutu yeniden çalıştırın; yazılmış ayarlar `already set` görünür, yalnız
+   atlanan yeniden denenir. Güncel sürücüde de atlanıyorsa kimliği ve sürücü sürümünü bildirin. Başka bir NvAPI hatası
+   `ERROR` olur ve iletide hangi ayar olduğu yazar (`NvAPI_DRS_SetSetting 0x... (<ad>) failed: ...`): ileti satırını
+   bildirin.
 
 3. **Denetim Masası'nda bakın:** açın > Genel Ayarlar.
    - Güç yönetimi modu: En yüksek performansı tercih et (dizüstünde de)

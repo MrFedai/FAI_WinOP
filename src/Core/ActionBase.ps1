@@ -14,6 +14,9 @@ class ActionBase {
     [hashtable] $Definition
     # Eylem düzeyi koşul (tanımda 'When'; New-FaiAction bağlar). Sağlanmazsa motor eylemi bu makinede atlar.
     [Condition] $When = $null
+    # Apply hedefi yazmadan bilerek atladıysa nedeni (ör. NVIDIA sürücüsü ayar kimliğini tanımıyor). Motor Apply'dan önce
+    # boşaltır, sonra okur: doluysa eylem 'skipped + neden' satırı olur, doğrulanmaz, tweak 'Partial' (hata sayılmaz).
+    [string] $Skipped = ''
 
     ActionBase() { }
 
@@ -31,6 +34,10 @@ class ActionBase {
     [string] Preview([ExecutionContext] $Ctx) { return $this.Describe() }
 
     [bool] VerifyAfterApply() { return $true }
+
+    # Uygulanan tweak'te hedef durumu zaten sağlanan eylemin rapor satırı. Boşsa satır yazılmaz (varsayılan); ayar başına
+    # satır isteyen türler doldurur (NvidiaDrs: yazıldı / zaten öyle / atlandı).
+    [string] UpToDateLine() { return '' }
 
     # Eylemi yapacak araç bu makinede yoksa nedeni (salt okunur, hata atmaz); varsa boş metin. Motor nedeni olan eylemi
     # When gibi yok sayar: tweak'in hiçbir eylemi kalmazsa 'Skipped' / 'NotApplicable' + neden, hata sayılmaz
