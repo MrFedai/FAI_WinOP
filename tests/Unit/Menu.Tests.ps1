@@ -648,4 +648,16 @@ Describe 'Oyun başına ayarlar (8.6)' {
         $more = Get-Frame $ctx 'Other actions'
         $more[$more.Count - 1] | Should -Contain '  Per-game settings ›  — 0 games'
     }
+
+    It '★ satırlar profil sırasıyla (katalog sırası değil): AMD ile NVIDIA performans art arda' {
+        $c = @{}
+        foreach ($t in @((New-T -Id 'graphics.amd-settings' -Category 'graphics' -Name 'A'), (New-T -Id 'graphics.nvidia-control-panel' -Category 'graphics' -Name 'B'),
+                (New-T -Id 'graphics.nvidia-performance' -Category 'graphics' -Name 'C'), (New-T -Id 'graphics.other' -Category 'graphics' -Name 'D'))) { $c[$t.Id] = $t }
+        $star = New-Object 'System.Collections.Generic.HashSet[string]'
+        foreach ($id in @('graphics.amd-settings', 'graphics.nvidia-performance', 'graphics.nvidia-control-panel')) { [void]$star.Add($id) }
+        $ctx = New-Ctx
+        $sections = New-FaiMenuSection -Context $ctx -Catalog $c -AppCatalog @{} -Star $star
+        $gfx = @($sections | Where-Object { $_.Key -eq 'cat.graphics' })[0]
+        @($gfx.Picker.Items | ForEach-Object { $_.Id }) | Should -Be @('graphics.amd-settings', 'graphics.nvidia-performance', 'graphics.nvidia-control-panel', 'graphics.other')
+    }
 }

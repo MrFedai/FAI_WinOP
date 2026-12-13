@@ -349,12 +349,16 @@ function New-FaiMenuSection {
         }
         $out.Add(@{ Key = 'programs'; Label = 'Programs'; Picker = $p })
     }
+    $starOrder = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($x in $Star) { $starOrder.Add([string]$x) }
     foreach ($c in (Get-FaiMenuCategory -Catalog $Catalog)) {
         $rows = @($c.Tweaks | Where-Object { -not $_.Tool })
         if ($rows.Count -eq 0) { continue }
         $p = [ListPicker]::new($c.Label, $true)
         $p.KeepResultLine = $false
-        $tweaks = @(@($rows | Where-Object { $Star.Contains([string]$_.Id) }) + @($rows | Where-Object { -not $Star.Contains([string]$_.Id) }))
+        # ★ satırlar profil sırasıyla (HashSet eklenme sırasını korur; silme yok); kalanlar katalog sırasıyla.
+        $starRows = @($rows | Where-Object { $Star.Contains([string]$_.Id) } | Sort-Object { $starOrder.IndexOf([string]$_.Id) })
+        $tweaks = @($starRows + @($rows | Where-Object { -not $Star.Contains([string]$_.Id) }))
         foreach ($t in $tweaks) {
             $title = [string]$t.Title
             if ($Star.Contains([string]$t.Id)) { $title = '★ ' + $title }

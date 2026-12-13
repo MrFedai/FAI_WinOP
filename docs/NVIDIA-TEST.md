@@ -10,7 +10,9 @@ denenmedi.** Aşağıdaki sıra bir kez baştan sona yürütülür, sonuç (ekra
 | Ayar (Denetim Masası) | Kimlik (`NvApiDriverSettings.h`) | Yeni değer | Not |
 |---|---|---|---|
 | Güç yönetimi modu | `PREFERRED_PSTATE_ID` 0x1057EB71 | 1 = En yüksek performansı tercih et | Dizüstünde de yazılır, pilde de geçerli (pil süresi kısalabilir) |
-| Düşük gecikme modu | `PRERENDERLIMIT_ID` 0x007BA09E | 1 = Açık (önceden işlenen en çok 1 kare) | Ultra değil |
+| Düşük gecikme modu (panel durumu) | 0x0005F543 (başlıkta yok; nvidiaProfileInspector adı "Ultra Low Latency - CPL State") | 2 = Ultra | Gerçek kartta doğrulanacak |
+| Düşük gecikme (Ultra anahtarı) | 0x10835000 (başlıkta yok; "Ultra Low Latency - Enabled") | 1 = Açık | Gerçek kartta doğrulanacak |
+| Düşük gecikme (önceden işlenen kare) | `PRERENDERLIMIT_ID` 0x007BA09E | 1 | Ultra ile birlikte yazılır |
 | Doku süzme - Kalite | `QUALITY_ENHANCEMENTS_ID` 0x00CE2691 | 20 = Yüksek performans | Görüntü denetimi aşağıda |
 | OpenGL GDI uyumluluğu | `OGL_CPL_GDI_COMPATIBILITY_ID` 0x2072C5A3 | 0 = Performansı tercih et | |
 
@@ -40,7 +42,7 @@ Dokunulmayanlar: Dikey eşitleme (V-Sync), En yüksek kare hızı, gölgelendiri
    ```
 
    Beklenen: `PREVIEW`, her ayar için bir satır, sonunda `[eski → yeni]`: `not set (driver default) → 1`,
-   `0 (NVIDIA preset) → 20` ya da `3 (user setting) → 1` gibi. Masaüstünde de dizüstünde de 4 satır.
+   `0 (NVIDIA preset) → 20` ya da `3 (user setting) → 1` gibi. Masaüstünde de dizüstünde de 6 satır.
    `SKIPPED` + `Not available on this machine: ...` görünürse nedeni bildirin, devam etmeyin.
    Eski değerler 3. adımda not ettiklerinizle uyuşmalı (ör. Denetim Masası "Kapalı" diyorsa düşük gecikme `not set` ya da 0).
 
@@ -55,10 +57,15 @@ Dokunulmayanlar: Dikey eşitleme (V-Sync), En yüksek kare hızı, gölgelendiri
 
 3. **Denetim Masası'nda bakın:** açın > Genel Ayarlar.
    - Güç yönetimi modu: En yüksek performansı tercih et (dizüstünde de)
-   - Düşük gecikme modu: Açık. **Kapalı görünürse bildirin**: Denetim Masası bu satırı ayrı bir gösterim ayarından okuyor
-     olabilir (o ayarın kimliği NVIDIA'nın açık başlığında yok, eklenmedi); asıl ayar "önceden işlenen kare = 1" yazılmıştır.
-   - Doku süzme - Kalite: Yüksek performans
-   - OpenGL GDI uyumluluğu: Performansı tercih et
+   - Low Latency Mode = Ultra. **Ultra görünmezse bildirin** (iki kimlik belgesiz; doğrulanacak).
+   - Power management mode = Prefer maximum performance (dizüstünde de)
+   - Texture filtering - Quality = High performance
+   - OpenGL GDI compatibility = Prefer performance
+   - Tutmayan olursa son günlükte nvidia satırlarına bakın:
+
+     ```powershell
+     Get-ChildItem "$env:ProgramData\FAI_WinOP\logs" -Filter *.log | Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content | Select-String 'nvidia'
+     ```
    - Bir oyun profilini (Program Ayarları) açıp değişmediğine bakın.
 
 4. **Görüntü denetimi (doku süzme):** bir oyunda yere / duvara eğik bakan ince dokulara bakın (kumlanma, titreme,

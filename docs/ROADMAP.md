@@ -662,9 +662,9 @@ doğrulanamayan konmadı. Birim testleri 661 + menü yeşil. Windows doğrulamas
 - [x] **8.1 `gaming.windows`** (yeşil, ★) — Oyun Modu açık, Game Bar arka plan kaydı / yakalama kapalı, pencereli oyun
   iyileştirmeleri açık (`DirectXUserGlobalSettings` içinde yalnız `SwapEffectUpgradeEnable=1;`: `Registry` eylemine `Part`
   alanı, öbür alanlar korunur). ✓ `05e4436`
-- [x] **8.2 `graphics.hags`** (sarı, ★ dışı) — `HwSchMode` = 2, yeniden başlatma ister; koşulsuz (güvenilir salt okunur
+- [x] **8.2 `graphics.hags`** (v0.4.3'te kalktı) (sarı, ★ dışı) — `HwSchMode` = 2, yeniden başlatma ister; koşulsuz (güvenilir salt okunur
   destek işareti yok). ✓ `6a1d3cf`
-- [x] **8.3 `gaming.mouse-accel-off`** (sarı, ★ dışı) — işaretçi hassasiyetini artır kapalı. ✓ `05e4436`
+- [x] **8.3 `gaming.mouse-accel-off`** (v0.4.3'te kalktı) (sarı, ★ dışı) — işaretçi hassasiyetini artır kapalı. ✓ `05e4436`
 - [x] **8.4 NVIDIA / AMD ayarları sarı** — `graphics.nvidia-settings` (sonradan kalktı), `graphics.amd-settings` Caution + onay metni,
   ★'da kalır. AMD değerleri güncel Adrenalin'e karşı doğrulanamadı (silinmedi; liste kullanıcıda). ✓ `05e4436`
 - [x] **8.5 `graphics.nvidia-performance`** (sarı, ★ dışı) — NVIDIA Denetim Masası genel profili NvAPI DRS ile: güç
@@ -712,7 +712,7 @@ Kaynak: kullanıcı isteği 13.12.2026 (iki ekran görüntüsü: NVIDIA "Manage 
   4.4: `Sync-ToWindows.sh` `set -e` + `pipefail` altında rsync hatasında açık "HATA" iletisinden önce çıkar (rsync'in kendi iletisi görünür).
 - v0.2.0: `tests/Integration/*.ps1` Türkçe ileti bekliyor olabilir (Windows CI ilk koşuda görülecek); `SONUC.txt` adı Türkçe; ASCII Türkçe ileti (ör. "Uygulaniyor") bekçiye takılmaz;
   menü tuşları ve `YES` değişti: eski alışkanlıkla `EVET` yazan kullanıcı risk tweak'ini onaylamamış olur.
-- v0.4.0: `gaming.windows`, `gaming.mouse-accel-off`, `graphics.hags` Sandbox / gerçek makinede denenmedi. NVIDIA gerçek kartta:
+- v0.4.0: `gaming.windows` Sandbox / gerçek makinede denenmedi. NVIDIA gerçek kartta:
   `PRERENDERLIMIT` = 1 sonrası panelin "Low Latency Mode" gösterimi; panelde "Shader Cache Size: Unlimited" seçilince yazılan değer
   okunursa ayar eklenebilir. Numaralı menüde oyun düzenleme yok; menüde profilin `layout` bölümü yok. AMD değerleri (UMD
   `VSyncControl` / `TFQ` / `Tessellation*`, CN dizeleri) güncel Adrenalin'de doğrulanmadı.

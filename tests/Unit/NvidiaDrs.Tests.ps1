@@ -8,6 +8,8 @@ BeforeAll {
     $script:Seq = 0
     $script:PState = 0x1057EB71
     $script:PreRender = 0x007BA09E
+    $script:LowLatencyState = 0x0005F543
+    $script:UltraLowLatency = 0x10835000
     $script:Texture = 0x00CE2691
     $script:Gdi = 0x2072C5A3
     $script:Catalog = Import-FaiTweakCatalog -Path (Join-Path $script:FaiRepoRoot 'tweaks')
@@ -57,15 +59,17 @@ Describe 'NvidiaDrsAction: şema' {
         $a.Describe() | Should -Be 'NVIDIA global profile: Neg = All (4294967295) [setting 0xFFFFFFF6]'
     }
 
-    It 'tweak dosyası: Caution, HasNvidia, dört ayar, V-Sync / kare hızı sınırı yok, koşullu eylem yok' {
+    It 'tweak dosyası: Caution, HasNvidia, altı ayar (Ultra = üç düşük gecikme ayarı), V-Sync / kare hızı sınırı yok, koşullu eylem yok' {
         $t = $script:Catalog[$script:TweakId]
         $t | Should -Not -BeNullOrEmpty
         $t.Risk | Should -Be 'Caution'
         $t.Category | Should -Be 'graphics'
         @($t.Conditions | ForEach-Object { $_.Describe() }) | Should -Be @('HasNvidia')
         $ids = @($t.Actions | ForEach-Object { $_.SettingId() })
-        $ids | Should -Be @(0x1057EB71, 0x007BA09E, 0x00CE2691, 0x2072C5A3)
-        @($t.Actions | ForEach-Object { $_.Target() }) | Should -Be @(1, 1, 20, 0)
+        $ids | Should -Be @(0x1057EB71, 0x0005F543, 0x10835000, 0x007BA09E, 0x00CE2691, 0x2072C5A3)
+        @($t.Actions | ForEach-Object { $_.Target() }) | Should -Be @(1, 2, 1, 1, 20, 0)
+        @($t.Actions | ForEach-Object { $_.Describe() })[1] | Should -Match 'Low Latency Mode \(panel state\) = Ultra \(2\) \[setting 0x0005F543\]'
+        @($t.Actions | ForEach-Object { $_.Describe() })[2] | Should -Match 'Ultra Low Latency = On \(1\) \[setting 0x10835000\]'
         # V-Sync (VSYNCMODE 0x00A879CF) ve en yüksek kare hızı (FRL_FPS 0x10835002) yazılmaz.
         $ids | Should -Not -Contain 0x00A879CF
         $ids | Should -Not -Contain 0x10835002
@@ -138,7 +142,7 @@ Describe 'NvidiaDrsAction: uygula / geri al (Fake)' {
 }
 
 Describe 'graphics.nvidia-performance motorda' {
-    It 'masaüstü: dört ayar yazılır; ikinci çalıştırma ZATEN UYGUN; -Undo başlangıç durumunu birebir getirir' {
+    It 'masaüstü: altı ayar yazılır; ikinci çalıştırma ZATEN UYGUN; -Undo başlangıç durumunu birebir getirir' {
         $ctx = New-Ctx
         $ctx.Nvidia.Seed($script:PreRender, 3, $false)
         $ctx.Nvidia.Seed($script:Texture, 0, $true)
@@ -147,6 +151,8 @@ Describe 'graphics.nvidia-performance motorda' {
         $r = Run $ctx
         $r.Find($script:TweakId).Status | Should -Be 'Applied' -Because ($r.Render())
         $ctx.Nvidia.GetSetting($script:PState)['Value'] | Should -Be 1
+        $ctx.Nvidia.GetSetting($script:LowLatencyState)['Value'] | Should -Be 2
+        $ctx.Nvidia.GetSetting($script:UltraLowLatency)['Value'] | Should -Be 1
         $ctx.Nvidia.GetSetting($script:PreRender)['Value'] | Should -Be 1
         $ctx.Nvidia.GetSetting($script:Texture)['Value'] | Should -Be 20
         $ctx.Nvidia.GetSetting($script:Gdi)['Value'] | Should -Be 0
@@ -157,17 +163,17 @@ Describe 'graphics.nvidia-performance motorda' {
         $u.HasFailures() | Should -BeFalse -Because ($u.Render())
         @($ctx.Nvidia.Dump()) -join "`n" | Should -Be $before
         # Kayıtlı olmayan güç yönetimi silindi, kullanıcı ayarı (3) yazıldı, ön ayar silinerek döndü.
-        @($ctx.Nvidia.WriteLog | Select-Object -Last 4) | Should -Be @('Delete 0x2072C5A3', 'Delete 0x00CE2691', 'Set 0x007BA09E = 3', 'Delete 0x1057EB71')
+        @($ctx.Nvidia.WriteLog | Select-Object -Last 4) | Should -Be @('Set 0x007BA09E = 3', 'Delete 0x10835000', 'Delete 0x0005F543', 'Delete 0x1057EB71')
     }
 
-    It 'dizüstü: güç yönetimi dahil dört ayar yazılır' {
+    It 'dizüstü: güç yönetimi dahil altı ayar yazılır' {
         $ctx = New-Ctx -Laptop
         $r = Run $ctx
         $r.Find($script:TweakId).Status | Should -Be 'Applied' -Because ($r.Render())
         $ctx.Nvidia.GetSetting($script:PState)['Value'] | Should -Be 1
         @($ctx.Nvidia.WriteLog) | Should -Contain 'Set 0x1057EB71 = 1'
         $ctx.Nvidia.GetSetting($script:PreRender)['Value'] | Should -Be 1
-        @($r.Find($script:TweakId).Lines) | Should -HaveCount 4
+        @($r.Find($script:TweakId).Lines) | Should -HaveCount 6
     }
 
     It 'geri okuma tutmazsa (sürücü yazmayı tutmadı) Partial + neden; kalan ayarlar yazılır' {
@@ -176,7 +182,7 @@ Describe 'graphics.nvidia-performance motorda' {
         $r = Run $ctx
         $item = $r.Find($script:TweakId)
         $item.Status | Should -Be 'Partial'
-        $item.Reason | Should -Match 'action 2 \(NvidiaDrs\) not in effect after apply'
+        $item.Reason | Should -Match 'action 4 \(NvidiaDrs\) not in effect after apply'
         $ctx.Nvidia.GetSetting($script:Texture)['Value'] | Should -Be 20
     }
 
@@ -187,9 +193,13 @@ Describe 'graphics.nvidia-performance motorda' {
         $r = Run $ctx
         $item = $r.Find($script:TweakId)
         $item.Status | Should -Be 'Planned'
-        @($item.Lines) | Should -HaveCount 4
+        @($item.Lines) | Should -HaveCount 6
         @($item.Lines)[0] | Should -Match 'Power management mode = Prefer maximum performance \(1\) \[setting 0x1057EB71\] \[not set \(driver default\) → 1\]'
-        @($item.Lines)[1] | Should -Match '\[3 \(user setting\) → 1\]'
+        @($item.Lines)[1] | Should -Match 'Low Latency Mode \(panel state\) = Ultra \(2\) \[setting 0x0005F543\]'
+        @($item.Lines)[2] | Should -Match 'Ultra Low Latency = On \(1\) \[setting 0x10835000\]'
+        @($item.Lines)[3] | Should -Match '\[3 \(user setting\) → 1\]'
+        @($item.Lines)[4] | Should -Match 'Texture filtering - Quality = High performance'
+        @($item.Lines)[5] | Should -Match 'OpenGL GDI compatibility = Prefer performance'
         $ctx.Nvidia.WriteCount | Should -Be 0
         Get-FakeWriteCount $ctx | Should -Be 0
     }
