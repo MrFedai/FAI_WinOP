@@ -17,6 +17,7 @@ Tweaks generated from the profile are not files in the catalog: `app.<id>` (prof
 | [`gaming.windows`](#gamingwindows) | Windows gaming: Game Mode on, Game Bar recording off | Safe | — | — |
 | [`graphics.amd-settings`](#graphicsamd-settings) | AMD: simplified Adrenalin and low latency | ⚠ Caution | HasAmdGpu | — |
 | [`graphics.hags`](#graphicshags) | Hardware-accelerated GPU scheduling on | ⚠ Caution | — | — |
+| [`graphics.nvidia-performance`](#graphicsnvidia-performance) | NVIDIA Control Panel: performance settings (global profile) | ⚠ Caution | HasNvidia | — |
 | [`graphics.nvidia-settings`](#graphicsnvidia-settings) | NVIDIA: tray icon and legacy sharpening off | ⚠ Caution | HasNvidia | — |
 | [`power.plan`](#powerplan) | Power plan: high performance on AC, balanced on battery | ⚠ Caution | — | `hibernateOnBatterySec`, `sleepOnBatterySec` |
 | [`privacy.app-permissions`](#privacyapp-permissions) | Turn off app permissions (camera and microphone stay on) | Safe | — | — |
@@ -219,6 +220,20 @@ Confirmation warning: Hardware-accelerated GPU scheduling will be turned on (res
 Changes (1):
 
 - `Registry: HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers\HwSchMode = 2 (DWord)`
+
+### graphics.nvidia-performance
+
+**NVIDIA Control Panel: performance settings (global profile)** · Risk: ⚠ Caution
+
+NVIDIA Control Panel 3D settings, written with NVIDIA's own signed nvapi64.dll that comes with the driver (nothing is downloaded) to the global (base) profile of the driver settings database; application / game profiles are not touched. Power management mode = Prefer maximum performance (desktop only: the driver database has no AC / battery split, so on a laptop this one setting is skipped and the GPU keeps saving power on battery); Low Latency Mode = On (Maximum pre-rendered frames = 1; not Ultra); Texture filtering - Quality = High performance. Vertical sync and Max Frame Rate are not touched. The shader cache size is not set (its setting id could not be verified against NVIDIA's header). Before writing, each setting's previous state is backed up (user value, NVIDIA preset or not set); after writing it is read back (Partial if it does not stick). -Undo writes a previous user value back, otherwise deletes the setting so the driver default / preset returns. If nvapi64.dll is missing, not validly signed, cannot be started or the driver is too old, the tweak is skipped with the reason. Not verified on real NVIDIA hardware: see docs/NVIDIA-TEST.md.
+
+Condition: HasNvidia
+
+Changes (3):
+
+- `NVIDIA global profile: Power management mode = Prefer maximum performance (1) [setting 0x1057EB71]`
+- `NVIDIA global profile: Low Latency Mode (Maximum pre-rendered frames) = On (1) [setting 0x007BA09E]`
+- `NVIDIA global profile: Texture filtering - Quality = High performance (20) [setting 0x00CE2691]`
 
 ### graphics.nvidia-settings
 

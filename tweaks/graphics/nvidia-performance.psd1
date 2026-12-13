@@ -12,7 +12,7 @@
         @{ Type = 'NvidiaDrs'; Setting = 0x1057EB71; Value = 1; Name = 'Power management mode'; ValueName = 'Prefer maximum performance'; When = @{ Not = 'IsLaptop' } }
         # Düşük gecikme modu = Açık: PRERENDERLIMIT_ID = 0x007BA09E ('Maximum pre-rendered frames') = 1. NVIDIA: "On" eski
         # sürücülerdeki Max_Prerendered_Frames = 1 ile aynı. Ultra (just-in-time) değil.
-        @{ Type = 'NvidiaDrs'; Setting = 0x007BA09E; Value = 1; Name = 'Low Latency Mode (Maximum pre-rendered frames)'; ValueName = 'On (1 frame)' }
+        @{ Type = 'NvidiaDrs'; Setting = 0x007BA09E; Value = 1; Name = 'Low Latency Mode (Maximum pre-rendered frames)'; ValueName = 'On' }
         # Doku süzme - Kalite: QUALITY_ENHANCEMENTS_ID = 0x00CE2691, QUALITY_ENHANCEMENTS_HIGHPERFORMANCE = 0x14 (20).
         @{ Type = 'NvidiaDrs'; Setting = 0x00CE2691; Value = 0x14; Name = 'Texture filtering - Quality'; ValueName = 'High performance' }
     )

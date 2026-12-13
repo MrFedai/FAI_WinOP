@@ -13,6 +13,7 @@
       Power           etkin planda SUB_SLEEP/STANDBYIDLE AC+DC + etkin plan değişimi
       File            %TEMP%\FAI_WinOP_Test
       Volume          varsayılan çıkış aygıtı (yoksa ATLA: sunucu / CI)
+      NvidiaDrs       NVIDIA sürücüsü yokken (CI) atlandı + neden, NvidiaDrs.cs derlenir; sürücü varsa ATLA (DRS'e yazmaz)
       TimerResolution FAI_TimerResolution servisi derle → kur → kaldır
       Motor           gerçek sağlayıcılarla tweak uygula → -Undo (diskteki oturumdan)
       AppxCleanup     açılış görevi \FAI_WinOP_Test\BloatCleanup (SYSTEM) + betik; paket listesi makinede olmayan ad
@@ -72,7 +73,7 @@ $failed = 0
 $skipped = 0
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 $stepNo = 0
-$stepTotal = 28
+$stepTotal = 29
 function Step([string] $Name, [scriptblock] $Body) {
     $script:stepNo++
     $t = [System.Diagnostics.Stopwatch]::StartNew()
@@ -486,6 +487,35 @@ try {
         $after = Invoke-Cycle @{ Type = 'Volume'; Level = $want } { '{0}|{1}' -f $ctx.Audio.GetVolume(), $ctx.Audio.GetMute() }
         Assert ($after -like "$want|*") "beklenmeyen: $after"
         "(%$start → %$want → %$start)"
+    }
+
+    Step 'NvidiaDrs (NVIDIA sürücüsü yok → atlandı + neden; NvidiaDrs.cs 5.1 derleyicisiyle derlenir)' {
+        # Bu betik DRS'e asla yazmaz: NVIDIA sürücüsü olan makinede ATLA (gerçek kart denemesi docs/NVIDIA-TEST.md).
+        $why = $ctx.Nvidia.GetUnavailableReason()
+        if (-not $why) { return 'ATLA NVIDIA sürücüsü var (bu betik DRS''e yazmaz; docs/NVIDIA-TEST.md)' }
+        Assert ($why -match 'nvapi(64)?\.dll not found') ("beklenmeyen neden: $why")
+        $native = [WindowsNvidiaSettingsProvider]::Native()
+        Assert ($null -ne $native.GetMethod('Open')) 'NvidiaDrs.cs derlenmedi'
+        Assert ([string]$native::Open((Join-Path $testRoot 'yok\nvapi64.dll')) -match 'not found') 'Open: DLL yokken neden dönmedi'
+        $threw = $false
+        try { [void]$ctx.Nvidia.GetSetting(0x007BA09E) } catch { $threw = $true }
+        Assert $threw 'NvAPI yokken okuma hata atmadı'
+        # Motor: koşulsuz test tweak'i (gerçek tweak HasNvidia ister) atlanır, hata yok, neden raporda.
+        $tweak = [Tweak]::FromHashtable(@{
+                Id = 'test.nvidia-drs'; Title = 'NVIDIA DRS'; Description = 'test'; Category = 'test'; Risk = 'Safe'
+                Actions = @(@{ Type = 'NvidiaDrs'; Setting = 0x007BA09E; Value = 1; Name = 'Low Latency Mode' })
+            }, 'test')
+        $cat = @{ 'test.nvidia-drs' = $tweak }
+        $faiProfile = [Profile]::FromHashtable(@{ name = 'nvidia-ci'; tweaks = @('test.nvidia-drs') }, 'test')
+        foreach ($dry in @($true, $false)) {
+            $ctx.DryRun = $dry
+            try { $r = Invoke-FaiEngine -Profile $faiProfile -Context $ctx -Catalog $cat }
+            finally { $ctx.DryRun = $false }
+            $item = $r.Find('test.nvidia-drs')
+            Assert (-not $r.HasFailures()) ('hata: ' + $r.Render())
+            Assert ($item.Status -eq 'Skipped' -and $item.Reason -like 'Not available on this machine:*') ('atlanmadı: ' + $item.Status + ' ' + $item.Reason)
+        }
+        "($why)"
     }
 
     Step 'TimerResolution (derle → servis kur → kaldır)' {

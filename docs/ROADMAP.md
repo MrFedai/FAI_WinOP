@@ -411,6 +411,11 @@ Her faz kendi başına bir ajan promptu olarak verilebilir. Bir faz **kabul krit
 - `setup.edition-pro`: anahtar içermez; Ayarlar → Etkinleştirme açılır, kullanıcı kendi anahtarını girer.
 - `graphics.nvidia-settings` yalnız kayıt defteri (NvTray, EnableGR535 — anahtar varsa). Panel ayarları (düşük gecikme,
   güç yönetimi, V-Sync) DRS veritabanında: imzasız Profile Inspector kullanılmaz → NVAPI ile sonra (gerçek donanım).
+  v0.4.0 (8.5): `graphics.nvidia-performance` (Caution, ★ dışı) — `NvidiaDrs` eylemi, `INvidiaSettingsProvider`
+  (`src/Native/NvidiaDrs.cs`: System32'deki imzalı `nvapi64.dll`, `nvapi_QueryInterface`), yalnız genel profil; eski
+  durum (kullanıcı / ön ayar / yok) yedekte, `-Undo` kullanıcı değerini yazar ya da ayarı siler. NvAPI yoksa motor eylemi
+  `Unavailable` nedeniyle atlar (Skipped / NotApplicable, hata değil). V-Sync ve kare hızı sınırı yok. Gerçek kart
+  denemesi: `docs/NVIDIA-TEST.md`.
   `graphics.amd-settings`: CN / DVR + bağdaştırıcı `KMD_DeLagEnabled`, UMD (VSync / TFQ / Tessellation), power_v1 abmlevel.
 - `setup.updates-staged`: `WindowsUpdate` (bekleyenlerin hepsi) → `UpdatePause` (`pauseDays` 365; Ayarlar'ın 6 UX
   değeri). Yeniden başlatma gerekirse hata ile durur, duraklatma o çalıştırmada uygulanmaz; `ResumeCommand` doluysa HKLM
