@@ -83,6 +83,8 @@ BeforeAll {
         $Ctx.Registry.Seed('HKLM:\SYSTEM\CurrentControlSet\Services\nvlddmkm\Parameters\FTS', 'EnableGR535', 1, 'DWord')
         $stamp = [System.BitConverter]::GetBytes([long]133000000000000000)
         $Ctx.AppSettings.Seed('Microsoft.WindowsStore_8wekyb3d8bbwe', 'VideoAutoplay', 100000011, [byte[]](@([byte]1) + $stamp))
+        # v0.4.5: PixelPerch kurulu (LocalState var); ui.pixelperch-settings config.toml yazar.
+        $Ctx.AppSettings.SeedLocalState('Rover1218.PixelPerch_307vtpx71x2z8')
         # 8.5: NVIDIA genel profili: düşük gecikme kullanıcı ayarı (3), doku süzme NVIDIA ön ayarı (0), güç yönetimi kayıtlı değil.
         $Ctx.Nvidia.Seed(0x007BA09E, 3, $false)
         $Ctx.Nvidia.Seed(0x00CE2691, 0, $true)
