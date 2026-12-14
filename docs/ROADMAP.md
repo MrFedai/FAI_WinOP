@@ -717,7 +717,18 @@ Mode Off kalmıştı (hata `0x0005F543`'te). Birim testleri 685 yeşil, lint tem
   kimlik ve imza nvidiaProfileInspector'dan, kod alınmadı), yoksa belgeli `0x577DD202`; seçilen yol günlükte. Belgesiz:
   panelde Ultra'nın görünmesi gerçek kartta doğrulanacak (`docs/NVIDIA-TEST.md`). ✓ `d2c48d2`
 
+### v0.4.5 — yeni uygulamalar: PixelPerch (ayarlı) ve AltSnap
+Kaynak: kullanıcı isteği 13–14.12.2026. Birim testleri 694 yeşil, lint temiz. Windows doğrulaması (Sandbox / gerçek makine) kullanıcıda.
+- [x] **Katalog: `pixelperch` ve `altsnap`** — PixelPerch Store sürümü (`9P2959VB9726`; projenin `PixelPerch-Setup.exe`'si
+  imzasız), `appxNames` ile bloat temizliğinden korunur; AltSnap winget `AltSnap.AltSnap`, yalnız kurulum (açılışta /
+  yönetici olarak başlatma yok). İkisi de ★ recommended ve `fedai` profilinde (★ 8, fedai 14 uygulama). ✓ `0c0edc0`
+- [x] **`ui.pixelperch-settings`** — PixelPerch'ün `LocalState\config.toml`'u hazır ayarla yazılır (tema, paneller, görev
+  çubuğu, ada, arama, ekran görüntüsü, müzik); iğne yolları depoda `%APPDATA%`, yazma anında açılır; hava durumu konumu boş.
+  `File` eylemine `Package` (paket kurulu değilse iş sayılmaz; yazarken uygulama kapatılır, açıktıysa yeniden başlatılır) ve
+  `ExpandVariables` (`Raw` / `Backslash`) eklendi; eski dosya yedeklenir, `-Undo` birebir geri koyar. ★ ve `fedai`'de. ✓ `98e2a8e`
+
 ### Sonra bak
+- v0.4.5: Store kurulumundan hemen sonra PixelPerch `LocalState` var mı (yoksa ilk koşuda `ui.pixelperch-settings` uygulanamaz, PixelPerch bir kez açılıp yeniden koşulur); uygulama `config.toml`'u kendi biçimiyle yeniden yazarsa her koşuda yeniden uygulanır (bayt karşılaştırması); `StartApp` (`shell:AppsFolder`) yönetici oturumundan Sandbox'ta. AltSnap açılışta + yönetici olarak başlatma (zamanlanmış görev) ayrı madde.
 - Bundle imzası (Authenticode) ya da `actions/attest-build-provenance`; `get.ps1`'e gömülü sürüm özeti.
 - `store-optimize` yerine zamanlanmış `winget upgrade`; `power.plan` prizde ısı / fan (dizüstü).
 - `settings.dat` uygulama açıkken kopyalanamıyorsa açık hata (olası).
