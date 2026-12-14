@@ -29,7 +29,8 @@ Undo the last run:
 
 ## What it does
 
-- **★ recommended** is marked on the first start: black UI, simple taskbar, no bloatware or Edge, privacy, a few common programs,
+- **★ recommended** is marked on the first start: black UI, simple taskbar, no bloatware or Edge, privacy, a few common programs
+  (with the PixelPerch dock, pre-configured, and AltSnap: Alt + drag moves a window),
   Windows game settings and graphics card settings (NVIDIA: Control Panel install, Low Latency Ultra, maximum performance; AMD: low latency).
 - Menu tabs: Programs · Interface · Cleanup & privacy · System · Graphics & gaming. Keys and behaviour: [docs/MENU.md](docs/MENU.md).
 - Risk colours: green Safe, yellow Caution, red Risk. Marking a row in the menu is the confirmation; only Risk (type `YES`)

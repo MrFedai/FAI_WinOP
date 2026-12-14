@@ -1,7 +1,7 @@
 {
   "$schema": "./_schema.json",
   "name": "recommended",
-  "description": "★ recommended: the default marks of the menu (first start, or 'Reset the marks to ★ recommended'). Black UI, simple taskbar, no bloatware or Edge, privacy, volume 15%, a few common programs. No personal layout; Caution tweaks marked in the menu are not asked again; with -Profile they are asked at the start of the run.",
+  "description": "★ recommended: the default marks of the menu (first start, or 'Reset the marks to ★ recommended'). Black UI, simple taskbar, no bloatware or Edge, privacy, volume 15%, a few common programs (with the PixelPerch dock, pre-configured, and AltSnap). No personal layout; Caution tweaks marked in the menu are not asked again; with -Profile they are asked at the start of the run.",
   "tweaks": [
     "system.restore-point",
     "ui.widgets-off",
