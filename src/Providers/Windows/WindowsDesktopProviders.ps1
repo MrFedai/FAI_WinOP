@@ -172,12 +172,28 @@ class WindowsAppSettingsProvider : IAppSettingsProvider {
         }
     }
 
-    # Paketin süreçleri (kurulum klasörü WindowsApps\<ad>_*): ayar dosyasını kilitler.
-    static [void] StopPackage([string] $Package) {
+    # Paketin süreçleri (kurulum klasörü WindowsApps\<ad>_*): ayar dosyasını kilitler. En az biri açıktıysa $true.
+    static [bool] StopPackage([string] $Package) {
         $prefix = '*\WindowsApps\' + $Package.Split('_')[0] + '_*'
-        Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path -like $prefix } |
-            Stop-Process -Force -ErrorAction SilentlyContinue
+        $procs = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path -like $prefix })
+        if ($procs.Count -gt 0) { $procs | Stop-Process -Force -ErrorAction SilentlyContinue }
         Start-Sleep -Milliseconds 500
+        return ($procs.Count -gt 0)
+    }
+
+    [bool] HasLocalState([string] $Package) {
+        return [System.IO.Directory]::Exists([System.IO.Path]::Combine($env:LOCALAPPDATA, 'Packages', $Package, 'LocalState'))
+    }
+
+    [bool] StopApp([string] $Package) { return [WindowsAppSettingsProvider]::StopPackage($Package) }
+
+    # Kabuk (explorer) üzerinden başlatılır: yönetici oturumundan da uygulama kullanıcının normal yetkisiyle açılır.
+    [void] StartApp([string] $Package) {
+        $pkg = @(Get-AppxPackage -Name $Package.Split('_')[0] -ErrorAction SilentlyContinue | Where-Object { $_.PackageFamilyName -eq $Package })
+        if ($pkg.Count -eq 0) { throw "Package not installed: $Package" }
+        $apps = @((Get-AppxPackageManifest -Package $pkg[0].PackageFullName).Package.Applications.Application)
+        if ($apps.Count -eq 0 -or -not $apps[0].Id) { throw "Package has no application entry: $Package" }
+        Start-Process -FilePath 'explorer.exe' -ArgumentList ('shell:AppsFolder\{0}!{1}' -f $Package, $apps[0].Id)
     }
 
     # 'Alt\Ad' → @(alt yol, ad): alt yol LocalState'e göreli ('' = LocalState).
@@ -225,7 +241,7 @@ class WindowsAppSettingsProvider : IAppSettingsProvider {
     hidden [hashtable] OpenWrite([string] $Package, [string] $Sub) {
         $src = [WindowsAppSettingsProvider]::DatPath($Package)
         if (-not [System.IO.File]::Exists($src)) { throw "Package settings file not found: $src" }
-        [WindowsAppSettingsProvider]::StopPackage($Package)
+        [void][WindowsAppSettingsProvider]::StopPackage($Package)
         $root = [WindowsAppSettingsProvider]::Open($src, $true)
         try { $key = $root.CreateSubKey([WindowsAppSettingsProvider]::KeyPath($Sub)) }
         catch {

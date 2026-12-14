@@ -82,6 +82,21 @@ class FakeFileProvider : IFileProvider {
         return ''
     }
 
+    # Testte değiştirilebilir ortam değişkeni tablosu (ExpandVariables; büyük/küçük harf duyarsız).
+    [hashtable] $Environment = @{
+        APPDATA      = 'C:\Users\fai\AppData\Roaming'
+        LOCALAPPDATA = 'C:\Users\fai\AppData\Local'
+        USERPROFILE  = 'C:\Users\fai'
+    }
+
+    [string] ExpandVariables([string] $Text) {
+        $out = $Text
+        foreach ($k in $this.Environment.Keys) {
+            $out = [regex]::Replace($out, '%' + [regex]::Escape([string]$k) + '%', ([string]$this.Environment[$k]).Replace('$', '$$'), 'IgnoreCase')
+        }
+        return $out
+    }
+
     # Sıralı döküm: 'yol|base64'.
     [string[]] Dump() {
         $lines = New-Object 'System.Collections.Generic.List[string]'

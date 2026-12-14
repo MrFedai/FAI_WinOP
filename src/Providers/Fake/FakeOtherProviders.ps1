@@ -454,6 +454,26 @@ class FakeAppSettingsProvider : IAppSettingsProvider {
         [void]$this.WriteLog.Add("DeleteValue $Package $Name")
         if ($this.HasSettings($Package)) { $this.Packages[$Package.ToLowerInvariant()].Remove($Name.ToLowerInvariant()) }
     }
+
+    # LocalState klasörü olan (kurulu) paketler ve açık uygulamalar (küçük harf paket adı → $true).
+    [hashtable] $LocalStates = @{}
+    [hashtable] $Running = @{}
+
+    [void] SeedLocalState([string] $Package) { $this.LocalStates[$Package.ToLowerInvariant()] = $true }
+
+    [bool] HasLocalState([string] $Package) { return $this.LocalStates.ContainsKey($Package.ToLowerInvariant()) }
+
+    [bool] StopApp([string] $Package) {
+        [void]$this.WriteLog.Add("StopApp $Package")
+        $was = $this.Running.ContainsKey($Package.ToLowerInvariant())
+        $this.Running.Remove($Package.ToLowerInvariant())
+        return $was
+    }
+
+    [void] StartApp([string] $Package) {
+        [void]$this.WriteLog.Add("StartApp $Package")
+        $this.Running[$Package.ToLowerInvariant()] = $true
+    }
 }
 
 # NVIDIA DRS genel profili: Settings[kimlik] = @{ Value; Predefined }. Preset[kimlik] = NVIDIA'nın önceden tanımlı değeri

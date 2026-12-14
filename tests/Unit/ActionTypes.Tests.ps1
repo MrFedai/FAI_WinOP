@@ -267,6 +267,76 @@ Describe 'FileAction' {
     }
 }
 
+Describe 'FileAction: Store paketinin dosyası (Package, ExpandVariables)' {
+    BeforeAll {
+        $script:Pkg = 'Ornek.Uygulama_307vtpx71x2z8'
+        $script:PkgPath = 'C:\Paketler\Packages\Ornek.Uygulama_307vtpx71x2z8\LocalState\config.toml'
+        function PkgAct([string] $Content) {
+            return (Act @{ Type = 'File'; Package = $script:Pkg; Path = $script:PkgPath; Content = $Content; ExpandVariables = 'Backslash' })
+        }
+    }
+
+    It 'şema: paket adı biçimi, yol paket klasöründe, ExpandVariables kipi ve Base64 ile birlikte olmaz' {
+        Errs @{ Type = 'File'; Package = $script:Pkg; Path = $script:PkgPath; Content = 'a'; ExpandVariables = 'Raw' } | Should -BeNullOrEmpty
+        Errs @{ Type = 'File'; Package = 'gecersiz'; Path = $script:PkgPath; Content = 'a' } | Should -HaveCount 1
+        Errs @{ Type = 'File'; Package = $script:Pkg; Path = 'C:\baska\config.toml'; Content = 'a' } | Should -HaveCount 1
+        Errs @{ Type = 'File'; Path = 'C:\x.txt'; Content = 'a'; ExpandVariables = 'Json' } | Should -HaveCount 1
+        Errs @{ Type = 'File'; Path = 'C:\x.bin'; Base64 = 'AA=='; ExpandVariables = 'Raw' } | Should -HaveCount 1
+        Errs @{ Type = 'File'; Path = 'C:\x.txt'; Ensure = 'Absent'; ExpandVariables = 'Raw' } | Should -HaveCount 1
+    }
+
+    It 'paket kurulu değilse (LocalState yok) yapılacak iş sayılmaz: Unavailable nedeni, Test $true, hiçbir şey yazılmaz' {
+        $ctx = New-Ctx
+        $a = PkgAct 'a = 1'
+        $a.Unavailable($ctx) | Should -Match 'Ornek\.Uygulama is not installed'
+        $a.Test($ctx) | Should -BeTrue
+        $a.Revert($ctx, @{ Exists = $false })
+        $ctx.Files.WriteCount | Should -Be 0
+        $ctx.AppSettings.WriteLog.Count | Should -Be 0
+    }
+
+    It '%APPDATA% yazma anında $Ctx.Files ile açılır; Backslash kipinde \ iki katına çıkar, tanımsız değişken kalır' {
+        $ctx = New-Ctx
+        $ctx.AppSettings.SeedLocalState($script:Pkg)
+        $a = PkgAct "pinned = [`"%APPDATA%\\Microsoft\\a.lnk`"]`nx = `"%FAI_YOK%`""
+        $a.Apply($ctx)
+        $text = [System.Text.Encoding]::UTF8.GetString($ctx.Files.ReadBytes($script:PkgPath))
+        $text | Should -BeExactly "pinned = [`"C:\\Users\\fai\\AppData\\Roaming\\Microsoft\\a.lnk`"]`nx = `"%FAI_YOK%`""
+        [FileAction]::ExpandText($ctx, '%appdata%\x', 'Raw') | Should -BeExactly 'C:\Users\fai\AppData\Roaming\x'
+        $a.Describe() | Should -Not -Match 'Users'
+    }
+
+    It 'dosya zaten aynıysa (açılmış içerikle) Test $true: yazılacak bir şey yok' {
+        $ctx = New-Ctx
+        $ctx.AppSettings.SeedLocalState($script:Pkg)
+        $ctx.Files.SeedText($script:PkgPath, 'dir = "C:\\Users\\fai\\AppData\\Roaming"')
+        (PkgAct 'dir = "%APPDATA%"').Test($ctx) | Should -BeTrue
+        (PkgAct 'dir = "%APPDATA%\\X"').Test($ctx) | Should -BeFalse
+    }
+
+    It 'var olan dosya yedeklenir, Undo birebir geri koyar; uygulama açıktıysa kapatılıp yeniden açılır' {
+        $ctx = New-Ctx
+        $ctx.AppSettings.SeedLocalState($script:Pkg)
+        $ctx.AppSettings.Running[$script:Pkg.ToLowerInvariant()] = $true
+        $orig = [byte[]](0x61, 0x3D, 0x30, 0x0D, 0x0A)
+        $ctx.Files.Seed($script:PkgPath, $orig)
+        $a = PkgAct 'a = 1'
+        Invoke-Cycle $ctx $a { $ctx.Files.Dump() -join ';' } | Should -Not -BeNullOrEmpty
+        ([byte[]]$ctx.Files.ReadBytes($script:PkgPath)) -join ',' | Should -Be ($orig -join ',')
+        @($ctx.AppSettings.WriteLog) | Should -Be @("StopApp $script:Pkg", "StartApp $script:Pkg", "StopApp $script:Pkg", "StartApp $script:Pkg")
+    }
+
+    It 'önceden dosya yoksa Undo siler; uygulama kapalıysa başlatılmaz' {
+        $ctx = New-Ctx
+        $ctx.AppSettings.SeedLocalState($script:Pkg)
+        $a = PkgAct 'a = 1'
+        Invoke-Cycle $ctx $a { $ctx.Files.Dump() -join ';' } | Should -Not -BeNullOrEmpty
+        $ctx.Files.FileExists($script:PkgPath) | Should -BeFalse
+        @($ctx.AppSettings.WriteLog) | Should -Be @("StopApp $script:Pkg", "StopApp $script:Pkg")
+        $ctx.AppSettings.Running.Count | Should -Be 0
+    }
+}
+
 Describe 'Fake = gerçek sağlayıcı davranışı (4.1)' {
     It 'DeleteEmptyKey: kovanın hemen altındaki anahtarı silmez, derindekini siler' {
         $ctx = New-Ctx

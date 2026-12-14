@@ -172,6 +172,8 @@ class IFileProvider {
     # Bilinen klasör ([Environment+SpecialFolder] adı: DesktopDirectory, CommonDesktopDirectory, Programs, CommonPrograms,
     # Startup, CommonStartup). OneDrive yönlendirmesi dahil gerçek yol; tanımsızsa boş metin.
     [string] GetKnownFolder([string] $Name) { throw [System.NotImplementedException]::new('IFileProvider.GetKnownFolder') }
+    # Metindeki %DEĞİŞKEN%'leri (ortam değişkeni) açar; tanımsız olan olduğu gibi kalır. Salt okunur.
+    [string] ExpandVariables([string] $Text) { throw [System.NotImplementedException]::new('IFileProvider.ExpandVariables') }
 }
 
 # Kısayollar (.lnk). Özellikler: TargetPath, Arguments, WorkingDirectory, IconLocation, Description.
@@ -310,6 +312,12 @@ class IAppSettingsProvider {
     [void] SetValue([string] $Package, [string] $Name, [int] $Type, [byte[]] $Data) { throw [System.NotImplementedException]::new('IAppSettingsProvider.SetValue') }
     # Değer yoksa sessizce geçer. YAZMA.
     [void] DeleteValue([string] $Package, [string] $Name) { throw [System.NotImplementedException]::new('IAppSettingsProvider.DeleteValue') }
+    # %LOCALAPPDATA%\Packages\<paket>\LocalState klasörü var mı (paket bu kullanıcıya kurulu).
+    [bool] HasLocalState([string] $Package) { throw [System.NotImplementedException]::new('IAppSettingsProvider.HasLocalState') }
+    # Paketin açık süreçlerini kapatır; en az biri açıktıysa $true. YAZMA.
+    [bool] StopApp([string] $Package) { throw [System.NotImplementedException]::new('IAppSettingsProvider.StopApp') }
+    # Paketin (ilk) uygulamasını kullanıcı kabuğu üzerinden başlatır (shell:AppsFolder). YAZMA.
+    [void] StartApp([string] $Package) { throw [System.NotImplementedException]::new('IAppSettingsProvider.StartApp') }
 }
 
 # Dosya sistemi güvenliği (veri klasörü %ProgramData%\FAI_WinOP: sahip, yeniden ayrıştırma noktası, izin). Yollar açılmış,

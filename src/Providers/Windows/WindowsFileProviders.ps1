@@ -48,6 +48,8 @@ class WindowsFileProvider : IFileProvider {
         catch { return '' }
         return [System.Environment]::GetFolderPath([System.Environment+SpecialFolder]$folder)
     }
+
+    [string] ExpandVariables([string] $Text) { return [System.Environment]::ExpandEnvironmentVariables($Text) }
 }
 
 # Kabuk: Start-Process ile URI açar (ms-settings:, http(s):).
