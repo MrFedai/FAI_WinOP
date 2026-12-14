@@ -126,7 +126,7 @@ Describe 'Gömülü veri (bundle)' {
             $catalog[[string]$t['Id']].Tool | Should -BeFalse
         }
         foreach ($a in $p.Apps) { $apps.ContainsKey([string]$a['Id']) | Should -BeTrue -Because $a['Id'] }
-        @($p.Apps).Count | Should -Be 12
+        @($p.Apps).Count | Should -Be 14
     }
 
     It 'bilinmeyen gömülü profil gömülü adları listeler' {

@@ -16,7 +16,7 @@ BeforeAll {
         'setup.background-apps-off', 'setup.store-optimize', 'setup.default-browser',
         'system.restore-point', 'sound.startup-sound-off', 'sound.volume',
         'graphics.amd-settings', 'graphics.nvidia-performance', 'graphics.nvidia-control-panel', 'gaming.windows')
-    $script:StarApps = @('chrome', 'telegram', 'protonvpn', 'whatsapp', 'vscode', 'steam')
+    $script:StarApps = @('chrome', 'telegram', 'protonvpn', 'whatsapp', 'vscode', 'steam', 'pixelperch', 'altsnap')
     # Listede ama ★ dışı (bilerek).
     $script:NotStarTweaks = @('setup.updates-staged', 'setup.mmagent-off', 'setup.edition-pro', 'system.timer-resolution', 'power.plan', 'refresh.reboot-to-bios')
     $script:NotStarApps = @('discord', 'spotify', 'claude', 'obs', 'ollama', 'tradingview')
@@ -112,7 +112,7 @@ Describe 'Menü sekmeleri (gerçek katalog)' {
         $f[0] | Should -Be 'FAI_WinOP — choose what to apply (defaults: ★ recommended)'
         $f[1] | Should -Match '^> \[x\] ★ recommended \(\d+\)$'
         @($f[2..6] | ForEach-Object { ($_.Substring(2) -replace ' \d+/\d+ ›$', '') }) | Should -Be @('Programs', 'Interface', 'Cleanup & privacy', 'System', 'Graphics & gaming')
-        $f[2] | Should -Be '  Programs 6/12 ›'
+        $f[2] | Should -Be '  Programs 8/14 ›'
         $f[7] | Should -Be '  Other actions ›'
     }
 }

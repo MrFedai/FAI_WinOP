@@ -28,9 +28,10 @@ setting is on. It is turned off again when the profile is run again; the lasting
 
 ## Package IDs
 
-All 12 IDs were verified on 2026-11-24 with `winget show --id <id> --exact --source <source>` (winget 1.29).
+The first 12 IDs were verified on 2026-11-24 with `winget show --id <id> --exact --source <source>` (winget 1.29).
 Re-verification: [`tests/Integration/App-Ids.ps1`](../tests/Integration/App-Ids.ps1) (read-only; runs on every push in
-Windows CI).
+Windows CI). `pixelperch` and `altsnap` were added on 2026-12-14 (`AltSnap.AltSnap` seen with `winget search`; the Store ID from the
+app's Store page); App-Ids verifies them in CI.
 
 | id | Package | Source | Installer |
 | --- | --- | --- | --- |
@@ -46,6 +47,8 @@ Windows CI).
 | chrome | `Google.Chrome` | winget | wix (MSI, machine scope) |
 | spotify | `9NCBCSZSJRSB` | msstore | Store (MSIX) — the installer of the winget `Spotify.Spotify` does not work in an administrator session (`-1978335146`, seen in CI) |
 | obs | `OBSProject.OBSStudio` | winget | nullsoft |
+| pixelperch | `9P2959VB9726` | msstore | Store (MSIX) — the project's `PixelPerch-Setup.exe` is unsigned |
+| altsnap | `AltSnap.AltSnap` | winget | exe (only installed; start at sign-in / administrator not set) |
 
 ## Post-install names: verification status
 
@@ -79,7 +82,7 @@ After each uninstall, the provider waits until the package disappears from the l
 | protonvpn | `ProtonVPN`, `Proton VPN` (not written at install) | `Proton VPN.lnk` | `Proton` → at root ✓ | Run name to be seen at first launch |
 | chrome | `GoogleChromeAutoLaunch_*` | `Google Chrome.lnk` | at root ✓ | preinstalled on the runner |
 | obs | — | `OBS Studio.lnk` | `OBS Studio` → at root ✓ | ✓ |
-| spotify, tradingview, whatsapp | MSIX `StartupTask` (not managed) | new shortcut cleanup | — (MSIX) | — |
+| spotify, tradingview, whatsapp, pixelperch | MSIX `StartupTask` (not managed) | new shortcut cleanup | — (MSIX) | — |
 
 A desktop shortcut that is not in the list is also deleted by the before / after comparison at install time; a wrong guessed name
 only affects a shortcut that comes back with an update.

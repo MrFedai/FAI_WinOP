@@ -20,7 +20,7 @@ Details: [TWEAKS.md](TWEAKS.md) (every tweak) · [APPS.md](APPS.md) (app catalog
 
 1. **Checks:** admin rights (UAC), session owner, safe data folder, log file.
 2. **First:** System Restore point.
-3. **Apps (6):** Google Chrome, Telegram Desktop, Proton VPN, WhatsApp, Visual Studio Code, Steam.
+3. **Apps (8):** Google Chrome, Telegram Desktop, Proton VPN, WhatsApp, Visual Studio Code, Steam, PixelPerch, AltSnap.
 4. **Tweaks (26):**
    - **ui:** Turn off Widgets · Turn off Copilot · File Explorer layout · Taskbar: buttons off, tray in overflow · Notepad settings · Reduce visual effects · Black theme · Default account pictures black · Lock and sign-in screen black · Turn off notifications
    - **bloat:** Block suggested and sponsored app installs · Remove unnecessary Store apps · Remove provisioned bloatware copies · Remove Microsoft Edge
@@ -41,7 +41,7 @@ Every change is snapshotted first; `-Undo` reverts the last run, `-Undo -Only <i
 
 1. **Checks:** admin rights (UAC), session owner, safe data folder, log file.
 2. **First:** System Restore point.
-3. **Apps (12):** Claude, Telegram Desktop, WhatsApp, Discord, Steam, TradingView, Ollama, Visual Studio Code, Proton VPN, Google Chrome, Spotify, OBS Studio.
+3. **Apps (14):** Claude, Telegram Desktop, WhatsApp, Discord, Steam, TradingView, Ollama, Visual Studio Code, Proton VPN, Google Chrome, Spotify, OBS Studio, PixelPerch, AltSnap.
 4. **Tweaks (17):**
    - **ui:** Black theme · Default account pictures black · Taskbar: buttons off, tray in overflow · Turn off Widgets · Turn off Copilot · Notepad settings · File Explorer layout · Reduce visual effects · Turn off notifications
    - **bloat:** Remove unnecessary Store apps · Block suggested and sponsored app installs · Remove Microsoft Edge

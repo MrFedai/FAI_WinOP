@@ -87,6 +87,16 @@
         "removeDesktopShortcut": true, "desktopShortcutNames": ["OBS Studio.lnk"],
         "flattenStartMenu": true, "startMenuFolders": ["OBS Studio"]
       }
+    },
+    {
+      "id": "pixelperch", "name": "PixelPerch", "source": "msstore", "packageId": "9P2959VB9726", "appxNames": ["Rover1218.PixelPerch"],
+      "notes": "Store (MSIX) version: the PixelPerch-Setup.exe of the project is unsigned. Its settings are written by the ui.pixelperch-settings tweak.",
+      "postInstall": { "removeDesktopShortcut": true }
+    },
+    {
+      "id": "altsnap", "name": "AltSnap", "source": "winget", "packageId": "AltSnap.AltSnap",
+      "notes": "Alt + left drag moves a window, Alt + right drag resizes it. Only installed: start at sign-in / run as administrator is not set.",
+      "postInstall": { "removeDesktopShortcut": true }
     }
   ]
 }

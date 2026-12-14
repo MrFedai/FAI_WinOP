@@ -85,12 +85,13 @@ Describe 'apps/catalog.json' {
         $script:RealCatalog = Import-FaiAppCatalog -Path $script:CatalogPath
     }
 
-    It 'şemadan geçer ve 3.2''deki 12 uygulamayı doğrulanmış kimlikleriyle içerir' {
+    It 'şemadan geçer ve katalogdaki 14 uygulamayı doğrulanmış kimlikleriyle içerir' {
         $expected = @{
             claude = 'Anthropic.Claude'; telegram = 'Telegram.TelegramDesktop'; whatsapp = '9NKSQGP7F2NH'
             discord = 'Discord.Discord'; steam = 'Valve.Steam'; tradingview = 'TradingView.TradingViewDesktop'
             ollama = 'Ollama.Ollama'; vscode = 'Microsoft.VisualStudioCode'; protonvpn = 'Proton.ProtonVPN'
             chrome = 'Google.Chrome'; spotify = '9NCBCSZSJRSB'; obs = 'OBSProject.OBSStudio'
+            pixelperch = '9P2959VB9726'; altsnap = 'AltSnap.AltSnap'
         }
         foreach ($id in $expected.Keys) {
             $script:RealCatalog.ContainsKey($id) | Should -BeTrue -Because $id
@@ -98,6 +99,9 @@ Describe 'apps/catalog.json' {
         }
         $script:RealCatalog['whatsapp']['source'] | Should -Be 'msstore'
         $script:RealCatalog['spotify']['source'] | Should -Be 'msstore' -Because 'winget kurucusu yönetici oturumunda çalışmıyor'
+        $script:RealCatalog['pixelperch']['source'] | Should -Be 'msstore' -Because 'Setup.exe imzasız'
+        @($script:RealCatalog['pixelperch']['appxNames']) | Should -Be @('Rover1218.PixelPerch')
+        @($script:RealCatalog.Keys).Count | Should -Be 14
     }
 
     It 'her uygulama tweak''e dönüşür (app.<id>, Safe, tek App eylemi)' {
