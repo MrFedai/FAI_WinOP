@@ -38,6 +38,7 @@ Tweaks generated from the profile are not files in the catalog: `app.<id>` (prof
 | [`ui.lockscreen-black`](#uilockscreen-black) | Lock and sign-in screen black | Safe | — | — |
 | [`ui.notepad-settings`](#uinotepad-settings) | Notepad settings | Safe | — | `aiRewrite`, `openInNewWindow`, `restoreSession` |
 | [`ui.notifications`](#uinotifications) | Turn off notifications (except an exception list) | ⚠ Caution | — | `exceptions` |
+| [`ui.pixelperch-settings`](#uipixelperch-settings) | PixelPerch settings | Safe | — | — |
 | [`ui.taskbar`](#uitaskbar) | Taskbar: buttons off, tray in overflow | Safe | — | — |
 | [`ui.theme-black`](#uitheme-black) | Black theme (dark, transparency off, automatic accent, solid black wallpaper) | Safe | — | — |
 | [`ui.visual-effects`](#uivisual-effects) | Reduce visual effects (font smoothing on) | Safe | — | — |
@@ -590,6 +591,16 @@ Changes (10):
 - `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager\SubscribedContent-338389Enabled = 0 (DWord)`
 - `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager\SoftLandingEnabled = 0 (DWord)`
 - `Registry: HKCU:\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement\ScoobeSystemSettingEnabled = 0 (DWord)`
+
+### ui.pixelperch-settings
+
+**PixelPerch settings** · Risk: Safe
+
+PixelPerch (Store version, catalog app pixelperch) gets a prepared settings file (config.toml in its LocalState folder): taskbar pins, widgets and appearance as in the fedai setup. Pinned paths are stored as %APPDATA% and resolved to the real folder when the file is written; the weather location is left empty. PixelPerch is closed while the file is written and started again if it was running. If PixelPerch is not installed, the tweak is not applicable (nothing to do). The previous config.toml is backed up; Undo puts it back byte for byte (or deletes the file if there was none).
+
+Changes (1):
+
+- `File: %LOCALAPPDATA%\Packages\Rover1218.PixelPerch_307vtpx71x2z8\LocalState\config.toml is written (1586 characters, UTF8)`
 
 ### ui.taskbar
 
