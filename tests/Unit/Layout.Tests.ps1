@@ -460,3 +460,44 @@ Describe 'Faz 6 tweak''leri' {
         $ctx.AppSettings.GetValue($script:Notepad, 'OpenFile')['Data'][0] | Should -Be 1
     }
 }
+
+Describe 'ui.pixelperch-settings' {
+    BeforeAll {
+        $script:PpPkg = 'Rover1218.PixelPerch_307vtpx71x2z8'
+        $script:PpAction = $script:Catalog['ui.pixelperch-settings'].Actions[0]
+        $script:PpContent = [string]$script:PpAction.Definition['Content']
+    }
+
+    It 'içerik: gerçek config (yer tutucu değil), kişisel veri yok, hava durumu konumu boş, yollar %APPDATA%' {
+        $script:PpAction.Definition['Package'] | Should -Be $script:PpPkg
+        $script:PpContent | Should -Not -Match '__PIXELPERCH_CONFIG_TOML__' -Because 'config.toml içeriği tweak''e konmalı'
+        $script:PpContent | Should -Not -Match '^\s*#.*anlık kopya' -Because 'kaynak kopyanın baştaki yorum satırları depoya girmez'
+        $script:PpContent | Should -Not -Match '[A-Za-z]:\\+Users\\+'
+        $script:PpContent | Should -Not -Match '(?m)^\s*place\s*=\s*"[^"]+"' -Because '[widgets] place açık depoya girmez'
+        $script:PpContent | Should -Match '%APPDATA%'
+        # Backslash kipi: içerikteki yollar TOML çift tırnaklı metinde '\\' ile; Raw kipi: tek '\' (tek tırnaklı metin).
+        $wantMode = 'Raw'
+        if ($script:PpContent -match '%APPDATA%\\\\') { $wantMode = 'Backslash' }
+        $script:PpAction.Definition['ExpandVariables'] | Should -Be $wantMode
+    }
+
+    It 'PixelPerch kurulu değilse yapılacak iş yok (hata değil, hiçbir şey yazılmaz)' {
+        $ctx = New-ShellCtx
+        $r = Invoke-FaiEngine -Profile (New-Profile @{ name = 'p'; tweaks = @('ui.pixelperch-settings') }) -Context $ctx -Catalog $script:Catalog
+        $r.HasFailures() | Should -BeFalse -Because ($r.Render())
+        $r.Find('ui.pixelperch-settings').Status | Should -BeIn @('Skipped', 'NotApplicable')
+        $ctx.Files.FileExists($script:PpAction.FullPath()) | Should -BeFalse
+    }
+
+    It 'kuruluysa config.toml yazılır, %APPDATA% gerçek yola açılır; ikinci çalıştırmada zaten uygun' {
+        $ctx = New-ShellCtx
+        $ctx.AppSettings.SeedLocalState($script:PpPkg)
+        $p = New-Profile @{ name = 'p'; tweaks = @('ui.pixelperch-settings') }
+        $r = Invoke-FaiEngine -Profile $p -Context $ctx -Catalog $script:Catalog
+        $r.HasFailures() | Should -BeFalse -Because ($r.Render())
+        $text = [System.Text.Encoding]::UTF8.GetString($ctx.Files.ReadBytes($script:PpAction.FullPath()))
+        $text | Should -Not -Match '%APPDATA%'
+        $text | Should -Match ([regex]::Escape('C:\') + '\\?' + 'Users')
+        $script:PpAction.Test($ctx) | Should -BeTrue
+    }
+}

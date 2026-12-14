@@ -9,7 +9,7 @@ BeforeAll {
     $script:Rec = Import-FaiProfileFile -Path (Join-Path $script:FaiRepoRoot 'profiles/recommended.json')
 
     $script:StarTweaks = @(
-        'ui.widgets-off', 'ui.copilot-off', 'ui.explorer', 'ui.taskbar', 'ui.notepad-settings', 'ui.visual-effects',
+        'ui.widgets-off', 'ui.copilot-off', 'ui.explorer', 'ui.taskbar', 'ui.notepad-settings', 'ui.pixelperch-settings', 'ui.visual-effects',
         'ui.theme-black', 'ui.account-pictures-black', 'ui.lockscreen-black', 'ui.notifications',
         'bloat.persistence', 'bloat.remove', 'bloat.provisioned', 'bloat.edge-remove',
         'privacy.telemetry', 'privacy.search-ads', 'privacy.app-permissions',
@@ -32,7 +32,7 @@ Describe '★ recommended (profiles/recommended.json)' {
     It '★ tweak listesi tam onaylanan liste (fazla / eksik yok)' {
         $ids = @($script:Rec.Tweaks | ForEach-Object { [string]$_['Id'] })
         @($ids | Sort-Object) | Should -Be @($script:StarTweaks | Sort-Object)
-        $ids.Count | Should -Be 27
+        $ids.Count | Should -Be 28
     }
 
     It 'nvidia-performance profilde amd-settings''in hemen ardında' {
