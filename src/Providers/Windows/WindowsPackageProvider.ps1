@@ -89,6 +89,8 @@ class WindowsPackageProvider : IPackageProvider {
     static [int] $NoPackageFound = -1978335212          # 0x8A150014
     static [int] $UpdateNotApplicable = -1978335189     # 0x8A15002B (zaten kurulu / güncel)
     static [int] $RebootRequired = 3010                 # ERROR_SUCCESS_REBOOT_REQUIRED (MSI / kaldırıcı: başarılı, yeniden başlatma gerekli)
+    static [int] $Cancelled = -2147467260               # 0x80004004 E_ABORT (çıktı sonu "Cancelled"; kurulum bir kez yeniden denenir)
+    static [int] $CancelRetryWaitSeconds = 5
     # Kaldırma sonrası paketin listeden düşmesi için en çok bekleme.
     static [int] $UninstallWaitSeconds = 120
 
@@ -117,6 +119,11 @@ class WindowsPackageProvider : IPackageProvider {
         return $r.ExitCode
     }
 
+    # Yeniden deneme ilerleme satırı ve beklemesi (testte ezilir).
+    hidden [void] Notice([string] $Text) { Write-Host ('  ' + $Text) -ForegroundColor Yellow }
+
+    hidden [void] Pause([int] $Seconds) { if ($Seconds -gt 0) { Start-Sleep -Seconds $Seconds } }
+
     hidden [string] Tail() {
         $lines = @($this.LastOutput -split "`r?`n|`r" | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notmatch '^[\s\-\\|/█▒]+$' })
         return (($lines | Select-Object -Last 4) -join ' | ')
@@ -130,9 +137,18 @@ class WindowsPackageProvider : IPackageProvider {
         throw ('winget list failed ({0}): {1}' -f $code, $this.Tail())
     }
 
+    # E_ABORT (0x80004004) bir kez yeniden denenir: 16.12.2026 temiz kurulumda koşunun ilk uygulaması (Google.Chrome) MSI
+    # indirilirken iptal edildi; kök neden bilinmiyor. Başka çıkış kodu, zaman aşımı, list ve uninstall yeniden denenmez.
     [void] Install([string] $PackageId, [string] $Source) {
-        $code = $this.Invoke([string[]]@('install', '--id', $PackageId, '--exact', '--source', $Source, '--silent',
-                '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'), [ExternalProcess]::WingetChangeTimeoutSeconds)
+        $arguments = [string[]]@('install', '--id', $PackageId, '--exact', '--source', $Source, '--silent',
+            '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity')
+        $code = $this.Invoke($arguments, [ExternalProcess]::WingetChangeTimeoutSeconds)
+        if ($code -eq [WindowsPackageProvider]::Cancelled) {
+            $wait = [WindowsPackageProvider]::CancelRetryWaitSeconds
+            $this.Notice(('winget install {0} was cancelled (0x80004004); retrying once in {1} s' -f $PackageId, $wait))
+            $this.Pause($wait)
+            $code = $this.Invoke($arguments, [ExternalProcess]::WingetChangeTimeoutSeconds)
+        }
         if ($code -eq 0 -or $code -eq [WindowsPackageProvider]::UpdateNotApplicable) { return }
         throw ('winget install {0} failed ({1}): {2}' -f $PackageId, $code, $this.Tail())
     }

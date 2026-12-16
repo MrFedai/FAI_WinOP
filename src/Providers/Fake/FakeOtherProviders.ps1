@@ -145,6 +145,44 @@ class FakePackageProvider : IPackageProvider {
     }
 }
 
+# Gerçek WindowsPackageProvider mantığı (çıkış kodları, yeniden deneme) winget.exe yerine sıradaki çıkış kodlarıyla.
+# InstallCodes sırayla tüketilir (bitince 0); 0 dönen kurulum paketi kurulu yapar. Bekleme yapılmaz, kaydedilir.
+class FakeWingetProvider : WindowsPackageProvider {
+    [System.Collections.ArrayList] $InstallCodes = (New-Object System.Collections.ArrayList)
+    [System.Collections.ArrayList] $Calls = (New-Object System.Collections.ArrayList)
+    [System.Collections.ArrayList] $Notices = (New-Object System.Collections.ArrayList)
+    [System.Collections.ArrayList] $Pauses = (New-Object System.Collections.ArrayList)
+    [hashtable] $Installed = @{}
+
+    FakeWingetProvider() { }
+
+    [int] InstallCallCount() { return @($this.Calls | Where-Object { $_ -like 'install *' }).Count }
+
+    hidden [int] Invoke([string[]] $Arguments, [int] $TimeoutSeconds) {
+        [void]$this.Calls.Add(($Arguments -join ' '))
+        $verb = [string]$Arguments[0]
+        $id = ([string]$Arguments[2]).ToLowerInvariant()
+        $this.LastOutput = ''
+        if ($verb -eq 'list') {
+            if ($this.Installed.ContainsKey($id)) { return 0 }
+            return [WindowsPackageProvider]::NoPackageFound
+        }
+        if ($verb -eq 'install') {
+            $code = 0
+            if ($this.InstallCodes.Count -gt 0) { $code = [int]$this.InstallCodes[0]; $this.InstallCodes.RemoveAt(0) }
+            if ($code -eq 0) { $this.Installed[$id] = $true }
+            if ($code -eq [WindowsPackageProvider]::Cancelled) { $this.LastOutput = 'Downloading' + [Environment]::NewLine + 'Cancelled' }
+            return $code
+        }
+        $this.Installed.Remove($id)
+        return 0
+    }
+
+    hidden [void] Notice([string] $Text) { [void]$this.Notices.Add($Text) }
+
+    hidden [void] Pause([int] $Seconds) { [void]$this.Pauses.Add($Seconds) }
+}
+
 # Salt okunur; alanlar testte doğrudan ayarlanır.
 class FakeSystemInfoProvider : ISystemInfoProvider {
     [bool] $Laptop = $false

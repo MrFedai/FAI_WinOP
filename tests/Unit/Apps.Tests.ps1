@@ -406,6 +406,49 @@ Describe 'App eylemi: Apply sonrası tutmayan denetimin nedeni (Partial)' {
     }
 }
 
+Describe 'winget install: E_ABORT bir kez yeniden denenir (WindowsPackageProvider mantığı, FakeWingetProvider)' {
+    # 16.12.2026 gerçek makine: Google.Chrome (koşunun ilk uygulaması) MSI indirilirken 0x80004004 "Cancelled".
+    BeforeAll {
+        function Invoke-WingetCase([int[]] $Codes) {
+            $ctx = New-AppContext
+            $w = [FakeWingetProvider]::new()
+            foreach ($c in $Codes) { [void]$w.InstallCodes.Add($c) }
+            $ctx.Packages = $w
+            $r = Invoke-FaiEngine -Profile (New-AppProfile @('whatsapp')) -Context $ctx -Catalog @{} -AppCatalog $script:AppCatalog
+            return @{ Report = $r; Winget = $w }
+        }
+    }
+
+    It 'sabit: E_ABORT = 0x80004004, bekleme 5 sn' {
+        [WindowsPackageProvider]::Cancelled | Should -Be ([int]-2147467260)
+        ('0x{0:X8}' -f [WindowsPackageProvider]::Cancelled) | Should -Be '0x80004004'
+        [WindowsPackageProvider]::CancelRetryWaitSeconds | Should -Be 5
+    }
+
+    It 'E_ABORT sonra başarı: Applied, tam 2 kurulum çağrısı, ilerleme satırı + bekleme' {
+        $x = Invoke-WingetCase @([WindowsPackageProvider]::Cancelled, 0)
+        $x.Report.Items[0].Status | Should -Be 'Applied' -Because ($x.Report.Render())
+        $x.Winget.InstallCallCount() | Should -Be 2
+        @($x.Winget.Notices) | Should -Be @('winget install 9NKSQGP7F2NH was cancelled (0x80004004); retrying once in 5 s')
+        @($x.Winget.Pauses) | Should -Be @(5)
+    }
+
+    It 'iki kez E_ABORT: Failed, tam 2 çağrı, bugünkü hata iletisi' {
+        $x = Invoke-WingetCase @([WindowsPackageProvider]::Cancelled, [WindowsPackageProvider]::Cancelled)
+        $x.Report.Items[0].Status | Should -Be 'Failed' -Because ($x.Report.Render())
+        $x.Winget.InstallCallCount() | Should -Be 2
+        $x.Report.Items[0].Reason | Should -Match ([regex]::Escape('winget install 9NKSQGP7F2NH failed (-2147467260): Downloading | Cancelled'))
+    }
+
+    It 'başka hata kodu: tek çağrı, yeniden deneme yok' {
+        $x = Invoke-WingetCase @(-1978335212)
+        $x.Report.Items[0].Status | Should -Be 'Failed'
+        $x.Winget.InstallCallCount() | Should -Be 1
+        @($x.Winget.Notices).Count | Should -Be 0
+        @($x.Winget.Pauses).Count | Should -Be 0
+    }
+}
+
 Describe 'DefaultBrowser eylemi' {
     BeforeAll {
         $script:Def = @{ Type = 'DefaultBrowser'; ProgId = 'ChromeHTML'; AppName = 'Google Chrome' }
