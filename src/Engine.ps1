@@ -374,7 +374,13 @@ class Engine {
             if ($Action.Test($this.Ctx)) { return '' }
         }
         catch { return ('action {0} ({1}) could not be verified after apply: {2}' -f ($Index + 1), $Action.Type, $_.Exception.Message) }
-        return ('action {0} ({1}) not in effect after apply' -f ($Index + 1), $Action.Type)
+        $msg = ('action {0} ({1}) not in effect after apply' -f ($Index + 1), $Action.Type)
+        # Hangi denetimin tutmadığı (App: kurulu değil / otomatik başlatma açık ...); okunamazsa neden yazılmaz.
+        $why = ''
+        try { $why = [string]$Action.NotInEffectReason($this.Ctx) }
+        catch { $why = '' }
+        if ($why) { $msg += ': ' + $why }
+        return $msg
     }
 
     # Eylemleri denetler (salt okunur: yalnız Test). @{ Applicable = <bu makinede geçerli eylem sayısı>;

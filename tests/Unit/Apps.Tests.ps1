@@ -355,6 +355,57 @@ Describe 'App eylemi: dry-run, msstore, rapor' {
     }
 }
 
+Describe 'App eylemi: Apply sonrası tutmayan denetimin nedeni (Partial)' {
+    # 16.12.2026 gerçek makine: app.claude / app.discord Partial çıktı, neden yazmadığı için ayırt edilemedi.
+    # OnIsInstalled: uygulama arka planda kendi izini yeniden yazar; doğrulama tutmaz, rapor hangi denetim olduğunu söyler.
+    It '<Want> raporda ve günlükte adıyla görünür' -TestCases @(
+        @{ App = 'steam'; Want = 'not installed'; Setup = {
+                param($ctx)
+                $pk = $ctx.Packages
+                $pk.OnInstall['winget:valve.steam'] = { $pk.Packages.Remove('winget:valve.steam') }.GetNewClosure()
+            } }
+        @{ App = 'steam'; Want = 'autostart still on (Steam)'; Setup = {
+                param($ctx)
+                $ctx.Packages.Seed('Valve.Steam', 'winget')
+                $reg = $ctx.Registry; $run = $script:RunCU; $ap = "$script:Approved\Run"
+                $ctx.Packages.OnIsInstalled = {
+                    $reg.Seed($run, 'Steam', 'C:\Steam\steam.exe', 'String')
+                    $reg.Seed($ap, 'Steam', [byte[]](2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 'Binary')
+                }.GetNewClosure()
+            } }
+        @{ App = 'steam'; Want = 'task still enabled (\Valve\SteamLogon)'; Setup = {
+                param($ctx)
+                $ctx.Packages.Seed('Valve.Steam', 'winget')
+                $tasks = $ctx.Tasks
+                $ctx.Packages.OnIsInstalled = { $tasks.Seed('\Valve\SteamLogon', 'Enabled') }.GetNewClosure()
+            } }
+        @{ App = 'steam'; Want = 'desktop shortcut still present (Steam.lnk)'; Setup = {
+                param($ctx)
+                $ctx.Packages.Seed('Valve.Steam', 'winget')
+                $files = $ctx.Files; $lnk = "$script:UserDesktop\Steam.lnk"
+                $ctx.Packages.OnIsInstalled = { $files.SeedText($lnk, 'steam') }.GetNewClosure()
+            } }
+        @{ App = 'spotify'; Want = 'Start menu folder still present (Spotify)'; Setup = {
+                param($ctx)
+                $ctx.Packages.Seed('Spotify.Spotify', 'winget')
+                $files = $ctx.Files; $lnk = "$script:UserPrograms\Spotify\Spotify.lnk"
+                $ctx.Packages.OnIsInstalled = { $files.SeedText($lnk, 'spotify') }.GetNewClosure()
+            } }
+    ) {
+        $ctx = New-AppContext
+        & $Setup $ctx
+        $r = Invoke-FaiEngine -Profile (New-AppProfile @($App)) -Context $ctx -Catalog @{} -AppCatalog $script:AppCatalog
+        $r.Items[0].Status | Should -Be 'Partial' -Because ($r.Render())
+        $r.Items[0].Reason | Should -Be ('action 1 (App) not in effect after apply: ' + $Want)
+        @($ctx.Logger.Entries | Where-Object { $_.Message -like ("*partial*" + $Want + "*") }).Count | Should -Be 1
+    }
+
+    It 'nedeni olmayan eylem türünde metin değişmez' {
+        $a = New-FaiAction @{ Type = 'Registry'; Path = 'HKCU:\Soft\X'; Name = 'V'; Value = 1; Kind = 'DWord' }
+        $a.NotInEffectReason((New-AppContext)) | Should -Be ''
+    }
+}
+
 Describe 'DefaultBrowser eylemi' {
     BeforeAll {
         $script:Def = @{ Type = 'DefaultBrowser'; ProgId = 'ChromeHTML'; AppName = 'Google Chrome' }

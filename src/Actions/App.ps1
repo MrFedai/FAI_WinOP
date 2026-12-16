@@ -234,14 +234,22 @@ class AppAction : ActionBase {
     # --- ActionBase ------------------------------------------------------------------------------------------------
     [bool] IsInstalled([ExecutionContext] $Ctx) { return $Ctx.Packages.IsInstalled($this.PackageId(), $this.SourceName()) }
 
-    [bool] Test([ExecutionContext] $Ctx) {
-        if (-not $this.IsInstalled($Ctx)) { return $false }
-        foreach ($t in $this.StartupTargets($Ctx)) { if (-not $this.IsDisabled($Ctx, [string]$t['Path'], [string]$t['Name'])) { return $false } }
-        if ($this.EnabledTasks($Ctx).Count -gt 0) { return $false }
-        if ($this.KnownShortcuts($Ctx).Count -gt 0) { return $false }
-        if ($this.FlattenTargets($Ctx).Count -gt 0) { return $false }
-        return $true
+    [bool] Test([ExecutionContext] $Ctx) { return ($this.Unmet($Ctx).Count -eq 0) }
+
+    # Tutmayan denetimler (rapor metni, İngilizce). Kurulu değilse yalnız o; sonrakiler kurulu uygulamaya bakar.
+    [string[]] Unmet([ExecutionContext] $Ctx) {
+        if (-not $this.IsInstalled($Ctx)) { return [string[]]@('not installed') }
+        $list = New-Object 'System.Collections.Generic.List[string]'
+        foreach ($t in $this.StartupTargets($Ctx)) {
+            if (-not $this.IsDisabled($Ctx, [string]$t['Path'], [string]$t['Name'])) { $list.Add(('autostart still on ({0})' -f $t['Name'])) }
+        }
+        foreach ($task in $this.EnabledTasks($Ctx)) { $list.Add(('task still enabled ({0})' -f $task)) }
+        foreach ($f in $this.KnownShortcuts($Ctx)) { $list.Add(('desktop shortcut still present ({0})' -f [AppAction]::Leaf($f))) }
+        foreach ($target in $this.FlattenTargets($Ctx)) { $list.Add(('Start menu folder still present ({0})' -f [AppAction]::Leaf([string]$target['Dir']))) }
+        return $list.ToArray()
     }
+
+    [string] NotInEffectReason([ExecutionContext] $Ctx) { return ($this.Unmet($Ctx) -join ', ') }
 
     [hashtable] Snapshot([ExecutionContext] $Ctx) {
         $snap = @{

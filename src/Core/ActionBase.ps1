@@ -48,6 +48,10 @@ class ActionBase {
     # (ör. NVIDIA nvapi64.dll yok, sürücü eski).
     [string] Unavailable([ExecutionContext] $Ctx) { return '' }
 
+    # Apply sonrası Test tutmadıysa hangi denetimin tutmadığı (salt okunur; rapor ve günlük satırına eklenir). Boşsa
+    # neden yazılmaz (varsayılan); birden çok denetimi olan türler doldurur (App: kurulu değil / otomatik başlatma açık ...).
+    [string] NotInEffectReason([ExecutionContext] $Ctx) { return '' }
+
     # Ensure=Absent mı (Ensure alanı olan türler; alan yoksa Present).
     [bool] IsAbsent() { return ([string]$this.Definition['Ensure'] -eq 'Absent') }
 

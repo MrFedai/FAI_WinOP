@@ -109,7 +109,14 @@ class FakePackageProvider : IPackageProvider {
 
     [void] Seed([string] $PackageId, [string] $Source) { $this.Packages[[FakePackageProvider]::Key($PackageId, $Source)] = $true }
 
-    [bool] IsInstalled([string] $PackageId, [string] $Source) { return $this.Packages.ContainsKey([FakePackageProvider]::Key($PackageId, $Source)) }
+    # Doluysa her IsInstalled çağrısında çalışır: arka planda kendi kısayolunu / otomatik başlatmasını yeniden yazan
+    # uygulamayı taklit eder (Apply sonrası doğrulama tutmaz, rapor nedeni yazar).
+    [scriptblock] $OnIsInstalled = $null
+
+    [bool] IsInstalled([string] $PackageId, [string] $Source) {
+        if ($null -ne $this.OnIsInstalled) { [void](& $this.OnIsInstalled) }
+        return $this.Packages.ContainsKey([FakePackageProvider]::Key($PackageId, $Source))
+    }
 
     # 'kaynak:kimlik' → kurulumda / kaldırmada çağrılan betik bloğu (kurucunun kısayol / Run değeri bırakmasını,
     # kaldırıcının onları silmesini taklit eder).
