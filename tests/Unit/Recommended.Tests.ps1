@@ -15,10 +15,11 @@ BeforeAll {
         'privacy.telemetry', 'privacy.search-ads', 'privacy.app-permissions',
         'setup.background-apps-off', 'setup.store-optimize', 'setup.default-browser',
         'system.restore-point', 'sound.startup-sound-off', 'sound.volume',
-        'graphics.amd-settings', 'graphics.nvidia-performance', 'graphics.nvidia-control-panel', 'gaming.windows')
+        'graphics.nvidia-performance', 'graphics.nvidia-control-panel', 'gaming.windows')
     $script:StarApps = @('chrome', 'telegram', 'protonvpn', 'whatsapp', 'vscode', 'steam', 'pixelperch', 'altsnap')
     # Listede ama ★ dışı (bilerek).
-    $script:NotStarTweaks = @('setup.updates-staged', 'setup.mmagent-off', 'setup.edition-pro', 'system.timer-resolution', 'power.plan', 'refresh.reboot-to-bios')
+    # graphics.amd-settings: 16.12.2026 gerçek makine bulgusu; tek başına denenene dek ★ dışı (katalogda kalır).
+    $script:NotStarTweaks = @('graphics.amd-settings', 'setup.updates-staged', 'setup.mmagent-off', 'setup.edition-pro', 'system.timer-resolution', 'power.plan', 'refresh.reboot-to-bios')
     $script:NotStarApps = @('discord', 'spotify', 'claude', 'obs', 'ollama', 'tradingview')
 
     # Renk = RiskPolicy düzeyi: yeşil Safe, sarı Caution, kırmızı Risk.
@@ -32,12 +33,13 @@ Describe '★ recommended (profiles/recommended.json)' {
     It '★ tweak listesi tam onaylanan liste (fazla / eksik yok)' {
         $ids = @($script:Rec.Tweaks | ForEach-Object { [string]$_['Id'] })
         @($ids | Sort-Object) | Should -Be @($script:StarTweaks | Sort-Object)
-        $ids.Count | Should -Be 28
+        $ids.Count | Should -Be 27
     }
 
-    It 'nvidia-performance profilde amd-settings''in hemen ardında' {
+    It 'graphics.amd-settings ★ dışı ama katalogda (menüde seçilebilir)' {
         $ids = @($script:Rec.Tweaks | ForEach-Object { [string]$_['Id'] })
-        $ids.IndexOf('graphics.nvidia-performance') | Should -Be ($ids.IndexOf('graphics.amd-settings') + 1)
+        $ids | Should -Not -Contain 'graphics.amd-settings'
+        $script:Catalog.ContainsKey('graphics.amd-settings') | Should -BeTrue
     }
 
     It '★ program listesi tam onaylanan liste; keepAutostart yok (whatsapp dahil)' {

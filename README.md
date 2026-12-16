@@ -31,7 +31,8 @@ Undo the last run:
 
 - **★ recommended** is marked on the first start: black UI, simple taskbar, no bloatware or Edge, privacy, a few common programs
   (with the PixelPerch dock, pre-configured, and AltSnap: Alt + drag moves a window),
-  Windows game settings and graphics card settings (NVIDIA: Control Panel install, Low Latency Ultra, maximum performance; AMD: low latency).
+  Windows game settings and NVIDIA settings (Control Panel install, Low Latency Ultra, maximum performance).
+  The AMD settings stay in the Graphics & gaming tab but are not marked by default.
 - Menu tabs: Programs · Interface · Cleanup & privacy · System · Graphics & gaming. Keys and behaviour: [docs/MENU.md](docs/MENU.md).
 - Risk colours: green Safe, yellow Caution, red Risk. Marking a row in the menu is the confirmation; only Risk (type `YES`)
   and rows marked *asks every time* are asked again.

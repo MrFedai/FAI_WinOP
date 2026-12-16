@@ -21,13 +21,13 @@ Details: [TWEAKS.md](TWEAKS.md) (every tweak) · [APPS.md](APPS.md) (app catalog
 1. **Checks:** admin rights (UAC), session owner, safe data folder, log file.
 2. **First:** System Restore point.
 3. **Apps (8):** Google Chrome, Telegram Desktop, Proton VPN, WhatsApp, Visual Studio Code, Steam, PixelPerch, AltSnap.
-4. **Tweaks (27):**
+4. **Tweaks (26):**
    - **ui:** Turn off Widgets · Turn off Copilot · File Explorer layout · Taskbar: buttons off, tray in overflow · Notepad settings · PixelPerch settings · Reduce visual effects · Black theme · Default account pictures black · Lock and sign-in screen black · Turn off notifications
    - **bloat:** Block suggested and sponsored app installs · Remove unnecessary Store apps · Remove provisioned bloatware copies · Remove Microsoft Edge
    - **privacy:** Minimize telemetry · Turn off search and Start ads · Turn off app permissions
    - **setup:** Turn off background apps · Microsoft Store: automatic updates, video and personalization off · Default browser
    - **sound:** Turn off the startup sound · Set the volume level
-   - **graphics:** AMD: simplified Adrenalin and low latency (HasAmdGpu) · NVIDIA Control Panel: performance settings (HasNvidia) · NVIDIA Control Panel: install from Microsoft Store (HasNvidia)
+   - **graphics:** NVIDIA Control Panel: performance settings (HasNvidia) · NVIDIA Control Panel: install from Microsoft Store (HasNvidia)
    - **gaming:** Windows gaming: Game Mode on, Game Bar recording off
 5. **Finish:** shell refresh and a summary. No automatic restart.
 
