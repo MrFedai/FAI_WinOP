@@ -22,11 +22,12 @@ Dokunulmayanlar: Dikey eşitleme (V-Sync), En yüksek kare hızı, gölgelendiri
 
 1. Yönetici PowerShell açın. **NVIDIA Denetim Masası kapalı olsun** (açıkken kendi kopyasını tutar, kapanırken üzerine
    yazabilir).
-2. Henüz yayında değilse geliştirme kopyası: WSL'de `tools/Sync-ToWindows.sh` → `%USERPROFILE%\FAI_WinOP_test\repo\dist\install.ps1`.
+2. Henüz yayında değilse geliştirme kopyası: GitHub > Actions > CI > `dev`'in son yeşil koşusu > Artifacts > `install-ps1`; zip'i
+   `%USERPROFILE%\Downloads\install-ps1` klasörüne açın. (`tools/Sync-ToWindows.sh` yalnız WSL'de çalışır.)
    Aşağıdaki komutlarda `FAI` yerine şunu kullanın:
 
    ```powershell
-   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\FAI_WinOP_test\repo\dist\install.ps1"
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\Downloads\install-ps1\install.ps1"
    ```
 
    Yayından sonra: `& ([scriptblock]::Create((irm https://github.com/MrFedai/FAI_WinOP/releases/latest/download/get.ps1)))`

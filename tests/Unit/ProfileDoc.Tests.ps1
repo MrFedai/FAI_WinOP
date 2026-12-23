@@ -40,6 +40,12 @@ Describe 'PROFILES.md profil bölümleri' {
         $r.Exit | Should -Be 1
     }
 
+    It 'koşul menüdeki metinle yazılır (needs an NVIDIA GPU), koşul adı görünmez' {
+        $text = Get-Content -LiteralPath $script:Doc -Raw
+        $text | Should -Match '\(needs an NVIDIA GPU\)'
+        $text | Should -Not -Match 'HasNvidia|HasAmdGpu|IsLaptop'
+    }
+
     It 'işaretsiz belge hata verir' {
         $path = Join-Path $TestDrive 'PROFILES.md'
         Set-Content -LiteralPath $path -Value 'no markers' -Encoding UTF8

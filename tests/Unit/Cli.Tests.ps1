@@ -204,6 +204,26 @@ Describe 'CLI yardımcıları' {
         $t.Path | Should -Be (Join-Path $TestDrive 'Ev-PC.json')
         (Resolve-FaiExportTarget -Spec (Join-Path $TestDrive 'Benim Profil.json')).Name | Should -Be 'benim-profil'
     }
+
+    It 'Resolve-FaiExportTarget: göreli yol PowerShell konumuna göre (süreç klasörüne değil)' {
+        $dir = (New-Item -ItemType Directory -Path (Join-Path $TestDrive 'goreli') -Force).FullName
+        Push-Location -LiteralPath $dir
+        try {
+            [Environment]::CurrentDirectory | Should -Not -Be $dir
+            (Resolve-FaiExportTarget -Spec './ev.json').Path | Should -Be (Join-Path $dir 'ev.json')
+            (Resolve-FaiExportTarget -Spec 'ev.json').Path | Should -Be (Join-Path $dir 'ev.json')
+        }
+        finally { Pop-Location }
+    }
+
+    It '-ExportLayout -Profile göreli yolu PowerShell konumuna yazar' {
+        $dir = (New-Item -ItemType Directory -Path (Join-Path $TestDrive 'duzen') -Force).FullName
+        Mock Invoke-FaiExportLayout { $script:LayoutTarget = $ProfilePath }
+        Push-Location -LiteralPath $dir
+        try { Invoke-Quiet { Invoke-FaiCli -Bound @{ ExportLayout = $true; Profile = 'l.json' } -Context (New-Env) -Catalog (New-TestCatalog) } | Should -Be 0 }
+        finally { Pop-Location }
+        $script:LayoutTarget | Should -Be (Join-Path $dir 'l.json')
+    }
 }
 
 Describe 'Invoke-FaiCli' {

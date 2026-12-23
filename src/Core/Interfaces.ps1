@@ -130,7 +130,8 @@ class IUpdateProvider {
 # Kullanıcıya soru. Onaylar yalnız buradan gelir (Unattended modda motor bunu hiç çağırmaz).
 class IPromptProvider {
     # E/H sorusu (geri almada hatalıları atlama, Ayarlar'daki elle adımı bekleme). Evet ise $true.
-    [bool] Confirm([string] $Message) { throw [System.NotImplementedException]::new('IPromptProvider.Confirm') }
+    # Question: girdi satırının metni ('Skip them? (Y/N)'); neyin onaylandığını çağıran söyler.
+    [bool] Confirm([string] $Message, [string] $Question) { throw [System.NotImplementedException]::new('IPromptProvider.Confirm') }
     # Tam metin ister. Yazılan Expected ile birebir eşitse $true.
     [bool] ConfirmExact([string] $Message, [string] $Expected) { throw [System.NotImplementedException]::new('IPromptProvider.ConfirmExact') }
     # Serbest metin satırı (menü seçimi; tweak onay soruları da bununla: RiskPolicy.Ask '<Title>: apply? [Y/n]').

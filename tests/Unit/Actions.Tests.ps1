@@ -287,9 +287,9 @@ Describe 'PreviewRevert (geri alma önizlemesi)' {
 
     It 'Varsayılan (ActionBase): Describe + snapshot özeti, uzun dizi kısaltılır, 120 karakteri geçmez' {
         $ctx = New-Ctx
-        $a = [MMAgentAction]::new(@{ Type = 'MMAgent'; Feature = 'PageCombining'; Enabled = $false })
-        $line = $a.PreviewRevert($ctx, @{ Enabled = $true })
-        $line | Should -Match '^will revert: .+ → previous state \[Enabled=True\]$'
+        $a = [DefaultBrowserAction]::new(@{ Type = 'DefaultBrowser'; ProgId = 'ChromeHTML'; AppName = 'Google Chrome' })
+        $line = $a.PreviewRevert($ctx, @{ ProgId = 'MSEdgeHTM' })
+        $line | Should -Match '^will revert: .+ → previous state \[ProgId=MSEdgeHTM\]$'
         $sum = [ActionBase]::SnapshotSummary(@{ Exists = $true; Bytes = (1..50) })
         $sum | Should -Match 'Bytes=\[1,2,3,4,… 50 items\]'
         $long = [ActionBase]::SnapshotSummary(@{ A = ('x' * 200); B = ('y' * 200); C = ('z' * 200) })
@@ -331,7 +331,7 @@ Describe 'Arayüz tabanları ve Fake sağlayıcılar' {
         { ([IAppxProvider]::new()).GetInstalled() } | Should -Throw -ExceptionType ([System.NotImplementedException])
         { ([IPackageProvider]::new()).IsInstalled('a', 'winget') } | Should -Throw -ExceptionType ([System.NotImplementedException])
         { ([ISystemInfoProvider]::new()).IsLaptop() } | Should -Throw -ExceptionType ([System.NotImplementedException])
-        { ([IPromptProvider]::new()).Confirm('a') } | Should -Throw -ExceptionType ([System.NotImplementedException])
+        { ([IPromptProvider]::new()).Confirm('a', 'b') } | Should -Throw -ExceptionType ([System.NotImplementedException])
         { ([ActionBase]::new()).Describe() } | Should -Throw -ExceptionType ([System.NotImplementedException])
     }
 
@@ -363,10 +363,11 @@ Describe 'Arayüz tabanları ve Fake sağlayıcılar' {
     It 'FakePromptProvider: yanıt listesi biterse güvenli varsayılan (reddet)' {
         $p = [FakePromptProvider]::new()
         $p.Enqueue(@('Y'))
-        $p.Confirm('x') | Should -BeTrue
-        $p.Confirm('y') | Should -BeFalse
+        $p.Confirm('x', 'Q? (Y/N)') | Should -BeTrue
+        $p.Confirm('y', 'Q? (Y/N)') | Should -BeFalse
         $p.ConfirmExact('z', 'EVET') | Should -BeFalse
         $p.Asked.Count | Should -Be 3
+        $p.Asked[0].Question | Should -Be 'Q? (Y/N)'
     }
 }
 

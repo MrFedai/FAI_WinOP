@@ -188,10 +188,10 @@ class WindowsSessionUserProvider : ISessionUserProvider {
 class WindowsPromptProvider : IPromptProvider {
     WindowsPromptProvider() { }
 
-    [bool] Confirm([string] $Message) {
+    [bool] Confirm([string] $Message, [string] $Question) {
         Write-Host ''
         Write-Host ('⚠ ' + $Message) -ForegroundColor Yellow
-        $answer = [string](Read-Host 'Apply? (Y/N)')
+        $answer = [string](Read-Host $Question)
         return (@('y', 'yes') -contains $answer.Trim().ToLowerInvariant())
     }
 

@@ -101,8 +101,8 @@ class Condition {
         return $result
     }
 
-    # Koşul sağlanmadığında kullanıcıya gösterilen metin: gerekeni ve olanı söyler ('needs Windows Home (this is Pro)').
-    [string] Explain([ISystemInfoProvider] $Sys) {
+    # Gerekeni söyleyen metin, makineden bağımsız ('needs an NVIDIA GPU'): menü (Explain) ve PROFILES.md aynı kaynaktan.
+    [string] Requirement() {
         switch ($this.Name) {
             'IsLaptop' { if ($this.Negate) { return 'not for laptops' }; return 'needs a laptop' }
             'HasNvidia' { if ($this.Negate) { return 'not for PCs with an NVIDIA GPU' }; return 'needs an NVIDIA GPU' }
@@ -110,12 +110,23 @@ class Condition {
             'HasIntelGpu' { if ($this.Negate) { return 'not for PCs with an Intel GPU' }; return 'needs an Intel GPU' }
             'Edition' {
                 $want = @(@($this.Value) | ForEach-Object { [Condition]::EditionName([string]$_) })
-                return ('needs Windows {0} (this is {1})' -f ($want -join ' or '), [Condition]::EditionName($Sys.GetEdition()))
+                return ('needs Windows {0}' -f ($want -join ' or '))
             }
-            'MinBuild' { return ('needs Windows build {0} or newer (this is {1})' -f $this.Value, $Sys.GetBuild()) }
-            'MinRamGB' { return ('needs at least {0} GB RAM (this PC has {1} GB)' -f $this.Value, [Math]::Round($Sys.GetRamGB(), 1)) }
+            'MinBuild' { return ('needs Windows build {0} or newer' -f $this.Value) }
+            'MinRamGB' { return ('needs at least {0} GB RAM' -f $this.Value) }
         }
         return $this.Describe()
+    }
+
+    # Koşul sağlanmadığında kullanıcıya gösterilen metin: gerekeni ve olanı söyler ('needs Windows Home (this is Pro)').
+    [string] Explain([ISystemInfoProvider] $Sys) {
+        $text = $this.Requirement()
+        switch ($this.Name) {
+            'Edition' { return ('{0} (this is {1})' -f $text, [Condition]::EditionName($Sys.GetEdition())) }
+            'MinBuild' { return ('{0} (this is {1})' -f $text, $Sys.GetBuild()) }
+            'MinRamGB' { return ('{0} (this PC has {1} GB)' -f $text, [Math]::Round($Sys.GetRamGB(), 1)) }
+        }
+        return $text
     }
 
     # Sürüm kodunu (Core = Home) menü metnine uygun ada çevirir.

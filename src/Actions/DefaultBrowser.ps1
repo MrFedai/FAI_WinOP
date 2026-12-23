@@ -53,7 +53,7 @@ class DefaultBrowserAction : ActionBase {
         $Ctx.Shell.OpenUri($this.SettingsUri())
         $hint = "The '{0}' page was opened in Settings: click 'Set as default'." -f $this.AppName()
         if ($Ctx.Unattended) { throw "Cannot run in unattended mode. $hint" }
-        [void]$Ctx.Prompt.Confirm("$hint Type Y when done.")
+        [void]$Ctx.Prompt.Confirm($hint, 'Done? (Y/N)')
         $now = [DefaultBrowserAction]::Current($Ctx)
         if ($now -ne $this.ProgId()) { throw ("Default browser did not change (current: '{0}', expected: '{1}')." -f $now, $this.ProgId()) }
     }

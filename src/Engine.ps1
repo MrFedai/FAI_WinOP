@@ -718,7 +718,7 @@ class Engine {
                     else {
                         $question = 'Entries not reverted: {0} ({1}). Skip the failed ones and close the session? (No: the session stays open, running -Undo again retries only the rest)' -f $total, $names
                     }
-                    $skip = $cx.Prompt.Confirm($question)
+                    $skip = $cx.Prompt.Confirm($question, 'Skip them? (Y/N)')
                 }
                 if ($skip) {
                     $allClosed = $true

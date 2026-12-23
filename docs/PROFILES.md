@@ -28,7 +28,7 @@ Details: [TWEAKS.md](TWEAKS.md) (every tweak) · [APPS.md](APPS.md) (app catalog
    - **privacy:** Minimize telemetry · Turn off search and Start ads · Turn off app permissions
    - **setup:** Turn off background apps · Microsoft Store: automatic updates, video and personalization off · Default browser
    - **sound:** Turn off the startup sound · Set the volume level
-   - **graphics:** NVIDIA Control Panel: performance settings (HasNvidia) · NVIDIA Control Panel: install from Microsoft Store (HasNvidia)
+   - **graphics:** NVIDIA Control Panel: performance settings (needs an NVIDIA GPU) · NVIDIA Control Panel: install from Microsoft Store (needs an NVIDIA GPU)
    - **gaming:** Windows gaming: Game Mode on, Game Bar recording off
 5. **Finish:** shell refresh and a summary. No automatic restart.
 

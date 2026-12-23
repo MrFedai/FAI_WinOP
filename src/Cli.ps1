@@ -112,6 +112,19 @@ function Get-FaiWorkingDir {
     return (Get-Location).ProviderPath
 }
 
+function Resolve-FaiLocalPath {
+    <#
+    .SYNOPSIS
+        Yazılacak dosyanın mutlak yolu: göreli yol PowerShell konumuna göredir. [IO.Path]::GetFullPath süreç klasörünü
+        kullanır; Set-Location onu değiştirmez.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory = $true)] [string] $Path)
+
+    return $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
+}
+
 function ConvertTo-FaiAbsolutePath {
     <#
     .SYNOPSIS
@@ -622,7 +635,7 @@ function Resolve-FaiExportTarget {
     )
 
     if ($Spec -like '*.json' -or $Spec.Contains('\') -or $Spec.Contains('/')) {
-        $path = [System.IO.Path]::GetFullPath($Spec)
+        $path = Resolve-FaiLocalPath -Path $Spec
         $base = [System.IO.Path]::GetFileNameWithoutExtension($path)
     }
     else {
@@ -873,7 +886,7 @@ function Invoke-FaiCli {
             $layoutPath = Join-Path (Get-FaiDocumentsDir) 'layout.json'
             if ($profileSpec) {
                 if ($profileSpec -notlike '*.json') { Write-Host 'With -ExportLayout, -Profile must be a .json path' -ForegroundColor Red; return 2 }
-                $layoutPath = [System.IO.Path]::GetFullPath($profileSpec)
+                $layoutPath = Resolve-FaiLocalPath -Path $profileSpec
             }
             [void](Invoke-FaiExportLayout -ProfilePath $layoutPath -Context $Context)
             return 0

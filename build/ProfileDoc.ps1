@@ -68,7 +68,7 @@ function Format-TweakItem([object] $Entry) {
     if (-not $catalog.ContainsKey($id)) { throw "Profile tweak is not in the catalog: $id" }
     $t = $catalog[$id]
     $item = ConvertTo-MdText (Get-ShortTitle $t.Title)
-    if ($t.Conditions.Count -gt 0) { $item += ' (' + (ConvertTo-MdText ((@($t.Conditions | ForEach-Object { $_.Describe() })) -join ', ')) + ')' }
+    if ($t.Conditions.Count -gt 0) { $item += ' (' + (ConvertTo-MdText ((@($t.Conditions | ForEach-Object { $_.Requirement() })) -join ', ')) + ')' }
     return $item
 }
 

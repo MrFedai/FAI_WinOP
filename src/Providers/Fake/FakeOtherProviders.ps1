@@ -319,9 +319,9 @@ class FakePromptProvider : IPromptProvider {
         return [string]$this.Answers.Dequeue()
     }
 
-    [bool] Confirm([string] $Message) {
+    [bool] Confirm([string] $Message, [string] $Question) {
         $answer = $this.Next()
-        [void]$this.Asked.Add(@{ Kind = 'Confirm'; Message = $Message; Answer = $answer })
+        [void]$this.Asked.Add(@{ Kind = 'Confirm'; Message = $Message; Question = $Question; Answer = $answer })
         return (@('y', 'yes') -contains $answer.Trim().ToLowerInvariant())
     }
 

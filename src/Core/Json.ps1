@@ -3,6 +3,7 @@
 # 5.1 tuzakları:
 #   - Fonksiyondan dizi döndürmek boru hattında açılır (tek elemanlı dizi eleman olur, boş dizi hiçbir şey olur);
 #     bu yüzden diziler 'return ,$dizi' ile tek nesne olarak döndürülür.
+#   - pwsh 7 tarih biçimli metni DateTime'a çevirir (5.1 çevirmez); DateKind parametresi varsa (7.5+) metin istenir.
 #   - ConvertFrom-Json en üst düzey diziyi de açar; ConvertFrom-JsonText bunu sarmalayarak aşar.
 
 function ConvertTo-Hashtable {
@@ -63,7 +64,9 @@ function ConvertFrom-JsonText {
 
     if ([string]::IsNullOrWhiteSpace($Json)) { throw 'JSON text is empty.' }
     # En üst düzey diziyi ConvertFrom-Json açmasın diye bir nesneye sarılır.
-    $parsed = ('{"v":' + $Json + "`n}") | ConvertFrom-Json
+    $options = @{}
+    if ((Get-Command -Name ConvertFrom-Json -CommandType Cmdlet).Parameters.ContainsKey('DateKind')) { $options['DateKind'] = 'String' }
+    $parsed = ('{"v":' + $Json + "`n}") | ConvertFrom-Json @options
     $names = @($parsed.PSObject.Properties | ForEach-Object { $_.Name })
     if ($names.Count -ne 1 -or $names[0] -ne 'v') { throw 'JSON text must be a single value.' }
     $result = ConvertTo-Hashtable -InputObject $parsed.v

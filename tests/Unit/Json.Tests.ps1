@@ -129,6 +129,16 @@ Describe 'ConvertFrom-JsonText' {
         (ConvertFrom-JsonText '{"s":"Açılış sesini kapat ğüşiöç İ"}')['s'] | Should -Be 'Açılış sesini kapat ğüşiöç İ'
     }
 
+    It 'tarih biçimli metin metin kalır, gidiş dönüş birebir' {
+        # 7.5 öncesi pwsh 7'de DateKind yok; 5.1 zaten çevirmez.
+        if ($PSVersionTable.PSVersion.Major -ge 6 -and -not (Get-Command ConvertFrom-Json).Parameters.ContainsKey('DateKind')) { Set-ItResult -Skipped -Because 'DateKind yok'; return }
+        $r = ConvertFrom-JsonText '{"t":"2026-12-16T00:00:00Z","l":["2026-12-16T03:00:00+03:00"]}'
+        $r['t'] | Should -BeOfType [string]
+        $r['t'] | Should -BeExactly '2026-12-16T00:00:00Z'
+        $r['l'][0] | Should -BeExactly '2026-12-16T03:00:00+03:00'
+        (ConvertFrom-JsonText ($r | ConvertTo-Json -Depth 5))['t'] | Should -BeExactly '2026-12-16T00:00:00Z'
+    }
+
     It 'geçersiz JSON için hata fırlatır' {
         { ConvertFrom-JsonText '{"a":' } | Should -Throw
         { ConvertFrom-JsonText '' } | Should -Throw

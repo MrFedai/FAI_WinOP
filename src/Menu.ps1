@@ -223,7 +223,7 @@ function Invoke-FaiMenuUndo {
         [Parameter(Mandatory = $true)] [hashtable] $Catalog,
         [hashtable] $AppCatalog = @{}
     )
-    if ($Context.Prompt.Confirm('The last session that has not been undone will be reverted.')) {
+    if ($Context.Prompt.Confirm('The last session that has not been undone will be reverted.', 'Undo it? (Y/N)')) {
         try { Write-FaiMenuReport -Report (Invoke-FaiEngine -Undo -Context $Context -Catalog $Catalog -AppCatalog $AppCatalog) -Logger $Context.Logger }
         catch { Write-Host ('ERROR: {0}' -f $_.Exception.Message) -ForegroundColor Red; $script:FaiMenuFailed = $true }
     }
@@ -484,7 +484,7 @@ function Test-FaiMenuEdgeGuard {
     $hint = ''
     if ($names.Count -gt 0) { $hint = ' (mark {0} in Programs)' -f ($names -join ' or ') }
     $msg = 'Edge will be removed, but no other browser is marked or installed{0}. Remove Edge anyway?' -f $hint
-    return [bool]$Context.Prompt.Confirm($msg)
+    return [bool]$Context.Prompt.Confirm($msg, 'Remove Edge? (Y/N)')
 }
 
 function New-FaiMenuRunProfile {
