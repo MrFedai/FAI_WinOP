@@ -14,10 +14,12 @@ Source: [`apps/catalog.json`](../apps/catalog.json) (format: [`apps/_schema.json
 | --- | --- |
 | `removeAutostart` + `startupRegistryNames` / `startupFolderNames` | The Run value or the Startup folder shortcut is **not deleted**; like Task Manager's "Disable", a disabled marker (`03…`) is written under `Explorer\StartupApproved`. It stays disabled even if the app rewrites its Run value, and the user can enable it from Task Manager. A name without wildcards is disabled in HKCU in advance, even before the value exists (for apps that write it on first launch). |
 | `startupTaskNames` | Disables the scheduled task that starts the app at sign-in. |
+| `removeAutostart` + `appxNames` (Store / MSIX apps) | The package's startup tasks that are on (`State` = 2 under `HKCU\…\AppModel\SystemAppData\<package family>\<task>`) are set to 1 (disabled by the user): the app cannot turn itself on again, the user can (Settings > Apps > Startup). Windows registers the task when the app is opened for the first time; before that there is nothing to do, so run the profile once more after opening the app. Policy values (3, 4) are not touched. |
+| `arpNames` (app level) | Exact names in the Windows uninstall list (`DisplayName` under HKLM, HKLM WOW6432Node, HKCU; no wildcards). Used only when winget says the app is not installed (it can take stable Chrome for the Beta): a match counts as installed, so it is not installed again and `-Undo` does not remove it. |
 | `removeDesktopShortcut` + `desktopShortcutNames` | **Every** `.lnk` added to the user / public desktop during installation is deleted (before / after comparison); those whose name is in the list are deleted on every run (ones that come back with updates). |
 | `quietUninstall` (`{ path, args }`, app level) | Silent uninstaller that runs instead of winget on revert. For installers whose uninstall entry has no silent command (winget starts them interactively): Steam. |
 | `flattenStartMenu` + `startMenuFolders` | The shortcuts of the folder under Start > Programs are moved to the root, uninstall shortcuts and `.url` files are deleted, and the empty folder is deleted. |
-| `keepAutostart` in the profile | The app's autostart rule is not applied (fedai: WhatsApp, Telegram). |
+| `keepAutostart` in the profile | The app's autostart rule is not applied (fedai: WhatsApp, Telegram). It means "do not touch": it does not turn autostart on; if the app does not start at sign-in, turn it on in the app's own settings. |
 
 Revert (`-Undo`): before touching any file / value / task, the action writes its old state to the session log. If the app
 was installed in that run, it is uninstalled and everything we moved / wrote is deleted; if it was already installed, the deleted
@@ -75,14 +77,15 @@ After each uninstall, the provider waits until the package disappears from the l
 | --- | --- | --- | --- | --- |
 | claude | `*Claude*` (not written at install) | `Claude.lnk` | shortcut at root ✓ | Run name to be seen at first launch |
 | telegram | `Telegram Desktop` (disabled in advance) | `Telegram.lnk` | `Telegram Desktop` ✓ | Run is written at first launch |
-| discord | HKCU `Discord` ✓ | `Discord.lnk` | `Discord Inc` → at root ✓ | ✓ |
+| discord | HKCU `Discord` ✓ | `Discord.lnk` | not flattened: its updater brings `Discord Inc` back | ✓ |
 | steam | HKCU `Steam` ✓ | `Steam.lnk` | `Steam` ✓ | ✓ (revert with `quietUninstall`) |
 | ollama | Startup folder `Ollama.lnk` ✓ | `Ollama.lnk` | `Ollama` → at root ✓ | ✓ |
 | vscode | — | `Visual Studio Code.lnk` | `Visual Studio Code` ✓ | ✓ |
 | protonvpn | `ProtonVPN`, `Proton VPN` (not written at install) | `Proton VPN.lnk` | `Proton` → at root ✓ | Run name to be seen at first launch |
 | chrome | `GoogleChromeAutoLaunch_*` | `Google Chrome.lnk` | at root ✓ | preinstalled on the runner |
 | obs | — | `OBS Studio.lnk` | `OBS Studio` → at root ✓ | ✓ |
-| spotify, tradingview, whatsapp, pixelperch | MSIX `StartupTask` (not managed) | new shortcut cleanup | — (MSIX) | — |
+| spotify, tradingview, whatsapp | MSIX startup task → `State` 1 | new shortcut cleanup | — (MSIX) | not seen yet on a real install |
+| pixelperch | MSIX startup task left on (it replaces the taskbar) | new shortcut cleanup | — (MSIX) | — |
 
 A desktop shortcut that is not in the list is also deleted by the before / after comparison at install time; a wrong guessed name
 only affects a shortcut that comes back with an update.

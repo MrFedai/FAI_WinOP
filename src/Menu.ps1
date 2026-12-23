@@ -477,7 +477,7 @@ function Test-FaiMenuEdgeGuard {
     foreach ($b in $browsers) {
         $app = $AppCatalog[$b]
         # Denetlenemezse kurulu sayılmaz: uyarı yine çıkar, karar kullanıcıda.
-        try { if ($Context.Packages.IsInstalled([string]$app['packageId'], [string]$app['source'])) { return $true } }
+        try { if ((New-FaiAction -Definition (ConvertTo-FaiAppActionDefinition -App $app)).IsInstalled($Context)) { return $true } }
         catch { $Context.Logger.Info(('{0}: could not check whether it is installed: {1}' -f $b, $_.Exception.Message)) }
     }
     $names = @($browsers | ForEach-Object { [string]$AppCatalog[$_]['name'] })

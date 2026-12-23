@@ -58,7 +58,7 @@ BeforeAll {
     }
 
     function New-EdgeAppCatalog {
-        $json = '{ "apps": [ { "id": "chrome", "name": "Google Chrome", "source": "winget", "packageId": "Google.Chrome", "browser": true },' +
+        $json = '{ "apps": [ { "id": "chrome", "name": "Google Chrome", "source": "winget", "packageId": "Google.Chrome", "browser": true, "arpNames": ["Google Chrome"] },' +
         ' { "id": "spotify", "name": "Spotify", "source": "winget", "packageId": "Spotify.Spotify" } ] }'
         return (ConvertTo-FaiAppCatalog -Data (ConvertFrom-JsonText $json))
     }
@@ -317,6 +317,13 @@ Describe 'Edge koruması' {
         Invoke-EdgeMenu $ctx -Tweaks @('bloat.edge-remove') | Should -Be 0
         (Get-Confirm $ctx).Count | Should -Be 0
         $ctx.Registry.GetValue($script:Key, 'Edge') | Should -Be 1
+    }
+
+    It 'winget tanımasa da Kaldır listesindeki tarayıcı kurulu sayılır' {
+        $ctx = New-Ctx -Keys @('End', 'Enter', 'Down', 'Enter')
+        $ctx.Registry.Seed('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{ABC}', 'DisplayName', 'Google Chrome', 'String')
+        Invoke-EdgeMenu $ctx -Tweaks @('bloat.edge-remove') | Should -Be 0
+        (Get-Confirm $ctx).Count | Should -Be 0
     }
 
     It 'ikisi de yoksa uyarı + onay; varsayılan hayır: uygulanmaz, kaydedilmez, ana ekrana döner' {

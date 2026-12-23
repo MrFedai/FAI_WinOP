@@ -19,15 +19,14 @@
     },
     {
       "id": "whatsapp", "name": "WhatsApp", "source": "msstore", "packageId": "9NKSQGP7F2NH", "appxNames": ["5319275A.WhatsAppDesktop"],
-      "notes": "Store (MSIX) app; needs the WebView2 runtime (docs/APPS.md). Its autostart is handled by an MSIX StartupTask and is not managed in this catalog.",
-      "postInstall": { "removeDesktopShortcut": true }
+      "notes": "Store (MSIX) app; needs the WebView2 runtime (docs/APPS.md). Its MSIX startup task is turned off once the app has been opened (the task is registered at first launch).",
+      "postInstall": { "removeAutostart": true, "removeDesktopShortcut": true }
     },
     {
       "id": "discord", "name": "Discord", "source": "winget", "packageId": "Discord.Discord",
       "postInstall": {
         "removeAutostart": true, "startupRegistryNames": ["Discord"],
-        "removeDesktopShortcut": true, "desktopShortcutNames": ["Discord.lnk"],
-        "flattenStartMenu": true, "startMenuFolders": ["Discord Inc"]
+        "removeDesktopShortcut": true, "desktopShortcutNames": ["Discord.lnk"]
       }
     },
     {
@@ -41,9 +40,9 @@
       }
     },
     {
-      "id": "tradingview", "name": "TradingView", "source": "winget", "packageId": "TradingView.TradingViewDesktop",
-      "notes": "MSIX package.",
-      "postInstall": { "removeDesktopShortcut": true, "desktopShortcutNames": ["TradingView.lnk"] }
+      "id": "tradingview", "name": "TradingView", "source": "winget", "packageId": "TradingView.TradingViewDesktop", "appxNames": ["TradingView.Desktop"],
+      "notes": "MSIX package. Its startup task is turned off once the app has been opened (the task is registered at first launch).",
+      "postInstall": { "removeAutostart": true, "removeDesktopShortcut": true, "desktopShortcutNames": ["TradingView.lnk"] }
     },
     {
       "id": "ollama", "name": "Ollama", "source": "winget", "packageId": "Ollama.Ollama",
@@ -69,7 +68,7 @@
       }
     },
     {
-      "id": "chrome", "name": "Google Chrome", "source": "winget", "packageId": "Google.Chrome", "browser": true,
+      "id": "chrome", "name": "Google Chrome", "source": "winget", "packageId": "Google.Chrome", "browser": true, "arpNames": ["Google Chrome"],
       "notes": "The default browser is a separate tweak: setup.default-browser.",
       "postInstall": {
         "removeAutostart": true, "startupRegistryNames": ["GoogleChromeAutoLaunch_*"],
@@ -78,8 +77,8 @@
     },
     {
       "id": "spotify", "name": "Spotify", "source": "msstore", "packageId": "9NCBCSZSJRSB", "appxNames": ["SpotifyAB.SpotifyMusic"],
-      "notes": "Store (MSIX) version: the installer of the winget version does not work in an administrator session. Its autostart is handled by an MSIX StartupTask and is not managed in this catalog.",
-      "postInstall": { "removeDesktopShortcut": true, "desktopShortcutNames": ["Spotify.lnk"] }
+      "notes": "Store (MSIX) version: the installer of the winget version does not work in an administrator session. Its MSIX startup task is turned off once the app has been opened (the task is registered at first launch).",
+      "postInstall": { "removeAutostart": true, "removeDesktopShortcut": true, "desktopShortcutNames": ["Spotify.lnk"] }
     },
     {
       "id": "obs", "name": "OBS Studio", "source": "winget", "packageId": "OBSProject.OBSStudio",

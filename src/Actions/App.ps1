@@ -7,6 +7,8 @@
 #      RemoveShortcuts   = @('Spotify.lnk')             # masaüstü kısayol adları (kullanıcı + ortak masaüstü)
 #      CleanNewShortcuts = $true                        # kurulum sırasında masaüstüne eklenen her .lnk silinir
 #      FlattenFolders    = @('Spotify')               # Başlat > Programlar altındaki klasör adları
+#      ArpNames          = @('Google Chrome')           # winget tanımazsa: Kaldır listesindeki birebir ad (joker yok)
+#      StartupPackages   = @('SpotifyAB.SpotifyMusic')  # Store (MSIX) paket adları: açılış görevleri kapatılır
 #      UninstallPath     = '%ProgramFiles(x86)%\Steam\uninstall.exe'; UninstallArgs = '/S' }   # geri almada winget yerine
 #
 # UninstallPath: kaldırma kaydında sessiz komut olmayan kurucular için (winget onları argümansız başlatır, kaldırıcı
@@ -14,6 +16,11 @@
 # Otomatik başlatma: Run değeri SİLİNMEZ. Görev Yöneticisi'nin "Devre dışı bırak"ı gibi StartupApproved altına kapalı
 # işareti yazılır: uygulama Run değerini yeniden yazsa da kapalı kalır, kullanıcı Görev Yöneticisi'nden geri açabilir.
 # Jokersiz adlar Run değeri henüz yokken de HKCU'da önceden kapatılır (ilk açılışta yazan Spotify / Discord gibi).
+# Kurulu sayma: winget "yok" derse ArpNames Kaldır anahtarlarında (HKLM, WOW6432Node, HKCU) DisplayName olarak aranır
+# (winget kararlı Chrome'u Beta sanabiliyor); bulunan uygulama kurulu sayılır, yeniden kurulmaz, -Undo kaldırmaz.
+# Store açılış görevi: AppModel\SystemAppData\<paket ailesi>\<görev> 'State' (0 kapalı, 1 kullanıcı kapattı, 2 açık, 3 / 4
+# ilke). Yalnız 2 → 1 yazılır: uygulama kendisi yeniden açamaz, kullanıcı Ayarlar'dan açabilir. Anahtar uygulama ilk kez
+# açılınca oluşur; yoksa yapılacak iş yoktur.
 # Düzleştirme: klasördeki kısayollar Programlar köküne taşınır (kökte aynı ad varsa yalnız silinir), kaldırma
 # kısayolları ve diğer dosyalar (.url) silinir, boş klasör silinir.
 #
@@ -27,12 +34,19 @@ class AppAction : ActionBase {
     static [byte[]] $DisabledMark = [byte[]]@(3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
     static [string] $ApprovedBase = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved'
 
+    static [string[]] $UninstallKeys = [string[]]@(
+        'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
+        'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall',
+        'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+    )
+    static [string] $PackageDataKey = 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData'
+
     # Snapshot ile Apply arasında günlüğün tutulduğu snapshot (aynı nesne oturuma yazılır).
     hidden [hashtable] $Pending = $null
 
     AppAction([hashtable] $Definition) : base($Definition) { }
 
-    static [string[]] ListFields() { return [string[]]@('DisableStartup', 'DisableTasks', 'RemoveShortcuts', 'FlattenFolders') }
+    static [string[]] ListFields() { return [string[]]@('DisableStartup', 'DisableTasks', 'RemoveShortcuts', 'FlattenFolders', 'ArpNames', 'StartupPackages') }
 
     static [string[]] Validate([object] $Def) {
         $e = [ActionBase]::NewErrors($Def, (@('Type', 'Id', 'Source', 'CleanNewShortcuts', 'UninstallPath', 'UninstallArgs') + [AppAction]::ListFields()))
@@ -60,6 +74,10 @@ class AppAction : ActionBase {
                     'DisableTasks' { if (-not $item.StartsWith('\')) { $e.Add("${at}: task path must start with '\'") } }
                     'RemoveShortcuts' {
                         if ($item -notlike '*.lnk' -or $item -match '[\\/*?\[\]]') { $e.Add("${at}: must be a .lnk file name without wildcards or path") }
+                    }
+                    'ArpNames' { if ([AppAction]::HasWildcard($item)) { $e.Add("${at}: must be an exact display name (no wildcards)") } }
+                    'StartupPackages' {
+                        if ($item -notmatch '^[A-Za-z0-9][A-Za-z0-9.\-]*$') { $e.Add("${at}: must be an exact Appx package name") }
                     }
                     'FlattenFolders' {
                         if ($item -match '[\\/*?\[\]]' -or $item.Trim('.') -eq '') { $e.Add("${at}: must be a folder name without wildcards or path") }
@@ -162,6 +180,23 @@ class AppAction : ActionBase {
         return ($bytes.Length -gt 0 -and ($bytes[0] -band 1) -eq 1)
     }
 
+    # Açık (State = 2) Store açılış görevleri: @{ Path; Label }. Aile adı '<paket adı>_<yayıncı özeti>'.
+    [hashtable[]] EnabledPackageTasks([ExecutionContext] $Ctx) {
+        $list = New-Object 'System.Collections.Generic.List[hashtable]'
+        $names = $this.List('StartupPackages')
+        if ($names.Count -eq 0) { return $list.ToArray() }
+        $root = [AppAction]::PackageDataKey
+        foreach ($family in $Ctx.Registry.GetSubKeyNames($root)) {
+            if (@($names | Where-Object { $family -like ($_ + '_*') }).Count -eq 0) { continue }
+            foreach ($task in $Ctx.Registry.GetSubKeyNames("$root\$family")) {
+                $path = "$root\$family\$task"
+                if ($Ctx.Registry.GetValueKind($path, 'State') -ne 'DWord' -or [int]$Ctx.Registry.GetValue($path, 'State') -ne 2) { continue }
+                $list.Add(@{ Path = $path; Label = $task })
+            }
+        }
+        return $list.ToArray()
+    }
+
     [string[]] EnabledTasks([ExecutionContext] $Ctx) {
         return [string[]]@($this.List('DisableTasks') | Where-Object { $Ctx.Tasks.GetTaskState($_) -eq 'Enabled' })
     }
@@ -232,7 +267,22 @@ class AppAction : ActionBase {
     }
 
     # --- ActionBase ------------------------------------------------------------------------------------------------
-    [bool] IsInstalled([ExecutionContext] $Ctx) { return $Ctx.Packages.IsInstalled($this.PackageId(), $this.SourceName()) }
+    [bool] IsInstalled([ExecutionContext] $Ctx) {
+        if ($Ctx.Packages.IsInstalled($this.PackageId(), $this.SourceName())) { return $true }
+        return $this.IsInUninstallList($Ctx)
+    }
+
+    # Kaldır listesinde ArpNames'ten biri (birebir ad) var mı.
+    hidden [bool] IsInUninstallList([ExecutionContext] $Ctx) {
+        $names = $this.List('ArpNames')
+        if ($names.Count -eq 0) { return $false }
+        foreach ($root in [AppAction]::UninstallKeys) {
+            foreach ($key in $Ctx.Registry.GetSubKeyNames($root)) {
+                if ($names -contains [string]$Ctx.Registry.GetValue("$root\$key", 'DisplayName')) { return $true }
+            }
+        }
+        return $false
+    }
 
     [bool] Test([ExecutionContext] $Ctx) { return ($this.Unmet($Ctx).Count -eq 0) }
 
@@ -243,6 +293,7 @@ class AppAction : ActionBase {
         foreach ($t in $this.StartupTargets($Ctx)) {
             if (-not $this.IsDisabled($Ctx, [string]$t['Path'], [string]$t['Name'])) { $list.Add(('autostart still on ({0})' -f $t['Name'])) }
         }
+        foreach ($t in $this.EnabledPackageTasks($Ctx)) { $list.Add(('Store startup task still on ({0})' -f $t['Label'])) }
         foreach ($task in $this.EnabledTasks($Ctx)) { $list.Add(('task still enabled ({0})' -f $task)) }
         foreach ($f in $this.KnownShortcuts($Ctx)) { $list.Add(('desktop shortcut still present ({0})' -f [AppAction]::Leaf($f))) }
         foreach ($target in $this.FlattenTargets($Ctx)) { $list.Add(('Start menu folder still present ({0})' -f [AppAction]::Leaf([string]$target['Dir']))) }
@@ -280,6 +331,11 @@ class AppAction : ActionBase {
             if ($this.IsDisabled($Ctx, $path, $name)) { continue }
             $this.JournalValue($journal, $Ctx, $path, $name)
             $Ctx.Registry.SetValue($path, $name, [AppAction]::DisabledMark, 'Binary')
+        }
+
+        foreach ($t in $this.EnabledPackageTasks($Ctx)) {
+            $this.JournalValue($journal, $Ctx, [string]$t['Path'], 'State')
+            $Ctx.Registry.SetValue([string]$t['Path'], 'State', 1, 'DWord')
         }
 
         foreach ($task in $this.EnabledTasks($Ctx)) {
@@ -355,7 +411,7 @@ class AppAction : ActionBase {
     [string] Describe() {
         $parts = New-Object 'System.Collections.Generic.List[string]'
         $parts.Add(('App ({0}): {1} is installed' -f $this.SourceName(), $this.PackageId()))
-        $startup = @($this.List('DisableStartup')) + @($this.List('DisableTasks'))
+        $startup = @($this.List('DisableStartup')) + @($this.List('DisableTasks')) + @($this.List('StartupPackages'))
         if ($startup.Count -gt 0) { $parts.Add('autostart off (' + ($startup -join ', ') + ')') }
         if ($this.List('RemoveShortcuts').Count -gt 0 -or $this.CleanNew()) { $parts.Add('no desktop shortcut') }
         if ($this.List('FlattenFolders').Count -gt 0) { $parts.Add('Start folder is flattened (' + ($this.List('FlattenFolders') -join ', ') + ')') }
@@ -368,6 +424,7 @@ class AppAction : ActionBase {
         foreach ($t in $this.StartupTargets($Ctx)) {
             if (-not $this.IsDisabled($Ctx, [string]$t['Path'], [string]$t['Name'])) { $todo.Add('disabled at startup: ' + $t['Label']) }
         }
+        foreach ($t in $this.EnabledPackageTasks($Ctx)) { $todo.Add('disabled at startup: Store task ' + $t['Label']) }
         foreach ($task in $this.EnabledTasks($Ctx)) { $todo.Add('task is disabled: ' + $task) }
         foreach ($f in $this.KnownShortcuts($Ctx)) { $todo.Add('is deleted: ' + $f) }
         foreach ($target in $this.FlattenTargets($Ctx)) { $todo.Add(('flattened: {0} ({1} files)' -f $target['Dir'], @($target['Files']).Count)) }

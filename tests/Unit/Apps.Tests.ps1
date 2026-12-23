@@ -33,6 +33,9 @@ BeforeAll {
     $script:AppCatalog = @{}
     foreach ($a in (ConvertFrom-JsonText $script:TestCatalogJson)['apps']) { $script:AppCatalog[[string]$a['id']] = $a }
 
+    $script:CatalogPath = Join-Path $script:FaiRepoRoot 'apps/catalog.json'
+    $script:RealCatalog = Import-FaiAppCatalog -Path $script:CatalogPath
+
     function New-AppContext([switch] $DryRun, [switch] $Unattended) {
         $script:Seq++
         $ctx = New-FakeContext -BackupRoot (Join-Path $TestDrive ('a{0}' -f $script:Seq)) -DryRun:$DryRun -Unattended:$Unattended
@@ -80,10 +83,6 @@ BeforeAll {
 }
 
 Describe 'apps/catalog.json' {
-    BeforeAll {
-        $script:CatalogPath = Join-Path $script:FaiRepoRoot 'apps/catalog.json'
-        $script:RealCatalog = Import-FaiAppCatalog -Path $script:CatalogPath
-    }
 
     It 'şemadan geçer ve katalogdaki 14 uygulamayı doğrulanmış kimlikleriyle içerir' {
         $expected = @{
@@ -283,6 +282,127 @@ Describe 'App eylemi: kurulu uygulama' {
         $targets.Count | Should -Be 1
         $targets[0]['Name'] | Should -Be 'Tam Ad'
         $targets[0]['Path'] | Should -Be "$script:Approved\Run"
+    }
+}
+
+Describe 'App eylemi: winget''in tanımadığı kurulum (arpNames)' {
+    BeforeAll {
+        $script:ArpCatalog = @{ chrome = $script:RealCatalog['chrome'] }
+        $script:Uninst = 'Microsoft\Windows\CurrentVersion\Uninstall'
+        function Invoke-Chrome([ExecutionContext] $Ctx) {
+            return Invoke-FaiEngine -Profile (New-AppProfile @('chrome')) -Context $Ctx -Catalog @{} -AppCatalog $script:ArpCatalog
+        }
+    }
+
+    It 'Kaldır listesinde birebir ad (<Root>): kurulu sayılır, kurulmaz; -Undo kaldırmaz' -TestCases @(
+        @{ Root = 'HKLM:\SOFTWARE' }, @{ Root = 'HKLM:\SOFTWARE\WOW6432Node' }, @{ Root = 'HKCU:\Software' }
+    ) {
+        $ctx = New-AppContext
+        $ctx.Registry.Seed("$Root\$script:Uninst\{ABC}", 'DisplayName', 'Google Chrome', 'String')
+        $ctx.Files.SeedText("$script:UserDesktop\Google Chrome.lnk", 'chrome')
+        $before = Get-AppState $ctx
+        $r = Invoke-Chrome $ctx
+        $r.Items[0].Status | Should -Be 'Applied' -Because ($r.Render())
+        $ctx.Files.FileExists("$script:UserDesktop\Google Chrome.lnk") | Should -BeFalse
+        $u = Invoke-FaiEngine -Undo -Context $ctx -Catalog @{}
+        $u.HasFailures() | Should -BeFalse -Because ($u.Render())
+        $ctx.Packages.WriteLog.Count | Should -Be 0 -Because 'ne kurulum ne kaldırma'
+        Get-AppState $ctx | Should -Be $before
+    }
+
+    It '"Google Chrome Beta" eşleşmez: kurulu değil, kurulur' {
+        $ctx = New-AppContext
+        $ctx.Registry.Seed("HKLM:\SOFTWARE\$script:Uninst\Google Chrome Beta", 'DisplayName', 'Google Chrome Beta', 'String')
+        $ctx.Registry.Seed("HKLM:\SOFTWARE\$script:Uninst\Adsiz", 'Publisher', 'x', 'String')
+        [void](Invoke-Chrome $ctx)
+        $ctx.Packages.WriteLog.Count | Should -Be 1
+        $ctx.Packages.IsInstalled('Google.Chrome', 'winget') | Should -BeTrue
+    }
+
+    It 'şema: joker, boş liste ve metin hata; katalogda yalnız chrome' {
+        foreach ($bad in @('["Google*"]', '["Google Chrome?"]', '[]', '"Google Chrome"', '[""]')) {
+            $data = ConvertFrom-JsonText ('{ "apps": [ { "id": "a", "name": "A", "source": "winget", "packageId": "A.A", "arpNames": ' + $bad + ' } ] }')
+            Test-HasError @(Get-FaiAppCatalogError $data) 'apps[0].arpNames:' | Should -BeTrue -Because $bad
+        }
+        (@(Get-FaiActionError -Definition @{ Type = 'App'; Id = 'A.A'; ArpNames = @('A*') }) -join ' ') | Should -Match 'ArpNames\[0\]: must be an exact display name'
+        @($script:RealCatalog.Keys | Where-Object { $script:RealCatalog[$_].Contains('arpNames') }) | Should -Be @('chrome')
+        @($script:RealCatalog['chrome']['arpNames']) | Should -Be @('Google Chrome')
+    }
+
+    It 'Discord Başlat klasörü düzleştirilmez (güncelleyici geri getiriyor)' {
+        $def = ConvertTo-FaiAppActionDefinition -App $script:RealCatalog['discord']
+        $def.ContainsKey('FlattenFolders') | Should -BeFalse
+    }
+}
+
+Describe 'App eylemi: Store açılış görevi (StartupPackages)' {
+    BeforeAll {
+        $script:PkgData = 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData'
+        $script:SpotifyTask = "$script:PkgData\SpotifyAB.SpotifyMusic_zpdnekdrzrea0\Spotify"
+        function New-StoreCtx([string] $AppId) {
+            $ctx = New-AppContext
+            $ctx.Packages.Seed([string]$script:RealCatalog[$AppId]['packageId'], [string]$script:RealCatalog[$AppId]['source'])
+            return $ctx
+        }
+        function Invoke-StoreApp([ExecutionContext] $Ctx, [object] $App) {
+            return Invoke-FaiEngine -Profile (New-AppProfile @($App)) -Context $Ctx -Catalog @{} -AppCatalog $script:RealCatalog
+        }
+    }
+
+    It 'State 2 → 1; başka paketin görevine dokunulmaz; -Undo 2 yazar' {
+        $ctx = New-StoreCtx 'spotify'
+        $ctx.Registry.Seed($script:SpotifyTask, 'State', 2, 'DWord')
+        $ctx.Registry.Seed("$script:PkgData\SpotifyAB.SpotifyMusic_zpdnekdrzrea0\Schemas", 'PackageFullName', 'x', 'String')
+        $ctx.Registry.Seed("$script:PkgData\SpotifyAB.SpotifyMusicBeta_zpdnekdrzrea0\Beta", 'State', 2, 'DWord')
+        $before = Get-AppState $ctx
+        $r = Invoke-StoreApp $ctx 'spotify'
+        $r.Items[0].Status | Should -Be 'Applied' -Because ($r.Render())
+        $ctx.Registry.GetValue($script:SpotifyTask, 'State') | Should -Be 1
+        $ctx.Registry.GetValue("$script:PkgData\SpotifyAB.SpotifyMusicBeta_zpdnekdrzrea0\Beta", 'State') | Should -Be 2
+        (Invoke-StoreApp $ctx 'spotify').Items[0].Status | Should -Be 'UpToDate'
+        $u = Invoke-FaiEngine -Undo -Context $ctx -Catalog @{}
+        $u.HasFailures() | Should -BeFalse -Because ($u.Render())
+        Get-AppState $ctx | Should -Be $before
+    }
+
+    It 'State <State>: dokunulmaz (0 / 1 zaten kapalı, 3 / 4 ilke)' -TestCases @(@{ State = 0 }, @{ State = 1 }, @{ State = 3 }, @{ State = 4 }) {
+        $ctx = New-StoreCtx 'spotify'
+        $ctx.Registry.Seed($script:SpotifyTask, 'State', $State, 'DWord')
+        (Invoke-StoreApp $ctx 'spotify').Items[0].Status | Should -Be 'UpToDate'
+        $ctx.Registry.WriteCount | Should -Be 0
+    }
+
+    It 'anahtar yoksa (uygulama hiç açılmamış) iş yok, Partial değil' {
+        $ctx = New-StoreCtx 'whatsapp'
+        (Invoke-StoreApp $ctx 'whatsapp').Items[0].Status | Should -Be 'UpToDate'
+        $fresh = New-AppContext
+        (Invoke-StoreApp $fresh 'whatsapp').Items[0].Status | Should -Be 'Applied'
+    }
+
+    It 'keepAutostart: açık görev açık kalır, yazma yok' {
+        $ctx = New-StoreCtx 'whatsapp'
+        $path = "$script:PkgData\5319275A.WhatsAppDesktop_cv1g1gvanyjgm\WhatsAppStartup"
+        $ctx.Registry.Seed($path, 'State', 2, 'DWord')
+        (Invoke-StoreApp $ctx @{ id = 'whatsapp'; keepAutostart = $true }).Items[0].Status | Should -Be 'UpToDate'
+        $ctx.Registry.GetValue($path, 'State') | Should -Be 2
+        $ctx.Registry.WriteCount | Should -Be 0
+    }
+
+    It 'dry-run satırı görevi adıyla söyler, yazmaz' {
+        $ctx = New-StoreCtx 'spotify'
+        $ctx.DryRun = $true
+        $ctx.Registry.Seed($script:SpotifyTask, 'State', 2, 'DWord')
+        ((Invoke-StoreApp $ctx 'spotify').Items[0].Lines -join ' ') | Should -Match 'disabled at startup: Store task Spotify'
+        $ctx.Registry.WriteCount | Should -Be 0
+    }
+
+    It 'katalog: Spotify, TradingView, WhatsApp kapatılır; PixelPerch''e dokunulmaz' {
+        foreach ($id in @('spotify', 'tradingview', 'whatsapp')) {
+            @((ConvertTo-FaiAppActionDefinition -App $script:RealCatalog[$id])['StartupPackages']) | Should -Be @($script:RealCatalog[$id]['appxNames']) -Because $id
+        }
+        @($script:RealCatalog['tradingview']['appxNames']) | Should -Be @('TradingView.Desktop')
+        (ConvertTo-FaiAppActionDefinition -App $script:RealCatalog['pixelperch']).ContainsKey('StartupPackages') | Should -BeFalse
+        (ConvertTo-FaiAppActionDefinition -App $script:RealCatalog['whatsapp'] -KeepAutostart $true).ContainsKey('StartupPackages') | Should -BeFalse
     }
 }
 

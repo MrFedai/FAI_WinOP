@@ -20,6 +20,7 @@
       Edge            salt okunur: Edge ve WebView2 sürümü
       Faz 5 dry-run   gerçek paket listesiyle bloat.remove / persistence / edge-remove önizlemesi: korunan paket yok
       RegistryByte    HKCU test anahtarında ikili değerin tek biti
+      App             sentetik Kaldır kaydı (HKCU) + sentetik Store açılış görevi (State 2 → 1 → 2); gerçek pakete dokunmaz
       SolidImage      %TEMP%\FAI_WinOP_Test\pics (System.Drawing: oluştur, boyut korunarak boya)
       AppSetting      sentetik paket FAI.WinOPTest_0123456789abc (reg save ile üretilen settings.dat hive'ı)
       Kabuk           IsShellRunning, Settings / Desktop / StartMenu yenilemesi
@@ -73,7 +74,7 @@ $failed = 0
 $skipped = 0
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 $stepNo = 0
-$stepTotal = 29
+$stepTotal = 30
 function Step([string] $Name, [scriptblock] $Body) {
     $script:stepNo++
     $t = [System.Diagnostics.Stopwatch]::StartNew()
@@ -278,6 +279,30 @@ try {
         $after = Invoke-Cycle @{ Type = 'RegistryByte'; Path = $hkcu; Name = 'Stuck'; Offset = 8; Mask = 1; Value = $true } $state
         Assert ($after -eq '48,0,0,0,254,255,255,255,3,0,0,0,3,0,0,0') "beklenmeyen değer: $after"
         "($after)"
+    }
+
+    Step 'App (Kaldır listesinden tespit + Store açılış görevi, sentetik anahtarlar)' {
+        $id = 'FAI.WinOPTest'
+        try { if ($ctx.Packages.IsInstalled($id, 'winget')) { throw "$id winget listesinde görünüyor" } }
+        catch { if ("$_" -match 'görünüyor') { throw }; return ('ATLA winget yok / çalışmıyor: ' + $_.Exception.Message) }
+        $arp = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\FAI_WinOP_Test'
+        $family = [AppAction]::PackageDataKey + '\FAI.WinOPTest_0123456789abc'
+        $task = $family + '\TestStartup'
+        try {
+            $ctx.Registry.SetValue($arp, 'DisplayName', 'FAI WinOP Test App', 'String')
+            $ctx.Registry.SetValue($task, 'State', 2, 'DWord')
+            $a = New-FaiAction @{ Type = 'App'; Id = $id; ArpNames = @('FAI WinOP Test App'); StartupPackages = @('FAI.WinOPTest') }
+            Assert $a.IsInstalled($ctx) 'Kaldır listesindeki ad kurulu sayılmadı'
+            Assert (-not $a.Test($ctx)) 'açık görev varken Test $true'
+            $snap = $a.Snapshot($ctx)
+            $a.Apply($ctx)
+            Assert ($ctx.Registry.GetValue($task, 'State') -eq 1 -and $a.Test($ctx)) 'State 1 olmadı'
+            # Günlük Apply'da dolar: oturum dosyası gibi Apply'dan sonra JSON'a yazılıp okunur.
+            $a.Revert($ctx, [hashtable](ConvertFrom-JsonText -Json ($snap | ConvertTo-Json -Depth 10)))
+            Assert ($ctx.Registry.GetValue($task, 'State') -eq 2 -and $ctx.Registry.GetValueKind($task, 'State') -eq 'DWord') 'geri alma State 2 yazmadı'
+        }
+        finally { foreach ($k in @($arp, $family)) { Remove-Item -LiteralPath $k -Recurse -Force -ErrorAction SilentlyContinue } }
+        '(State 2 → 1 → 2)'
     }
 
     Step 'SolidImage (System.Drawing: oluştur + klasörde boyut korunarak boya)' {

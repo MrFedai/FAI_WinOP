@@ -3,6 +3,7 @@
 Profiles are plain JSON (`profiles/`), loaded from a path or URL, with no personal data.
 `recommended` is the default (the ★ rows of the menu); `fedai` is a personal profile.
 Per-game settings (the `games` list: exe name, priority, SMT / core 0) come only from a profile file via `-Profile`; the menu has no game list.
+`"keepAutostart": true` on an app means "leave its autostart as it is"; it does not turn it on. If the app does not start at sign-in (e.g. Telegram), turn it on in the app's own settings.
 
 Apply the recommended set without the menu (PowerShell **as administrator**):
 

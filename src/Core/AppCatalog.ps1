@@ -10,7 +10,7 @@
 # rapor, snapshot ve -Undo tweak'lerle aynı yoldan geçer.
 
 function Get-FaiAppIdPattern { return '^[a-z0-9]+(-[a-z0-9]+)*$' }
-function Get-FaiAppKey { return [string[]]@('id', 'name', 'source', 'packageId', 'notes', 'browser', 'appxNames', 'quietUninstall', 'postInstall') }
+function Get-FaiAppKey { return [string[]]@('id', 'name', 'source', 'packageId', 'notes', 'browser', 'appxNames', 'arpNames', 'quietUninstall', 'postInstall') }
 function Get-FaiAppPostInstallKey {
     return [string[]]@('removeAutostart', 'startupRegistryNames', 'startupFolderNames', 'startupTaskNames',
         'removeDesktopShortcut', 'desktopShortcutNames', 'flattenStartMenu', 'startMenuFolders')
@@ -62,6 +62,15 @@ function Get-FaiAppCatalogError {
             else {
                 foreach ($n in @($an)) {
                     if ($n -isnot [string] -or $n -notmatch '^[A-Za-z0-9][A-Za-z0-9.\-]*$') { $errs.Add("${at}.appxNames: '$n' must be an exact Appx package name") }
+                }
+            }
+        }
+        if ($app.Contains('arpNames')) {
+            $ar = $app['arpNames']
+            if (-not (Test-FaiIsList $ar) -or @($ar).Count -eq 0) { $errs.Add("${at}.arpNames: must be a non-empty list of display names") }
+            else {
+                foreach ($n in @($ar)) {
+                    if ($n -isnot [string] -or [string]::IsNullOrWhiteSpace($n) -or $n -match '[*?\[\]]') { $errs.Add("${at}.arpNames: '$n' must be an exact display name (no wildcards)") }
                 }
             }
         }
@@ -118,6 +127,7 @@ function ConvertTo-FaiAppActionDefinition {
     )
 
     $def = @{ Type = 'App'; Id = [string]$App['packageId']; Source = [string]$App['source'] }
+    if ($App.Contains('arpNames')) { $def['ArpNames'] = [string[]]@($App['arpNames']) }
     if ($App.Contains('quietUninstall')) {
         $def['UninstallPath'] = [string]$App['quietUninstall']['path']
         if ($App['quietUninstall'].Contains('args')) { $def['UninstallArgs'] = [string]$App['quietUninstall']['args'] }
@@ -129,6 +139,8 @@ function ConvertTo-FaiAppActionDefinition {
         if ($names.Count -gt 0) { $def['DisableStartup'] = [string[]]$names }
         $tasks = @(@($pi['startupTaskNames']) | Where-Object { $_ })
         if ($tasks.Count -gt 0) { $def['DisableTasks'] = [string[]]$tasks }
+        # Store (MSIX) uygulaması: açılış görevleri paket adıyla bulunur.
+        if ($App.Contains('appxNames')) { $def['StartupPackages'] = [string[]]@($App['appxNames']) }
     }
     if ([bool]$pi['removeDesktopShortcut']) {
         $def['CleanNewShortcuts'] = $true
