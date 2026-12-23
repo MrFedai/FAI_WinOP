@@ -96,4 +96,8 @@ class GameAffinityAction : ActionBase {
         elseif ($Ctx.Files.FileExists($this.ScriptFullPath())) { $script = 'different' }
         return ('{0} [current task: {1}; script: {2}]' -f $this.Describe(), $task, $script)
     }
+
+    [string] PreviewRevert([ExecutionContext] $Ctx, [hashtable] $Snapshot) {
+        return ('Game affinity: ' + [ActionBase]::PreviewTaskScript($Ctx, $this.TaskPath(), $this.ScriptFullPath(), $Snapshot))
+    }
 }

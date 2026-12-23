@@ -65,6 +65,20 @@ class VolumeAction : ActionBase {
         if (-not $Ctx.Audio.HasDevice()) { return ('{0} [no output device, will be skipped]' -f $this.Describe()) }
         return ('{0} [current: {1}%, mute = {2}]' -f $this.Describe(), $Ctx.Audio.GetVolume(), $Ctx.Audio.GetMute())
     }
+
+    # Yalnız tanımın yönettiği alanlar (Level, Mute).
+    hidden [string] StateText([int] $Level, [bool] $Mute) {
+        $parts = New-Object 'System.Collections.Generic.List[string]'
+        if ($this.Definition.ContainsKey('Level')) { $parts.Add(('{0}%' -f $Level)) }
+        if ($this.Definition.ContainsKey('Mute')) { if ($Mute) { $parts.Add('muted') } else { $parts.Add('unmuted') } }
+        return ($parts -join ', ')
+    }
+
+    [string] PreviewRevert([ExecutionContext] $Ctx, [hashtable] $Snapshot) {
+        if (-not $Snapshot['Device']) { return 'Audio: no output device when applied, nothing to revert' }
+        if (-not $Ctx.Audio.HasDevice()) { return 'Audio: no output device now, revert will be skipped' }
+        return ('Audio: default output — currently {0} → will revert to {1}' -f $this.StateText($Ctx.Audio.GetVolume(), $Ctx.Audio.GetMute()), $this.StateText([int]$Snapshot['Level'], [bool]$Snapshot['Mute']))
+    }
 }
 
 class TimerResolutionAction : ActionBase {
@@ -116,5 +130,15 @@ class TimerResolutionAction : ActionBase {
     [string] Preview([ExecutionContext] $Ctx) {
         if (-not $Ctx.TimerResolution.IsInstalled()) { return ('{0} [current: not installed]' -f $this.Describe()) }
         return ('{0} [current: installed, {1} × 100 ns]' -f $this.Describe(), $Ctx.TimerResolution.GetResolution())
+    }
+
+    static [string] StateText([bool] $Installed, [int] $Resolution) {
+        if (-not $Installed) { return 'not installed' }
+        return ('installed, {0} ms' -f ([double]$Resolution / 10000).ToString([System.Globalization.CultureInfo]::InvariantCulture))
+    }
+
+    [string] PreviewRevert([ExecutionContext] $Ctx, [hashtable] $Snapshot) {
+        $now = [TimerResolutionAction]::StateText($Ctx.TimerResolution.IsInstalled(), $Ctx.TimerResolution.GetResolution())
+        return ('Timer resolution service: currently {0} → will revert to {1}' -f $now, [TimerResolutionAction]::StateText([bool]$Snapshot['Installed'], [int]$Snapshot['Resolution']))
     }
 }

@@ -64,4 +64,12 @@ class MMAgentAction : ActionBase {
         if ($this.Current($Ctx)) { $now = 'on' }
         return ('{0} [current: {1}]' -f $this.Describe(), $now)
     }
+
+    [string] PreviewRevert([ExecutionContext] $Ctx, [hashtable] $Snapshot) {
+        $now = 'off'
+        if ($this.Current($Ctx)) { $now = 'on' }
+        $will = 'off'
+        if ([bool]$Snapshot['Enabled']) { $will = 'on' }
+        return ('Memory manager: {0} — currently {1} → will revert to {2}' -f $this.Feature(), $now, $will)
+    }
 }

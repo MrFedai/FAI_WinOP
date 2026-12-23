@@ -119,4 +119,25 @@ class SolidImageAction : ActionBase {
         if ($pending.Count -gt 6) { $names += (', … +{0}' -f ($pending.Count - 6)) }
         return ('{0} [{1} files to paint: {2}]' -f $this.Describe(), $pending.Count, $names)
     }
+
+    [string] PreviewRevert([ExecutionContext] $Ctx, [hashtable] $Snapshot) {
+        $files = @($Snapshot['Files'] | Where-Object { $null -ne $_ })
+        $solid = 0
+        $back = New-Object 'System.Collections.Generic.List[string]'
+        $gone = New-Object 'System.Collections.Generic.List[string]'
+        foreach ($f in $files) {
+            $path = [string]$f['Path']
+            if ($Ctx.Files.FileExists($path) -and $Ctx.Images.IsSolid($path, $this.Color())) { $solid++ }
+            if ($f['Exists']) { $back.Add((Get-FaiFileName $path)) } else { $gone.Add((Get-FaiFileName $path)) }
+        }
+        $will = New-Object 'System.Collections.Generic.List[string]'
+        foreach ($g in @(@{ Names = $back; Text = 'previous image restored' }, @{ Names = $gone; Text = 'deleted (did not exist before)' })) {
+            if ($g.Names.Count -eq 0) { continue }
+            $names = @($g.Names | Select-Object -First 6) -join ', '
+            if ($g.Names.Count -gt 6) { $names += (', … +{0}' -f ($g.Names.Count - 6)) }
+            $will.Add(('{0}: {1}' -f $g.Text, $names))
+        }
+        if ($will.Count -eq 0) { $will.Add('nothing to restore') }
+        return ('Image: currently {0} of {1} files solid #{2} → {3}' -f $solid, $files.Count, $this.Color(), ($will -join '; '))
+    }
 }

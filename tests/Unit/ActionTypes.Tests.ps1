@@ -904,3 +904,131 @@ Describe 'Güç planı ve bellek yöneticisi eylemleri: PowerScheme, Hibernate, 
         $ctx.AppSettings.GetValue('Microsoft.WindowsStore_8wekyb3d8bbwe', 'PersistentSettings\PersonalizationEnabled')['Data'][0] | Should -Be 0
     }
 }
+
+Describe 'Geri alma önizlemesi: şu an → geri alınca (v0.5.0 madde 4)' {
+    BeforeAll {
+        # Önizleme hiçbir sağlayıcıya yazmaz; satırda base64 / ham dizi yok.
+        function Get-WriteTotal([ExecutionContext] $Ctx) {
+            $n = 0
+            foreach ($p in $Ctx.PSObject.Properties) { if ($null -ne $p.Value -and $p.Value.PSObject.Properties['WriteCount']) { $n += [int]$p.Value.WriteCount } }
+            return $n
+        }
+        function Get-Undo([ExecutionContext] $Ctx, [ActionBase] $Action, [hashtable] $Snapshot) {
+            $before = Get-WriteTotal $Ctx
+            $line = $Action.PreviewRevert($Ctx, $Snapshot)
+            Get-WriteTotal $Ctx | Should -Be $before -Because 'önizleme salt okunur'
+            $line | Should -Not -Match '[A-Za-z0-9+/]{40,}' -Because 'base64 yok'
+            $line | Should -Not -Match 'b64:|System\.|\d+,\d+,\d+,\d+' -Because 'ham dizi yok'
+            $line | Should -Match '→'
+            return $line
+        }
+        # Snapshot → Apply → JSON'dan geri: Apply'ın eklediği günlük de (App) snapshot'ta.
+        function Invoke-Apply([ExecutionContext] $Ctx, [ActionBase] $Action) {
+            $snap = $Action.Snapshot($Ctx)
+            $Action.Apply($Ctx)
+            return (RoundTrip $snap)
+        }
+        $script:TaskDef = @{ TaskPath = '\FAI_WinOP\T'; ScriptPath = 'C:\FAI\t.ps1' }
+    }
+
+    It 'App: kaldırılacak mı, kaç açılış kaydı ve kısayol geri gelecek' {
+        $ctx = New-Ctx
+        $ctx.Files.SeedText('C:\Users\fai\Desktop\A.lnk', 'a')
+        $a = Act @{ Type = 'App'; Id = 'A.A'; DisableStartup = @('A'); RemoveShortcuts = @('A.lnk') }
+        $snap = Invoke-Apply $ctx $a
+        Get-Undo $ctx $a $snap | Should -Be 'App (winget): A.A — currently installed → will be uninstalled; startup entries restored: 1, shortcuts restored: 0'
+        $snap['Installed'] = $true
+        Get-Undo $ctx $a $snap | Should -Be 'App (winget): A.A — currently installed → will stay installed; startup entries restored: 1, shortcuts restored: 1'
+        $ctx.Packages.Packages.Clear()
+        Get-Undo $ctx $a $snap | Should -Match 'currently not installed → will not be installed again'
+    }
+
+    It 'AppSetting: Bool / Int32 okunur değerle, yoksa silinir' {
+        $ctx = New-Ctx
+        $pkg = 'Microsoft.WindowsNotepad_8wekyb3d8bbwe'
+        $stamp = [byte[]](1, 2, 3, 4, 5, 6, 7, 8)
+        $ctx.AppSettings.Seed($pkg, 'GhostFile', 100000011, [byte[]](@(1) + $stamp))
+        $ctx.AppSettings.Seed($pkg, 'OpenFile', 100000004, [byte[]](@(7, 0, 0, 0) + $stamp))
+        $b = Act @{ Type = 'AppSetting'; Package = $pkg; Name = 'GhostFile'; Kind = 'Bool'; Value = $false }
+        Get-Undo $ctx $b (Invoke-Apply $ctx $b) | Should -Be 'App setting: Microsoft.WindowsNotepad GhostFile — currently False → will revert to True'
+        $i = Act @{ Type = 'AppSetting'; Package = $pkg; Name = 'OpenFile'; Kind = 'Int32'; Value = 1 }
+        Get-Undo $ctx $i (Invoke-Apply $ctx $i) | Should -Match 'currently 1 → will revert to 7$'
+        $n = Act @{ Type = 'AppSetting'; Package = $pkg; Name = 'Yok'; Kind = 'Bool'; Value = $true }
+        Get-Undo $ctx $n (Invoke-Apply $ctx $n) | Should -Match 'currently True → will revert to none'
+    }
+
+    It 'TaskbarPins: iki durumun adları, sırayla' {
+        $old = [Environment]::GetEnvironmentVariable('APPDATA')
+        [Environment]::SetEnvironmentVariable('APPDATA', 'C:\Users\fai\AppData\Roaming')
+        try {
+            $ctx = New-Ctx
+            Initialize-FakeShellState -Ctx $ctx
+            $a = Act @{ Type = 'TaskbarPins'; Pins = @() }
+            $snap = RoundTrip ($a.Snapshot($ctx))
+            [TaskbarPinsAction]::ClearPins($ctx)
+            Get-Undo $ctx $a $snap | Should -Be 'Taskbar pins: currently none → will revert to File Explorer.lnk, Microsoft Edge.lnk, Microsoft.WindowsStore_8wekyb3d8bbwe!App'
+        }
+        finally { [Environment]::SetEnvironmentVariable('APPDATA', $old) }
+    }
+
+    It 'WindowsUpdate: kurulan güncelleme geri alınmaz; UpdatePause: eski bitiş zamanı' {
+        $ctx = New-Ctx
+        $ctx.Updates.Pending.Add('KB1')
+        $w = Act @{ Type = 'WindowsUpdate' }
+        Get-Undo $ctx $w (Invoke-Apply $ctx $w) | Should -Be 'Windows Update: currently 0 pending → installed updates stay (not reverted; 1 were pending before)'
+        $p = Act @{ Type = 'UpdatePause'; Days = 7 }
+        $first = Invoke-Apply $ctx $p
+        Get-Undo $ctx $p $first | Should -Match 'currently paused until \d{4}-\S+Z → will revert to not paused$'
+        $abs = Act @{ Type = 'UpdatePause'; Ensure = 'Absent' }
+        Get-Undo $ctx $abs (Invoke-Apply $ctx $abs) | Should -Match 'currently not paused → will revert to paused until \d{4}-\S+Z$'
+    }
+
+    It 'EdgeRemove: sürümle; önceden yoksa dokunulmaz' {
+        $ctx = New-Ctx
+        $ctx.Edge.EdgeVersion = '158.0.1'
+        $a = Act @{ Type = 'EdgeRemove' }
+        Get-Undo $ctx $a (Invoke-Apply $ctx $a) | Should -Match 'currently not installed → will be installed again \(was 158\.0\.1'
+        Get-Undo $ctx $a @{ EdgeVersion = ''; WebView2Version = '' } | Should -Match 'was not installed before'
+    }
+
+    It 'Ses: şu an %15, snapshot %40 → ikisi de satırda; yalnız yönetilen alanlar' {
+        $ctx = New-Ctx
+        $ctx.Audio.Volume = 40
+        $a = Act @{ Type = 'Volume'; Level = 15 }
+        Get-Undo $ctx $a (Invoke-Apply $ctx $a) | Should -Be 'Audio: default output — currently 15% → will revert to 40%'
+        $m = Act @{ Type = 'Volume'; Level = 15; Mute = $true }
+        Get-Undo $ctx $m (Invoke-Apply $ctx $m) | Should -Match 'currently 15%, muted → will revert to 15%, unmuted$'
+        $ctx.Audio.Device = $false
+        $m.PreviewRevert($ctx, @{ Device = $true; Level = 40; Mute = $false }) | Should -Match 'revert will be skipped'
+    }
+
+    It 'TimerResolution ve MMAgent: eski durum' {
+        $ctx = New-Ctx
+        $t = Act @{ Type = 'TimerResolution'; Resolution = 5000 }
+        Get-Undo $ctx $t (Invoke-Apply $ctx $t) | Should -Be 'Timer resolution service: currently installed, 0.5 ms → will revert to not installed'
+        $g = Act @{ Type = 'MMAgent'; Feature = 'MemoryCompression'; Enabled = $false }
+        Get-Undo $ctx $g (Invoke-Apply $ctx $g) | Should -Be 'Memory manager: MemoryCompression — currently off → will revert to on'
+    }
+
+    It 'SolidImage: geri gelen ve silinecek dosyalar adıyla' {
+        $ctx = New-Ctx
+        $ctx.Files.WriteBytes('C:\Pics\user.png', $ctx.Images.NewSolid(8, 8, '0078D4', 'png'))
+        $a = Act @{ Type = 'SolidImage'; Directory = 'C:\Pics'; Filter = @('*.png'); Color = '000000' }
+        Get-Undo $ctx $a (Invoke-Apply $ctx $a) | Should -Be 'Image: currently 1 of 1 files solid #000000 → previous image restored: user.png'
+        $n = Act @{ Type = 'SolidImage'; Path = 'C:\Pics\yeni.png'; Color = '000000'; Width = 4; Height = 4 }
+        Get-Undo $ctx $n (Invoke-Apply $ctx $n) | Should -Match 'deleted \(did not exist before\): yeni\.png$'
+    }
+
+    It 'AppxCleanup ve GameAffinity: görev + betik; kaldırılan hazır kopya geri gelmez' {
+        $ctx = New-Ctx
+        $g = Act (@{ Type = 'GameAffinity'; Games = @(@{ Exe = 'a.exe'; Mask = 3 }) } + $script:TaskDef)
+        $line = Get-Undo $ctx $g (Invoke-Apply $ctx $g)
+        $line | Should -Be 'Game affinity: task \FAI_WinOP\T: currently registered → removed; script: currently present → deleted'
+        $again = RoundTrip ($g.Snapshot($ctx))
+        Get-Undo $ctx $g $again | Should -Match 'registered with its previous command; script: currently present → previous content$'
+        $c = Act (@{ Type = 'AppxCleanup'; Names = @('Microsoft.BingNews') } + $script:TaskDef)
+        $snap = RoundTrip ($c.Snapshot($ctx))
+        $snap['Provisioned'] = @('Microsoft.BingNews')
+        Get-Undo $ctx $c $snap | Should -Match '1 removed provisioned copies are not restored: Microsoft\.BingNews$'
+    }
+}

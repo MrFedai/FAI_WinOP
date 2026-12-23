@@ -45,4 +45,15 @@ class EdgeRemoveAction : ActionBase {
         if (-not $wv) { $wv = 'none' }
         return ('{0} [current Edge: {1}; WebView2: {2}]' -f $this.Describe(), $edge, $wv)
     }
+
+    [string] PreviewRevert([ExecutionContext] $Ctx, [hashtable] $Snapshot) {
+        $now = $Ctx.Edge.GetEdgeVersion()
+        $old = [string]$Snapshot['EdgeVersion']
+        $shown = $now
+        if (-not $now) { $shown = 'not installed' }
+        $will = 'be installed again (was {0}; the current version is installed)' -f $old
+        if (-not $old) { $will = 'be left as it is (Edge was not installed before)' }
+        elseif ($now) { $will = 'be left as it is (Edge is installed)' }
+        return ('Microsoft Edge: currently {0} → will {1}' -f $shown, $will)
+    }
 }

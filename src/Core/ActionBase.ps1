@@ -160,4 +160,17 @@ class ActionBase {
         if ($null -eq $this.When) { return $true }
         return $this.When.Test($Sys)
     }
+
+    # Geri alma önizlemesi (AppxCleanup, GameAffinity): görev + betik dosyası, şu an → geri alınca.
+    static [string] PreviewTaskScript([ExecutionContext] $Ctx, [string] $TaskPath, [string] $ScriptPath, [hashtable] $Snapshot) {
+        $task = 'none'
+        if ($null -ne $Ctx.Tasks.GetTaskAction($TaskPath)) { $task = 'registered' }
+        $taskWill = 'removed'
+        if ($Snapshot['TaskExisted']) { $taskWill = 'registered with its previous command' }
+        $script = 'none'
+        if ($Ctx.Files.FileExists($ScriptPath)) { $script = 'present' }
+        $scriptWill = 'deleted'
+        if ($null -ne $Snapshot['Script'] -and $Snapshot['Script']['Exists']) { $scriptWill = 'previous content' }
+        return ('task {0}: currently {1} → {2}; script: currently {3} → {4}' -f $TaskPath, $task, $taskWill, $script, $scriptWill)
+    }
 }

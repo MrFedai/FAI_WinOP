@@ -62,6 +62,10 @@ class WindowsUpdateAction : ActionBase {
         if ($Ctx.Updates.IsRebootPending()) { $text += '; restart pending' }
         return ($text + ']')
     }
+
+    [string] PreviewRevert([ExecutionContext] $Ctx, [hashtable] $Snapshot) {
+        return ('Windows Update: currently {0} pending → installed updates stay (not reverted; {1} were pending before)' -f @($Ctx.Updates.GetPending()).Count, @($Snapshot['Pending'] | Where-Object { $_ }).Count)
+    }
 }
 
 class UpdatePauseAction : ActionBase {
@@ -155,5 +159,19 @@ class UpdatePauseAction : ActionBase {
         $now = 'not paused'
         if ($Ctx.Registry.ValueExists($key, 'PauseUpdatesExpiryTime')) { $now = 'paused, expires ' + [string]$Ctx.Registry.GetValue($key, 'PauseUpdatesExpiryTime') }
         return ('{0} [current: {1}]' -f $this.Describe(), $now)
+    }
+
+    [string] PreviewRevert([ExecutionContext] $Ctx, [hashtable] $Snapshot) {
+        $name = 'PauseUpdatesExpiryTime'
+        $now = 'not paused'
+        if ($Ctx.Registry.ValueExists((Get-FaiUpdatePauseKey), $name)) { $now = 'paused until ' + [string]$Ctx.Registry.GetValue((Get-FaiUpdatePauseKey), $name) }
+        $will = 'not paused'
+        $old = $Snapshot[$name]
+        if ($null -ne $old -and $old['Value'] -is [string]) {
+            $text = [string]$old['Value']
+            if ($text.StartsWith('b64:')) { $text = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($text.Substring(4))) }
+            $will = 'paused until ' + $text
+        }
+        return ('Windows Update: currently {0} → will revert to {1}' -f $now, $will)
     }
 }

@@ -430,4 +430,23 @@ class AppAction : ActionBase {
         foreach ($target in $this.FlattenTargets($Ctx)) { $todo.Add(('flattened: {0} ({1} files)' -f $target['Dir'], @($target['Files']).Count)) }
         return ('App ({0}): {1} [current: installed] → {2}' -f $this.SourceName(), $this.PackageId(), ($todo -join '; '))
     }
+
+    # Tek cümle: kaldırılacak mı, kaç açılış kaydı ve kısayol geri gelecek (Revert ile aynı kurallar).
+    [string] PreviewRevert([ExecutionContext] $Ctx, [hashtable] $Snapshot) {
+        $was = [bool]$Snapshot['Installed']
+        $now = 'not installed'
+        $will = 'not be installed again'
+        if ($this.IsInstalled($Ctx)) {
+            $now = 'installed'
+            $will = 'stay installed'
+            if (-not $was) { $will = 'be uninstalled' }
+        }
+        $startup = 0
+        $links = 0
+        foreach ($e in @($Snapshot['Journal'] | Where-Object { $null -ne $_ })) {
+            if (@('Value', 'Task') -contains [string]$e['Kind']) { $startup++ }
+            elseif ([bool]$e['Existed'] -and ($was -or -not [bool]$e['AfterInstall'])) { $links++ }
+        }
+        return ('App ({0}): {1} — currently {2} → will {3}; startup entries restored: {4}, shortcuts restored: {5}' -f $this.SourceName(), $this.PackageId(), $now, $will, $startup, $links)
+    }
 }

@@ -124,4 +124,12 @@ class AppxCleanupAction : ActionBase {
         if ($prov.Count -gt 0) { $list = $prov -join ', ' }
         return ('{0} [current provisioned: {1}; task: {2}]' -f $this.Describe(), $list, $task)
     }
+
+    [string] PreviewRevert([ExecutionContext] $Ctx, [hashtable] $Snapshot) {
+        $text = 'Bloatware persistence: ' + [ActionBase]::PreviewTaskScript($Ctx, $this.TaskPath(), $this.ScriptFullPath(), $Snapshot)
+        $prov = @($Ctx.Appx.GetProvisioned())
+        $gone = @(@($Snapshot['Provisioned']) | Where-Object { $_ -and $prov -notcontains $_ })
+        if ($gone.Count -gt 0) { $text += ('; {0} removed provisioned copies are not restored: {1}' -f $gone.Count, ($gone -join ', ')) }
+        return $text
+    }
 }

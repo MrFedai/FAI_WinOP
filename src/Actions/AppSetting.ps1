@@ -102,4 +102,24 @@ class AppSettingAction : ActionBase {
         if ($null -ne $cur) { $now = ([System.BitConverter]::ToString([byte[]]$cur['Data'])) }
         return ('{0} [current: {1}]' -f $this.Describe(), $now)
     }
+
+    # Tür + veri okunur metne: Bool → True / False, Int32 → sayı; tanınmayan veri yalnız boyutuyla (ham bayt yazılmaz).
+    static [string] ValueText([int] $Type, [byte[]] $Data) {
+        $kinds = [AppSettingAction]::Kinds()
+        if ($null -ne $Data) {
+            if ($Type -eq [int]$kinds['Bool'] -and $Data.Length -eq 9) { return [string]($Data[0] -ne 0) }
+            if ($Type -eq [int]$kinds['Int32'] -and $Data.Length -eq 12) { return [string][System.BitConverter]::ToInt32($Data, 0) }
+            return ('other data ({0} bytes)' -f $Data.Length)
+        }
+        return 'none'
+    }
+
+    [string] PreviewRevert([ExecutionContext] $Ctx, [hashtable] $Snapshot) {
+        $now = 'none'
+        $cur = $Ctx.AppSettings.GetValue($this.Package(), $this.ValueName())
+        if ($null -ne $cur) { $now = [AppSettingAction]::ValueText([int]$cur['Type'], [byte[]]$cur['Data']) }
+        $will = 'none (value deleted)'
+        if ($Snapshot['Exists']) { $will = [AppSettingAction]::ValueText([int]$Snapshot['Type'], [Convert]::FromBase64String([string]$Snapshot['Data'])) }
+        return ('App setting: {0} {1} — currently {2} → will revert to {3}' -f $this.Package().Split('_')[0], $this.ValueName(), $now, $will)
+    }
 }

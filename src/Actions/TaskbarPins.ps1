@@ -293,4 +293,28 @@ class TaskbarPinsAction : ActionBase {
         if ($missing -gt 0) { $text += (' — {0} shortcuts not found, will be skipped' -f $missing) }
         return $text
     }
+
+    # Snapshot'taki sabitlemelerin adları, görev çubuğundaki sırayla (Current ile aynı kural; kısayol hedefi okunmaz).
+    static [string[]] SnapshotLabels([hashtable] $Snapshot) {
+        $texts = [string[]]@()
+        foreach ($v in @($Snapshot['Taskband'])) {
+            if ($null -ne $v -and [string]$v['Name'] -eq 'Favorites') { $texts = [TaskbarPinsAction]::Utf16Texts([byte[]](ConvertTo-FaiRegistryValue -Value $v['Value'] -Kind 'Binary')) }
+        }
+        $pos = @{}
+        foreach ($l in @($Snapshot['Pinned'])) {
+            if ($null -ne $l -and [string]$l['Name'] -like '*.lnk') { $pos[[string]$l['Name']] = [TaskbarPinsAction]::FirstIndex($texts, [string]$l['Name']) }
+        }
+        foreach ($t in $texts) {
+            foreach ($m in [regex]::Matches($t, [TaskbarPinsAction]::AumidPattern())) { $pos[$m.Value] = [TaskbarPinsAction]::FirstIndex($texts, $m.Value) }
+        }
+        return [string[]]@($pos.GetEnumerator() | Sort-Object -Property @{ Expression = { [int]$_.Value } }, @{ Expression = { [string]$_.Key } } | ForEach-Object { [string]$_.Key })
+    }
+
+    [string] PreviewRevert([ExecutionContext] $Ctx, [hashtable] $Snapshot) {
+        $now = @([TaskbarPinsAction]::Current($Ctx) | ForEach-Object { [string]$_['Label'] }) -join ', '
+        if (-not $now) { $now = 'none' }
+        $will = [TaskbarPinsAction]::SnapshotLabels($Snapshot) -join ', '
+        if (-not $will) { $will = 'none' }
+        return ('Taskbar pins: currently {0} → will revert to {1}' -f $now, $will)
+    }
 }
