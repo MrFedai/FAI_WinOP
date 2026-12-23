@@ -39,6 +39,9 @@ class Engine {
     [BackupSession] $Session
     # Bu çalıştırmada istenen kabuk yenilemeleri (Get-FaiRefreshKind adları).
     [System.Collections.Generic.List[string]] $PendingRefresh = (New-Object 'System.Collections.Generic.List[string]')
+    # Yenilemeden sonra yeniden okunacak değerler (ActionBase.RecheckAfterRefresh): @{ Id; Action; Index; Kinds; Snapshot
+    # (geri almada; uygulamada $null); Row; Sess; Problem }.
+    [System.Collections.ArrayList] $Recheck = (New-Object System.Collections.ArrayList)
     # Araç tweak'lerine (Tool) izin: menü / -Only (Faz 8). Profil çalıştırmasında $false.
     [bool] $AllowTools = $false
     # Devam: yarıda kalan bu oturuma eklenir (CLI -Session ile -Profile / -Only). Boşsa yeni oturum.
@@ -58,6 +61,7 @@ class Engine {
         $this.Ctx.Logger.Info($report.Heading)
         $this.Session = $null
         $this.PendingRefresh.Clear()
+        $this.Recheck.Clear()
         $this.Ctx.ProtectedAppx = $this.ProtectedAppxFor($FaiProfile)
 
         # 1) plan: çalışacak tweak'ler sırasıyla çözülür (çözülemeyen kalem Error taşır, uygulamada 'Failed' olur)
@@ -144,6 +148,13 @@ class Engine {
             }
         }
         $this.RunRefresh($Report)
+        foreach ($rec in $this.RecheckWritten($Report)) {
+            $text = 'action {0} ({1}) not in effect after shell refresh: {2}' -f ($rec['Index'] + 1), $rec['Action'].Type, $rec['Problem']
+            $row = $Report.Find([string]$rec['Id'])
+            if ($null -eq $row) { continue }
+            if ($row.Status -eq 'Applied') { $row.Status = 'Partial' }
+            $row.Reason = (@($row.Reason, $text) | Where-Object { $_ }) -join '; '
+        }
         $this.Ctx.Logger.Info($Report.Summary())
     }
 
@@ -206,6 +217,7 @@ class Engine {
         $this.Ctx.Logger.Info($report.Heading)
         $this.Session = $null
         $this.PendingRefresh.Clear()
+        $this.Recheck.Clear()
         $p = [Profile]::new()
         $p.Name = $Name
         $items = New-Object System.Collections.ArrayList
@@ -222,17 +234,70 @@ class Engine {
     hidden [void] RunRefresh([Reporter] $Report) {
         if ($this.Ctx.DryRun -or $this.PendingRefresh.Count -eq 0) { return }
         foreach ($kind in (Get-FaiRefreshKind)) {
-            if (-not $this.PendingRefresh.Contains($kind)) { continue }
-            try {
-                $this.Ctx.Desktop.Refresh($kind)
-                $this.Ctx.Logger.Info("shell refreshed: $kind")
-            }
-            catch {
-                [void]$Report.Add('refresh.' + $kind.ToLowerInvariant(), "Shell refresh: $kind", 'Failed', $_.Exception.Message, [string[]]@())
-                $this.Ctx.Logger.Error("shell refresh failed (${kind}): $($_.Exception.Message)")
-            }
+            if ($this.PendingRefresh.Contains($kind)) { $this.RefreshOne([string]$kind, $Report) }
         }
         $this.PendingRefresh.Clear()
+    }
+
+    hidden [void] RefreshOne([string] $Kind, [Reporter] $Report) {
+        try {
+            $this.Ctx.Desktop.Refresh($Kind)
+            $this.Ctx.Logger.Info("shell refreshed: $Kind")
+        }
+        catch {
+            [void]$Report.Add('refresh.' + $Kind.ToLowerInvariant(), "Shell refresh: $Kind", 'Failed', $_.Exception.Message, [string[]]@())
+            $this.Ctx.Logger.Error("shell refresh failed (${Kind}): $($_.Exception.Message)")
+        }
+    }
+
+    # Yenilemeden sonra denetlenecek değeri kaydeder. Aynı değeri daha önce yazan kayıt düşer (yalnız son yazan geçerli)
+    # ve döndürülür; yoksa $null.
+    hidden [hashtable] TrackRecheck([hashtable] $Record) {
+        $key = [string]$Record['Action'].RecheckKey()
+        $old = $null
+        foreach ($r in $this.Recheck) { if ([string]$r['Action'].RecheckKey() -eq $key) { $old = $r; break } }
+        if ($null -ne $old) { $this.Recheck.Remove($old) }
+        [void]$this.Recheck.Add($Record)
+        return $old
+    }
+
+    # Değer tutuyor mu (salt okunur). Tutmuyorsa / okunamıyorsa neden Record.Problem'e yazılır.
+    hidden [bool] RecheckHolds([hashtable] $Record) {
+        $Record['Problem'] = ''
+        try {
+            $ok = $false
+            if ($null -eq $Record['Snapshot']) { $ok = $Record['Action'].Test($this.Ctx) }
+            else { $ok = $Record['Action'].IsReverted($this.Ctx, [hashtable]$Record['Snapshot']) }
+            if (-not $ok) { $Record['Problem'] = 'the shell changed the value back twice' }
+        }
+        catch { $Record['Problem'] = $_.Exception.Message }
+        return (-not $Record['Problem'])
+    }
+
+    # Yenilemeden sonra yazılan / geri alınan değerler yeniden okunur; tutmayan BİR kez daha yazılır, kabuk bir kez daha
+    # yenilenir. Döndürür: ikinci denemeden sonra da tutmayan kayıtlar (Problem dolu).
+    hidden [hashtable[]] RecheckWritten([Reporter] $Report) {
+        $bad = New-Object 'System.Collections.Generic.List[hashtable]'
+        foreach ($rec in $this.Recheck) { if (-not $this.RecheckHolds($rec)) { $bad.Add($rec) } }
+        if ($bad.Count -eq 0) { return [hashtable[]]@() }
+        $shell = $false
+        foreach ($rec in $bad) {
+            try {
+                if ($null -eq $rec['Snapshot']) { $rec['Action'].Apply($this.Ctx) }
+                else { $rec['Action'].Revert($this.Ctx, [hashtable]$rec['Snapshot']) }
+                $this.Ctx.Logger.Warn(('{0}: value did not survive the shell refresh, written once more: {1}' -f $rec['Id'], $rec['Action'].RecheckKey()))
+            }
+            catch { $this.Ctx.Logger.Warn(('{0}: value did not survive the shell refresh and could not be written again: {1}' -f $rec['Id'], $_.Exception.Message)) }
+            if (@($rec['Kinds']) -contains 'Shell') { $shell = $true }
+        }
+        if ($shell) { $this.RefreshOne('Shell', $Report) }
+        $left = New-Object 'System.Collections.Generic.List[hashtable]'
+        foreach ($rec in $bad) {
+            if ($this.RecheckHolds($rec)) { continue }
+            $left.Add($rec)
+            $this.Ctx.Logger.Error(('{0}: {1}: {2}' -f $rec['Id'], $rec['Action'].RecheckKey(), $rec['Problem']))
+        }
+        return $left.ToArray()
     }
 
     # Sabit korunan liste + profildeki uygulamaların katalogdaki Appx adları (bloat.remove onlara dokunmaz).
@@ -355,6 +420,9 @@ class Engine {
             $lines.Add($action.Describe())
             $problem = $this.VerifyAction($action, $i)
             if ($problem) { $unverified.Add($problem) }
+            elseif ($action.RecheckAfterRefresh()) {
+                [void]$this.TrackRecheck(@{ Id = $Id; Action = $action; Index = $i; Kinds = $tweak.Refresh; Snapshot = $null; Problem = '' })
+            }
         }
         $status = 'Applied'
         if ($unverified.Count -gt 0 -or $skipped.Count -gt 0) { $status = 'Partial' }
@@ -518,6 +586,7 @@ class Engine {
         $report = [Reporter]::new()
         $cx = $this.Ctx
         $this.PendingRefresh.Clear()
+        $this.Recheck.Clear()
         $selected = [string[]]@($Only | Where-Object { $_ } | Select-Object -Unique)
         $selective = $selected.Count -gt 0
         $sessions = New-Object System.Collections.ArrayList
@@ -580,8 +649,13 @@ class Engine {
                     else {
                         $this.AddRefresh([string[]]@($e['Refresh'] | Where-Object { $_ }))
                         $action.Revert($cx, [hashtable]$e['Snapshot'])
-                        $sess.MarkEntryUndone($i)
-                        [void]$report.Add($id, $title, 'Reverted', '', [string[]]@('restored previous state: ' + $action.Describe()))
+                        $row = $report.Add($id, $title, 'Reverted', '', [string[]]@('restored previous state: ' + $action.Describe()))
+                        if ($action.RecheckAfterRefresh()) {
+                            # Kayıt ancak yenilemeden sonraki denetimde 'geri alındı' olur; aynı değerin önceki kaydı şimdi.
+                            $old = $this.TrackRecheck(@{ Id = $id; Action = $action; Index = $i; Kinds = @($e['Refresh']); Snapshot = [hashtable]$e['Snapshot']; Row = $row; Sess = $sess; Problem = '' })
+                            if ($null -ne $old) { $old['Sess'].MarkEntryUndone([int]$old['Index']) }
+                        }
+                        else { $sess.MarkEntryUndone($i) }
                     }
                 }
                 catch {
@@ -613,6 +687,19 @@ class Engine {
         }
 
         $this.RunRefresh($report)
+        $lost = @($this.RecheckWritten($report))
+        foreach ($rec in $this.Recheck) {
+            if (-not $rec['Problem']) { $rec['Sess'].MarkEntryUndone([int]$rec['Index']) }
+        }
+        foreach ($rec in $lost) {
+            $rec['Row'].Status = 'Failed'
+            $rec['Row'].Reason = 'could not be restored: ' + $rec['Problem']
+            [void]$failedRows.Add($rec['Row'])
+            $known = $null
+            foreach ($f in $failures) { if ($f.Session -eq $rec['Sess']) { $known = $f } }
+            if ($null -eq $known) { [void]$failures.Add(@{ Session = $rec['Sess']; Indexes = [int[]]@([int]$rec['Index']) }) }
+            else { $known.Indexes = [int[]](@($known.Indexes) + [int]$rec['Index']) }
+        }
         if (-not $cx.DryRun) {
             # Bekleyen kaydı kalmayan oturum kapanır; kalan (başarısız ya da seçilmemiş) varsa açık kalır.
             foreach ($sess in $touched) {

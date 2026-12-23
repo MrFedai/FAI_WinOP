@@ -85,6 +85,18 @@ class RegistryByteAction : ActionBase {
         $this.WriteByte($Ctx, [int]$Snapshot['Byte'])
     }
 
+    # Gezgin StuckRects3'ü yeniden başlarken eski hâliyle geri yazabiliyor (CI 49798502894; ara sıra).
+    [bool] RecheckAfterRefresh() { return $true }
+
+    [string] RecheckKey() { return ('{0} [byte {1}, mask 0x{2:X2}]' -f $this.Target(), $this.Definition['Offset'], $this.Mask()) }
+
+    # Yalnız maskedeki bitler: baytın geri kalanı bizim değil. Değer yoksa Revert de yazmaz: geri alınmış sayılır.
+    [bool] IsReverted([ExecutionContext] $Ctx, [hashtable] $Snapshot) {
+        $cur = $this.Current($Ctx)
+        if ($cur -lt 0) { return $true }
+        return (($cur -band $this.Mask()) -eq ([int]$Snapshot['Byte'] -band $this.Mask()))
+    }
+
     [string] Target() { return ('{0}\{1}' -f $this.Definition['Path'], $this.Definition['Name']) }
 
     [string] Describe() {

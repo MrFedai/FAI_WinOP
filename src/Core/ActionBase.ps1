@@ -114,6 +114,16 @@ class ActionBase {
         }
     }
 
+    # Kabuk yenilemesinden sonra yeniden okunsun mu: yeniden başlayan Gezgin değeri eski hâliyle geri yazabilir.
+    # $true ise motor yenilemeden sonra Test (uygulama) / IsReverted (geri alma) bakar, tutmuyorsa bir kez daha yazar.
+    [bool] RecheckAfterRefresh() { return $false }
+
+    # Denetlenen değerin adı (günlükte de görünür); aynı değeri yazan eylemlerde aynı metin: yalnız son yazan denetlenir.
+    [string] RecheckKey() { return $this.Describe() }
+
+    # Geri alınan değer hâlâ snapshot'taki gibi mi (salt okunur).
+    [bool] IsReverted([ExecutionContext] $Ctx, [hashtable] $Snapshot) { return $true }
+
     # Geri alma önizlemesi (salt okunur): snapshot'taki önceki duruma dönülünce ne olacağı. Varsayılan genel;
     # türler şu an → geri alınca biçiminde ezer.
     [string] PreviewRevert([ExecutionContext] $Ctx, [hashtable] $Snapshot) {

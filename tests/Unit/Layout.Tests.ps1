@@ -297,6 +297,112 @@ Describe 'Motor: kabuk yenilemesi (Refresh)' {
     }
 }
 
+Describe 'Motor: yenileme sonrası doğrulama (görev çubuğu otomatik gizleme)' {
+    BeforeAll {
+        $script:Stuck = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StuckRects3'
+        $script:SCat = @{
+            'ui.hide' = [Tweak]::FromHashtable(@{
+                    Id = 'ui.hide'; Title = 'ui.hide'; Description = 'test'; Category = 'ui'; Risk = 'Safe'; Refresh = @('Shell')
+                    Actions = @(@{ Type = 'RegistryByte'; Path = $script:Stuck; Name = 'Settings'; Offset = 8; Mask = 1; Value = $true })
+                }, 'test')
+        }
+        $script:SProfile = New-Profile @{ name = 't'; tweaks = @('ui.hide') }
+        function Get-Byte8([ExecutionContext] $Ctx) { return [int]([byte[]]$Ctx.Registry.GetValue($script:Stuck, 'Settings'))[8] }
+        # Yeniden başlayan Gezgin'in yerine: ilk $Times yenilemede 8. baytı $Byte olarak geri yazar.
+        function Set-StubbornShell([ExecutionContext] $Ctx, [int] $Byte, [int] $Times) {
+            $box = @{ Left = $Times }
+            $reg = $Ctx.Registry
+            $path = $script:Stuck
+            $Ctx.Desktop.Refreshed.Clear()
+            $Ctx.Desktop.OnRefresh = {
+                param($k)
+                if ($k -ne 'Shell' -or $box['Left'] -le 0) { return }
+                $box['Left']--
+                $b = [byte[]]@($reg.GetValue($path, 'Settings'))
+                $b[8] = [byte]$Byte
+                $reg.SetValue($path, 'Settings', $b, 'Binary')
+            }.GetNewClosure()
+        }
+        function Get-RewriteLine([ExecutionContext] $Ctx) { return @($Ctx.Logger.Entries | Where-Object { "$_" -match 'written once more' }) }
+        function New-AppliedCtx {
+            $ctx = New-ShellCtx
+            $ctx.Desktop.OnRefresh = $null
+            $r = Invoke-FaiEngine -Profile $script:SProfile -Context $ctx -Catalog $script:SCat
+            $r.Find('ui.hide').Status | Should -Be 'Applied'
+            Get-Byte8 $ctx | Should -Be 0x03
+            return $ctx
+        }
+    }
+
+    It 'geri alma: kabuk değeri bozmazsa tek yenileme, yeniden yazma yok' {
+        $ctx = New-AppliedCtx
+        Set-StubbornShell $ctx 0x03 0
+        $u = Invoke-FaiEngine -Undo -Context $ctx -Catalog $script:SCat
+        $u.HasFailures() | Should -BeFalse
+        Get-Byte8 $ctx | Should -Be 0x02
+        @($ctx.Desktop.Refreshed) | Should -Be @('Shell')
+        @(Get-RewriteLine $ctx).Count | Should -Be 0
+        $ctx.Backup.GetLatest() | Should -BeNullOrEmpty
+    }
+
+    It 'geri alma: kabuk eski baytı bir kez geri yazarsa yeniden yazılır, günlükte tek satır' {
+        $ctx = New-AppliedCtx
+        Set-StubbornShell $ctx 0x03 1
+        $u = Invoke-FaiEngine -Undo -Context $ctx -Catalog $script:SCat
+        $u.HasFailures() | Should -BeFalse
+        Get-Byte8 $ctx | Should -Be 0x02
+        @($ctx.Desktop.Refreshed) | Should -Be @('Shell', 'Shell')
+        @(Get-RewriteLine $ctx).Count | Should -Be 1
+        $ctx.Backup.GetLatest() | Should -BeNullOrEmpty
+    }
+
+    It 'geri alma: ikinci kez de bozulursa satır hata, oturum açık kalır; yeniden -Undo tamamlar' {
+        $ctx = New-AppliedCtx
+        $ctx.Unattended = $true
+        Set-StubbornShell $ctx 0x03 2
+        $u = Invoke-FaiEngine -Undo -Context $ctx -Catalog $script:SCat
+        $u.Find('ui.hide').Status | Should -Be 'Failed'
+        $u.Find('ui.hide').Reason | Should -Match 'changed the value back twice'
+        @($ctx.Desktop.Refreshed).Count | Should -Be 2
+        $open = $ctx.Backup.GetLatest()
+        $open | Should -Not -BeNullOrEmpty
+        $open.IsEntryDone(0) | Should -BeFalse
+        $again = Invoke-FaiEngine -Undo -Context $ctx -Catalog $script:SCat
+        $again.HasFailures() | Should -BeFalse
+        Get-Byte8 $ctx | Should -Be 0x02
+        $ctx.Backup.GetLatest() | Should -BeNullOrEmpty
+    }
+
+    It 'geri alma: aynı değerin iki kaydında yalnız en eski durum denetlenir, ikisi de kapanır' {
+        $ctx = New-AppliedCtx
+        $off = $script:SCat['ui.hide'].Actions[0].Definition.Clone()
+        $off['Value'] = $false
+        $cat = @{ 'ui.show' = [Tweak]::FromHashtable(@{ Id = 'ui.show'; Title = 'ui.show'; Description = 'test'; Category = 'ui'; Risk = 'Safe'; Refresh = @('Shell'); Actions = @($off, $script:SCat['ui.hide'].Actions[0].Definition) }, 'test') }
+        [void](Invoke-FaiEngine -Profile (New-Profile @{ name = 't'; tweaks = @('ui.show') }) -Context $ctx -Catalog $cat)
+        $ctx.Desktop.Refreshed.Clear()
+        $u = Invoke-FaiEngine -Undo -Context $ctx -Catalog $cat
+        $u.HasFailures() | Should -BeFalse
+        @($ctx.Desktop.Refreshed) | Should -Be @('Shell')
+        Get-Byte8 $ctx | Should -Be 0x03
+    }
+
+    It 'uygulama: bir kez bozulursa Applied kalır, iki kez bozulursa Partial' {
+        $ctx = New-ShellCtx
+        Set-StubbornShell $ctx 0x02 1
+        $r = Invoke-FaiEngine -Profile $script:SProfile -Context $ctx -Catalog $script:SCat
+        $r.Find('ui.hide').Status | Should -Be 'Applied'
+        Get-Byte8 $ctx | Should -Be 0x03
+        @(Get-RewriteLine $ctx).Count | Should -Be 1
+
+        $ctx2 = New-ShellCtx
+        Set-StubbornShell $ctx2 0x02 2
+        $r2 = Invoke-FaiEngine -Profile $script:SProfile -Context $ctx2 -Catalog $script:SCat
+        $r2.Find('ui.hide').Status | Should -Be 'Partial'
+        $r2.Find('ui.hide').Reason | Should -Match 'action 1 \(RegistryByte\) not in effect after shell refresh'
+        @($ctx2.Desktop.Refreshed).Count | Should -Be 2
+    }
+}
+
 Describe 'Profil düzeni (layout)' {
     It 'şema: bilinmeyen alan, yanlış tür, geçersiz sabitleme ve base64 yakalanır' {
         $bad = @{
