@@ -10,10 +10,10 @@ Biten fazlar ve sürümler: [ROADMAP.md](ROADMAP.md).
 |---|---|---|---|
 | v0.5.0 | `~/fai_notes/fai-winop/V050_LISTE.md` | hazır | Geri alma ve tespit: bilinen hatalar |
 | v0.6.0 | `~/fai_notes/fai-winop/V060_LISTE.md` | hazır | Uçtan uca deneme: CI + bu Ubuntu'da Windows 11 VM'i |
-| v0.7.0 | `~/fai_notes/fai-winop/V070_LISTE.md` | taslak | Temiz Windows 11'de çıkan hatalar (Store uygulamaları, Edge, güç, izinler) |
-| v0.8.0 | `~/fai_notes/fai-winop/V080_LISTE.md` | taslak | Başkası da kendi profilini yazabilsin |
-| v0.9.0 | `~/fai_notes/fai-winop/V090_LISTE.md` | taslak | Gerçek donanım: NVIDIA ve AMD ayarları |
-| v1.0.0 | `~/fai_notes/fai-winop/V100_LISTE.md` | taslak | Sertleştirme ve yayın hazırlığı |
+| v0.7.0 | `~/fai_notes/fai-winop/V070_LISTE.md` | hazır | Temiz Windows 11'de çıkan hatalar (Store uygulamaları, Edge, güç, izinler) |
+| v0.8.0 | `~/fai_notes/fai-winop/V080_LISTE.md` | hazır | Başkası da kendi profilini yazabilsin |
+| v0.9.0 | `~/fai_notes/fai-winop/V090_LISTE.md` | hazır | Gerçek donanım: NVIDIA ve AMD ayarları |
+| v1.0.0 | `~/fai_notes/fai-winop/V100_LISTE.md` | hazır | Sertleştirme ve yayın hazırlığı |
 <!-- /yol:tablo -->
 
 ## v1.0.0 tanımı
@@ -62,6 +62,8 @@ Biten fazlar ve sürümler: [ROADMAP.md](ROADMAP.md).
 | K28 | v1.0.0'da yok: grafik arayüz, Windows 10, Intel ayarları, OneDrive kaldırma, kod imzası. Neden: deneme makinesi ya da istek yok | v1.0.0 | kullanıcı · 23.12.2026 |
 | K29 | Kural: Widgets paketi güncellemeyle geri gelirse kalıcı temizlik listesine girer. Neden: paket kaldırma kararı kullanıcının (27.11.2026), kalıcılığı belirsiz | v0.7.0 | kullanıcı · 23.12.2026 |
 | K30 | Kural: Edge kaldırma WebView2'yi ya da WhatsApp'ı bozarsa ★'dan çıkar. Neden: yeniden başlatma sonrası hiç görülmedi | v0.7.0 | kullanıcı · 23.12.2026 |
+| K31 | Kural: 16.12.2026 temiz kurulumunun günlüğü projeye konursa Claude ve Discord satırlarının yarım kalma nedeni oradan okunur; konmazsa hata sanal makinede yeniden üretilir; üretilemezse madde "nedeni doğrulanmadı" notuyla, savunmacı düzeltmeyle kapanır (her adımın sonucu günlüğe yazılır, yarım kalan adım bir kez yeniden denenir). Neden: neden yalnız o günlükte olabilir, koşu onu beklemez | v0.7.0 | sorulmadan · 24.12.2026 |
+| K32 | Kural: kullanıcı "AMD ayarı geri alınınca açılış logosu düzeldi" yazarsa ayar deneme beklenmeden katalogdan kalkar; bilgi gelmezse K26 aynen işler (tek başına deneme; bozulursa ya da denenmezse katalogdan kalkar). Neden: bilgi K26'yı yalnız öne çeker, koşu onu beklemez | v0.9.0 | sorulmadan · 24.12.2026 |
 
 ## Yetki sınırı
 **Orkestratör kendi karar verir** (sormaz, durum notuna tek satır yazar):
@@ -79,8 +81,9 @@ Biten fazlar ve sürümler: [ROADMAP.md](ROADMAP.md).
 
 ## Açık kararlar
 <!-- Yalnız bilgisi gerçekten olmayanlar; bağlı sürüm taslak kalır. -->
-- **A1 (v0.7.0):** 16.12.2026 temiz kurulumunun günlüğü duruyor mu (`%ProgramData%\FAI_WinOP\logs`). Claude ve Discord satırları yarım kalmıştı; nedeni yalnız orada.
-- **A2 (v0.9.0):** Açılış logosu bozulması sürüyor mu, AMD ayarı geri alınınca düzeldi mi. Düzeldiyse K26 beklemeden "katalogdan kalkar" olur.
+yok
+
+Kapananlar: ~~A1~~ → K31 (24.12.2026) · ~~A2~~ → K32 (24.12.2026)
 
 ## Kullanıcının elle adımları
 - v0.6.0 öncesi: `swtpm`, `swtpm-tools`, `xorriso` kurulumu ve Windows 11 deneme ISO'su. Gelmezse sürüm CI ile kapanır (K13).
@@ -89,3 +92,4 @@ Biten fazlar ve sürümler: [ROADMAP.md](ROADMAP.md).
 
 ## Geçmiş
 - 23.12.2026: ilk kurulum, insansız (0 soru; 22 varsayım, 2 açık karar). Kullanıcı 22 varsayımın hepsini onayladı.
+- 24.12.2026: v0.7.0–v1.0.0 hazır yapıldı (kullanıcı: bütün taslaklar hazır olsun); A1, A2 kural-karara çevrildi.
